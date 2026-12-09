@@ -21,25 +21,25 @@
 
   .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(6,6,22,0.45); backdrop-filter:blur(2px); z-index:10; }
   .hidden { display:none !important; }
-  .card { background:linear-gradient(180deg, rgba(34,38,92,0.95), rgba(14,16,44,0.96)); border:3px solid #c9cff5; box-shadow:0 0 0 4px var(--ink), 0 24px 60px rgba(0,0,0,0.6); border-radius:24px; padding:22px 30px 24px; text-align:center; max-width:94%; }
-  .logo { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:clamp(40px,6.4vw,84px); line-height:1; margin:2px 0 2px; letter-spacing:2px;
+  .card { background:linear-gradient(180deg, rgba(34,38,92,0.95), rgba(14,16,44,0.96)); border:3px solid #c9cff5; box-shadow:0 0 0 4px var(--ink), 0 24px 60px rgba(0,0,0,0.6); border-radius:24px; padding:12px 24px 14px; text-align:center; max-width:94%; max-height:95%; overflow:auto; }
+  .logo { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:clamp(30px,4.6vw,60px); line-height:1; margin:2px 0 2px; letter-spacing:2px;
           color:#fff3c4; -webkit-text-stroke:3px var(--ink); paint-order:stroke fill;
           text-shadow:0 5px 0 #c24d06, 0 9px 0 var(--ink), 0 0 30px rgba(255,140,40,0.55); transform:rotate(-2deg); }
   .logo span { color:#7ff3e6; text-shadow:0 5px 0 #0a7469, 0 9px 0 var(--ink), 0 0 30px rgba(40,220,200,0.5); }
-  .sub { opacity:0.75; margin:8px 0 14px; font-size:14px; }
-  h3 { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; margin:14px 0 10px; font-size:20px; color:var(--gold); letter-spacing:1px; }
+  .sub { opacity:0.75; margin:6px 0 4px; font-size:13px; }
+  h3 { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; margin:9px 0 6px; font-size:17px; color:var(--gold); letter-spacing:1px; }
   .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
   button { cursor:pointer; border:0; border-radius:14px; padding:12px 20px; font-size:16px; font-weight:900; color:#fff; font-family:inherit; background:#2b3566; transition:transform .08s, filter .15s; }
   button:hover { filter:brightness(1.15); transform:translateY(-2px); }
   button:active { transform:translateY(1px); }
-  button.style { width:190px; padding:0 0 12px; text-align:center; background:linear-gradient(180deg,#2e2a6a,#1a1840); border:3px solid #4a4f9a; box-shadow:0 5px 0 var(--ink); overflow:hidden; }
+  button.style { width:176px; padding:0 0 8px; text-align:center; background:linear-gradient(180deg,#2e2a6a,#1a1840); border:3px solid #4a4f9a; box-shadow:0 5px 0 var(--ink); overflow:hidden; }
   button.style:hover { border-color:var(--accent2); }
-  button.style canvas { display:block; width:100%; height:120px; background:radial-gradient(circle at 50% 80%, rgba(23,179,163,0.55), rgba(23,179,163,0) 70%); }
+  button.style canvas { display:block; width:100%; height:82px; background:radial-gradient(circle at 50% 80%, rgba(23,179,163,0.55), rgba(23,179,163,0) 70%); }
   button.style b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:22px; margin-top:4px; }
   button.style small { display:block; font-weight:400; opacity:0.8; font-size:12px; margin-top:4px; padding:0 10px; line-height:1.35; }
   button.primary { background:linear-gradient(#ff9a3c,#e2600a); box-shadow:0 5px 0 #8a3500; }
   button.alt { background:linear-gradient(#2fd1c0,#0f8f83); box-shadow:0 5px 0 #075a52; }
-  table.keys { margin:14px auto 0; border-collapse:collapse; font-size:13px; text-align:left; }
+  table.keys { margin:8px auto 0; border-collapse:collapse; font-size:13px; text-align:left; }
   table.keys td { padding:3px 10px; border-bottom:1px solid rgba(255,255,255,0.07); }
   table.keys td:nth-child(odd) { color:var(--gold); font-weight:900; white-space:nowrap; text-align:right; }
   table.keys .dim { opacity:0.6; font-size:12px; }
@@ -70,9 +70,9 @@
       <div class="sub">1대1 길거리 농구 — 조작감 확인용 버전</div>
       <h3>혼자 하기 · 상대를 고르세요</h3>
       <div class="row">
-        <button class="style" data-style="shooter"><canvas width="380" height="240" data-look="goggles" data-team="1"></canvas><b>슈터</b><small>원 밖에서 점프 슛.<br>바짝 붙어 막아라.</small></button>
-        <button class="style" data-style="slasher"><canvas width="380" height="240" data-look="mohawk" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
-        <button class="style" data-style="lockdown"><canvas width="380" height="240" data-look="band2" data-team="1"></canvas><b>수비</b><small>스틸·블록 위주.<br>페이크와 대시로 떼어 내라.</small></button>
+        <button class="style" data-style="shooter"><canvas width="380" height="178" data-look="goggles" data-team="1"></canvas><b>슈터</b><small>원 밖에서 점프 슛.<br>바짝 붙어 막아라.</small></button>
+        <button class="style" data-style="slasher"><canvas width="380" height="178" data-look="mohawk" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
+        <button class="style" data-style="lockdown"><canvas width="380" height="178" data-look="band2" data-team="1"></canvas><b>수비</b><small>스틸·블록 위주.<br>페이크와 대시로 떼어 내라.</small></button>
       </div>
       <h3>내 특수기 (게이지가 차면 Z)</h3>
       <div class="row">
