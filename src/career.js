@@ -30,15 +30,15 @@ window.BB = window.BB || {};
       opps: [
         { id: 'r1', char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
         { id: 'r2', char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], title: '4강 · 골밑 장벽' },
-        { id: 'r3', char: 'dre', style: 'slasher', level: 'hard', perks: ['dunker', 'ankle'], title: '결승 · 브레이커', boss: true },
+        { id: 'r3', char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'ankle'], title: '결승 · 브레이커', boss: true },
       ] },
-    { id: 'champ', name: '챔피언십', desc: '최고의 무대. 모든 카드를 아는 상대들.',
+    { id: 'champ', name: '챔피언십', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
       reward: { coins: 400 },
       opps: [
-        { id: 'p1', char: 'yuna', style: 'shooter', level: 'hard', perks: ['clutch', 'battery'], title: '클러치 퀸' },
-        { id: 'p2', char: 'ray', style: 'lockdown', level: 'hard', perks: ['pickpocket', 'wall'], title: '수비의 신' },
-        { id: 'p3', char: 'leo', style: 'slasher', level: 'hard', perks: ['ankle', 'quickstep'], title: '발목 사냥꾼' },
-        { id: 'p4', char: 'jun', style: 'shooter', level: 'hard', perks: ['clutch', 'fake', 'battery'], title: '전설의 7번', boss: true },
+        { id: 'p1', char: 'yuna', style: 'shooter', level: 'pro', perks: ['clutch', 'battery'], title: '클러치 퀸' },
+        { id: 'p2', char: 'ray', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'wall'], title: '수비의 신' },
+        { id: 'p3', char: 'leo', style: 'slasher', level: 'pro', perks: ['ankle', 'quickstep'], title: '발목 사냥꾼' },
+        { id: 'p4', char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], title: '전설의 7번', boss: true },
       ] },
   ];
 

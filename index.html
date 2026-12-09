@@ -45,8 +45,10 @@
   table.keys td:nth-child(odd) { color:var(--gold); font-weight:900; white-space:nowrap; text-align:right; }
   table.keys .dim { opacity:0.6; font-size:12px; }
   .lvrow { gap:6px; margin-bottom:8px; }
-  button.lv { padding:5px 16px; font-size:14px; border-radius:999px; background:#22265a; border:2px solid #3e4390; }
+  button.lv { padding:5px 12px; font-size:13px; border-radius:999px; background:#22265a; border:2px solid #3e4390; }
   button.lv.on { background:linear-gradient(#ffd23f,#e2a40a); color:var(--ink); border-color:#fff3c4; }
+  button.lv[data-level="pro"] { border-color:#ff7a5a; } button.lv[data-level="legend"] { border-color:#c86bff; }
+  button.lv[data-level="legend"].on { background:linear-gradient(#e7a6ff,#9b3dff); color:#fff; }
   .card.wide { max-width:min(1180px,96%); width:96%; }
   .cols { display:grid; grid-template-columns: 1fr 1fr; gap:22px; text-align:center; }
   .chrow { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; }
@@ -157,9 +159,12 @@
         <section>
           <h3>③ 난이도 고르고 상대 클릭</h3>
           <div class="row lvrow">
+            <button class="lv" data-level="rookie">입문</button>
             <button class="lv" data-level="easy">쉬움</button>
             <button class="lv" data-level="normal">보통</button>
             <button class="lv" data-level="hard">어려움</button>
+            <button class="lv" data-level="pro">프로</button>
+            <button class="lv" data-level="legend">전설</button>
           </div>
           <div class="row">
             <button class="style" data-style="shooter"><canvas width="300" height="143" data-look="max" data-team="1"></canvas><b>슈터</b><small>원 밖 점프 슛.<br>바짝 붙어 막아라.</small></button>

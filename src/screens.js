@@ -10,7 +10,7 @@ window.BB = window.BB || {};
     slasher: '대시로 파고들어 덩크해요. 골밑 길을 막고 덩크 점프에 블록.',
     lockdown: '스틸·블록을 노려요. 펌프 페이크로 띄우고, 대시·크로스오버로 스틸을 피하세요.',
   };
-  const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
+  const LEVEL_NAME = new Proxy({}, { get: (o, k) => (BB.AI_LEVELS[k] ? BB.AI_LEVELS[k].name : k) });
   const SUPER_UNLOCK_TEXT = { rainbow: 'Lv 3 달성', thunder: '동네 코트 우승', freeze: '시티 리그 우승' };
   let R = null;
 
