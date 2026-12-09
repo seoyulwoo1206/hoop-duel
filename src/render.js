@@ -1249,6 +1249,8 @@ window.BB = window.BB || {};
       for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1, x = cx + side * 102;
         g.fillStyle = TEAMS[i].main; rr(x - 54, top + 78, 108, 22, 8); g.fill(); g.strokeStyle = OUT; g.lineWidth = 2; g.stroke();
+        let fs2 = 14; g.font = `${fs2}px ${FONT}`;
+        while (fs2 > 9 && g.measureText(view.names[i]).width > 98) { fs2--; g.font = `${fs2}px ${FONT}`; }
         g.fillStyle = '#fff'; g.fillText(view.names[i], x, top + 89.5);
       }
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `12px ${FONT_UI}`; g.fillText(s.overtime ? 'GOLDEN GOAL' : 'TIME', cx, top + 66);
