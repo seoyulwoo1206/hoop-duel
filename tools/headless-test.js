@@ -28,6 +28,7 @@ function runMatch(seed, styles, levels) {
       if (e.type === 'score') k = `score${e.pts}${e.dunk ? 'dunk' : ''}${e.super ? 'super' : ''}`;
       if (e.type === 'shot') k = `shot_${e.grade}`;
       if (e.type === 'super') k = `SUPER_${e.kind}`;
+      if (e.type === 'rim' && e.out) k = 'rimOut(들어갈 뻔한 빗나간 공)';
       counts[k] = (counts[k] || 0) + 1;
     }
     for (const v of [s.ball.x, s.ball.y, s.players[0].x, s.players[1].x]) {
