@@ -148,7 +148,7 @@ window.BB = window.BB || {};
     const tx = rx + dir * offset;
     const T = C.shotTimeBase + C.shotTimePerM * dist + (kind === 2 ? C.setShotExtraTime : 0);
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
-    b.dunk = false; b.superShot = false; b.noScore = !make;
+    b.dunk = false; b.superShot = false; b.noScore = !make; b.rimHits = 0;
     b.x = hp.x; b.y = hp.y;
     b.vx = (tx - b.x) / T;
     b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
@@ -473,15 +473,15 @@ window.BB = window.BB || {};
             // 빗나가기로 정해진 공(또는 백보드 뒤에서 넘어온 공)이 림 안으로 떨어지려 하면
             // 화면에서 들어간 것처럼 보이지 않도록 림에 맞고 튀어나가게 한다.
             const side = Math.sign(b.x - rx) || inward;
-            b.y = C.rimY + 0.02; b.vy = Math.abs(b.vy) * 0.45 + 1.2;
-            b.vx = side * (1.4 + Math.abs(b.vx) * 0.3);
+            b.y = C.rimY + 0.02; b.vy = 0.9 + rand(s) * 0.5;
+            b.vx = (side === inward ? 1 : 0.6) * inward * (1.8 + rand(s) * 0.8); // 코트 쪽으로 튕겨 나감
             b.state = 'loose'; b.touched = true;
             emit(s, 'rim', { out: true });
           }
         }
         // 림 앞/뒤
         const front = rx + inward * C.rimR, back = rx - inward * C.rimR;
-        let hit = collideCircle(b, front, C.rimY, 0.03, 0.55) | collideCircle(b, back, C.rimY, 0.03, 0.55);
+        let hit = collideCircle(b, front, C.rimY, 0.03, C.rimBounce) | collideCircle(b, back, C.rimY, 0.03, C.rimBounce);
         // 백보드
         const bx = rx - inward * C.boardOffset;
         if (b.y > C.boardBottom && b.y < C.boardTop && Math.abs(b.x - bx) < C.ballR) {
@@ -489,6 +489,13 @@ window.BB = window.BB || {};
         }
         if (hit) {
           if (b.state === 'flight') { b.touched = true; b.state = 'loose'; }
+          // [사용자 피드백] "공이 계속 링에서 튕긴다" → 빗나가기로 정해진 공은 처음 맞는 순간
+          // 코트 쪽으로 떨어져 나오게 해서 림 위에서 여러 번 튀지 않게 한다(높이도 낮게)
+          b.rimHits = (b.rimHits || 0) + 1;
+          if (b.noScore && b.y > C.rimY - 0.3) {
+            b.vx = inward * Math.max(Math.abs(b.vx) * 0.5, C.rimKickOut + rand(s) * 1.0);
+            b.vy = Math.min(Math.max(b.vy, 0.6), 2.0);
+          }
           if (Math.abs(b.vx) + Math.abs(b.vy) > 1.5) emit(s, 'rim', {});
         }
         // 그물 안에서는 감속
