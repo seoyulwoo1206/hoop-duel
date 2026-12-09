@@ -150,7 +150,9 @@ window.BB = window.BB || {};
     }
     const lead = b.x + b.vx * 0.25;
     move(lead - me.x);
-    if (me.onGround && Math.abs(b.x - me.x) < 0.8 && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;
+    // 림 위에 있는 공(바스켓 인터페어런스로 못 잡음)에는 점프하지 않고, 떨어져 나오기를 기다린다
+    const onRim = b.y > C.rimY - 0.3 && [0, 1].some((h) => Math.abs(b.x - BB.Sim.rimX(h)) < C.rimR + 0.35);
+    if (me.onGround && !onRim && Math.abs(b.x - me.x) < 0.8 && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;
     return btn;
   }
 
