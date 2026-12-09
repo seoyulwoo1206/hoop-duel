@@ -54,18 +54,22 @@ BB.CONFIG = {
   gaugeOverHold: 0.12,   // 맨 위에 닿은 뒤 이만큼 더 누르면 자동으로 던짐(나쁜 슛)
   greenCenter: 0.65,     // [튜토리얼] 초록 띠 위치 (아래 0 ~ 위 1)
   // [사용자 피드백 2026-12-09] "슛이 너무 잘 들어가고 먼 거리도 perfect면 다 들어감" → 거리에 따라 어렵게
-  // [사용자 피드백 2026-12-09 2차] "퍼펙트가 너무 빡세다" → 띠를 넓히고 게이지를 느리게
-  perfectHalf: 0.08,     // 골밑 근처 초록 띠 반폭 (게이지 0.72초 기준 약 115ms 창)
-  perfectHalfFar: 0.05,  // 먼 거리(perfectFarDist 이상) 초록 띠 반폭 (약 72ms 창) — 사이는 거리 비례
+  // [사용자 피드백 2026-12-09 3차] "퍼펙트를 넓히기보다 퍼펙트가 아니어도 들어가는 확률을 거리로 조절,
+  //   가까우면 퍼펙트가 아니어도 잘 들어가게" → 초록 띠는 적당히, 대신 노랑·빨강 성공률을 거리별로
+  perfectHalf: 0.06,     // 골밑 근처 초록 띠 반폭 (게이지 0.72초 기준 약 86ms 창)
+  perfectHalfFar: 0.035, // 먼 거리(perfectFarDist 이상) 초록 띠 반폭 (약 50ms 창) — 사이는 거리 비례
   perfectSafeDist: 3.4,  // 이 거리까지는 초록이면 반드시 성공(3점 원 바로 바깥까지)
   perfectFarDist: 7.0,   // 이 거리 이상: 초록 성공률이 perfectProbFar로 떨어짐(하프코트 ≈ 4.7m, 반대편 ≈ 9m)
   perfectProbFar: 0.35,
   // 초록을 벗어났을 때 성공 확률 (성공 여부를 먼저 정하고 궤적을 맞춤)
-  goodBandMul: 2.0,      // 초록 반폭의 2배 안(노랑 안쪽) → goodProb
-  goodProb: 0.35,
-  okBandMul: 3.2,        // 3.2배 안(노랑 바깥쪽) → okProb, 그 밖(빨강) → 0
-  okProb: 0.08,
-  probPerMeter: 0.06,    // 3m보다 멀면 1m당 성공률 감소 (초록 제외)
+  // 거리별: nearDist 이하에서는 Near 값, perfectFarDist 이상에서는 Far 값, 사이는 거리 비례
+  nearDist: 1.5,
+  goodBandMul: 2.2,      // 초록 반폭의 2.2배 안(초록 바로 옆 노랑)
+  goodProbNear: 0.85, goodProbFar: 0.12,
+  okBandMul: 3.6,        // 3.6배 안(노랑 바깥쪽)
+  okProbNear: 0.55, okProbFar: 0.02,
+  badProbNear: 0.25,     // 그 밖(빨강): 골밑에서만 조금 들어가고
+  badZeroDist: 3.5,      //   이 거리부터는 0
   contestPerfect: 0.15,  // 수비가 1m 안에 붙어 있을 때 성공률 감소 (초록)
   contestOther: 0.35,    //                                    (초록 밖)
   boardBounce: 0.5,      // 백보드 반발

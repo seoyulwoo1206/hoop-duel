@@ -17,8 +17,8 @@ function shoot(marker, dist, seed, kind) {
   for (let k = 0; k < 400; k++) { BB.Sim.step(s, [0, 0]); if (s.events.some((e) => e.type === 'score')) return 1; }
   return 0;
 }
-const markers = [0.4, 0.55, 0.6, 0.63, 0.65, 0.67, 0.7, 0.75, 0.9];
-const dists = [1.8, 2.6, 3.5, 4.7, 6.5, 8.5];
+const markers = [0.3, 0.45, 0.52, 0.57, 0.6, 0.65, 0.7, 0.73, 0.78, 0.85, 1.0];
+const dists = [1.6, 2.2, 2.8, 3.5, 4.7, 6.5];
 console.log('점프슛 성공률(%) — 행: 게이지 위치, 열: 림까지 거리(m)');
 console.log('marker ' + dists.map((d) => String(d).padStart(6)).join(''));
 for (const m of markers) {

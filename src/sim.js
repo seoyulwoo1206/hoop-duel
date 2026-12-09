@@ -124,11 +124,13 @@ window.BB = window.BB || {};
     let grade, prob;
     // 초록이어도 멀수록 확실하지 않다: 3점 원 근처까지는 100%, 하프코트 쪽으로 갈수록 떨어짐
     const farK = clamp((dist - C.perfectSafeDist) / (C.perfectFarDist - C.perfectSafeDist), 0, 1);
+    // 퍼펙트가 아니어도 가까울수록 잘 들어간다: near(≤nearDist) 값에서 far(≥perfectFarDist) 값으로 거리 비례
+    const nearK = 1 - clamp((dist - C.nearDist) / (C.perfectFarDist - C.nearDist), 0, 1);
+    const byDist = (near, far) => far + (near - far) * nearK;
     if (ad <= perfect) { grade = 'perfect'; prob = 1 - (1 - C.perfectProbFar) * farK; }
-    else if (ad <= perfect * C.goodBandMul) { grade = d < 0 ? 'early' : 'late'; prob = C.goodProb; }
-    else if (ad <= perfect * C.okBandMul) { grade = d < 0 ? 'early' : 'late'; prob = C.okProb; }
-    else { grade = d < 0 ? 'early' : 'late'; prob = 0; }
-    if (grade !== 'perfect') prob = Math.max(0, prob - Math.max(0, dist - 3) * C.probPerMeter);
+    else if (ad <= perfect * C.goodBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.goodProbNear, C.goodProbFar); }
+    else if (ad <= perfect * C.okBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.okProbNear, C.okProbFar); }
+    else { grade = d < 0 ? 'early' : 'late'; prob = C.badProbNear * (1 - clamp((dist - C.nearDist) / (C.badZeroDist - C.nearDist), 0, 1)); }
     const contested = Math.abs(opp.x - p.x) < 1.0;
     if (contested) prob *= grade === 'perfect' ? 1 - C.contestPerfect : 1 - C.contestOther;
     prob = Math.min(1, prob * p.stats.shot);
