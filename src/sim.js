@@ -15,6 +15,9 @@ window.BB = window.BB || {};
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // 능력 카드(퍼크): 수치로 타이밍·조작감을 바꾸지 않고, 선택지를 바꾸는 효과만 둔다
+  const has = (p, k) => !!(p.perks && p.perks.indexOf(k) >= 0);
+  const gainSuper = (p, amt) => { p.superM = Math.min(1, p.superM + amt * (has(p, 'battery') ? 1.35 : 1)); };
   const rimX = (hoop) => (hoop === 0 ? C.rimInset : C.courtW - C.rimInset);
   const targetHoop = (team) => (team === 0 ? 1 : 0); // 0팀은 오른쪽 골대 공격
   const towardTarget = (team) => (team === 0 ? 1 : -1);
@@ -33,8 +36,9 @@ window.BB = window.BB || {};
     freeze: { name: '얼음 땡', needBall: false },
   });
 
-  function makePlayer(team, stats, superKind) {
+  function makePlayer(team, stats, superKind, perks) {
     return {
+      perks: (perks || []).slice(0, 3), fakeBuff: 0,
       superKind: SUPERS[superKind] ? superKind : 'meteor', xoverT: 0, xoverFrom: 1,
       team, x: 0, y: 0, vx: 0, vy: 0, facing: team === 0 ? 1 : -1, onGround: true,
       act: 'idle', actT: 0,          // idle/run/charge/dunk/fake/stun/whiff/dash/super/hang
@@ -58,7 +62,7 @@ window.BB = window.BB || {};
       score: [0, 0],
       overtime: false,
       winner: -1,
-      players: [makePlayer(0, opts.stats && opts.stats[0], opts.supers && opts.supers[0]), makePlayer(1, opts.stats && opts.stats[1], opts.supers && opts.supers[1])],
+      players: [makePlayer(0, opts.stats && opts.stats[0], opts.supers && opts.supers[0], opts.perks && opts.perks[0]), makePlayer(1, opts.stats && opts.stats[1], opts.supers && opts.supers[1], opts.perks && opts.perks[1])],
       ball: { x: C.courtW / 2, y: 1.2, vx: 0, vy: 0, holder: -1, state: 'dead', shooter: -1, value: 2,
               flightT: 0, touched: false, lock: [0, 0], superShot: false, lastShot: null },
       events: [],
@@ -123,7 +127,7 @@ window.BB = window.BB || {};
     const ad = Math.abs(d);
     let grade, prob;
     // 초록이어도 멀수록 확실하지 않다: 3점 원 근처까지는 100%, 하프코트 쪽으로 갈수록 떨어짐
-    const farK = clamp((dist - C.perfectSafeDist) / (C.perfectFarDist - C.perfectSafeDist), 0, 1);
+    const farK = has(p, 'clutch') && s.clock <= 15 && !s.overtime ? 0 : clamp((dist - C.perfectSafeDist) / (C.perfectFarDist - C.perfectSafeDist), 0, 1);
     // 퍼펙트가 아니어도 가까울수록 잘 들어간다: near(≤nearDist) 값에서 far(≥perfectFarDist) 값으로 거리 비례
     const nearK = 1 - clamp((dist - C.nearDist) / (C.perfectFarDist - C.nearDist), 0, 1);
     const byDist = (near, far) => far + (near - far) * nearK;
@@ -131,7 +135,7 @@ window.BB = window.BB || {};
     else if (ad <= perfect * C.goodBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.goodProbNear, C.goodProbFar); }
     else if (ad <= perfect * C.okBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.okProbNear, C.okProbFar); }
     else { grade = d < 0 ? 'early' : 'late'; prob = C.badProbNear * (1 - clamp((dist - C.nearDist) / (C.badZeroDist - C.nearDist), 0, 1)); }
-    const contested = Math.abs(opp.x - p.x) < 1.0;
+    const contested = Math.abs(opp.x - p.x) < 1.0 && !(p.fakeBuff > 0);
     if (contested) prob *= grade === 'perfect' ? 1 - C.contestPerfect : 1 - C.contestOther;
     prob = Math.min(1, prob * p.stats.shot);
     const make = rand(s) < prob;
@@ -153,7 +157,7 @@ window.BB = window.BB || {};
     p.charging = 0; p.act = p.onGround ? 'idle' : p.act;
     s.lastShotInfo = { team: p.team, marker: m, grade, offset, dist, value: b.value, prob, make, kind: kind === 2 ? '제자리' : '점프' };
     emit(s, 'shot', { who: i, grade, value: b.value });
-    if (grade === 'perfect') p.superM = Math.min(1, p.superM + 0.05);
+    if (grade === 'perfect') gainSuper(p, 0.05);
   }
 
   function startCharge(s, i, kind) {
@@ -258,34 +262,36 @@ window.BB = window.BB || {};
     const sh = s.players[shooterIdx];
     if (sh) { sh.charging = 0; sh.dunk = false; if (sh.act === 'dunk') sh.act = 'jump'; }
     const away = Math.sign(b.x - p.x) || p.facing;
-    looseBall(s, away * 3.5 + (rand(s) - 0.5), -0.5 + rand(s) * 1.5, shooterIdx);
-    p.superM = Math.min(1, p.superM + C.superPerBlock);
+    if (has(p, 'wall')) looseBall(s, -away * 1.6, 1.5, shooterIdx); // 철벽: 공이 블록한 사람 앞으로 떨어짐
+    else looseBall(s, away * 3.5 + (rand(s) - 0.5), -0.5 + rand(s) * 1.5, shooterIdx);
+    gainSuper(p, C.superPerBlock);
     emit(s, 'block', { who: d });
   }
 
   function tryStea(s, i) {
     const p = s.players[i], o = s.players[1 - i], b = s.ball;
-    p.stealCD = Math.round(C.stealCooldown / C.dt);
+    p.stealCD = Math.round(C.stealCooldown * (has(p, 'pickpocket') ? 0.6 : 1) / C.dt);
     const dx = o.x - p.x;
     const ok = b.holder === 1 - i && o.onGround && o.act !== 'stun' &&
       Math.abs(dx) <= C.stealRange && Math.abs(o.y - p.y) < 0.5;
     if (!ok) { p.act = 'whiff'; p.actT = Math.round(C.stealWhiff / C.dt); emit(s, 'reach', { who: i }); return; }
     // [사용자 피드백] "대시가 X에 다 걸린다" → 대시·크로스오버 중인 선수는 스틸 불가, 손을 뻗은 쪽이 휘청(발목 빼앗김)
     if (o.evadeT > 0) {
-      p.act = 'whiff'; p.actT = Math.round(C.ankleTime / C.dt); p.vx = 0;
+      p.act = 'whiff'; p.actT = Math.round(C.ankleTime * (has(o, 'ankle') ? 1.7 : 1) / C.dt); p.vx = 0;
       emit(s, 'ankle', { who: i, by: 1 - i }); return;
     }
     // 공은 상대가 바라보는 쪽에 있음 → 그쪽에서 손을 뻗으면 정면
     const front = Math.sign(-dx) === o.facing || Math.abs(dx) < 0.2;
     let chance = front ? C.stealFront : C.stealBack;
     if (o.act === 'fake' || o.charging === 2) chance += C.stealFakeBonus;
+    if (has(p, 'pickpocket')) chance += 0.1;
     chance *= p.stats.steal;
     if (rand(s) < chance) {
       const dir = p.facing || (dx > 0 ? 1 : -1);
       looseBall(s, dir * C.stealKnockV * (0.8 + rand(s) * 0.4), 2.5 + rand(s), 1 - i);
       s.ball.lock[i] = Math.round(0.12 / C.dt);
       o.act = 'stun'; o.actT = Math.round(C.stunTime / C.dt); o.charging = 0; o.vx = 0;
-      p.superM = Math.min(1, p.superM + C.superPerSteal);
+      gainSuper(p, C.superPerSteal);
       emit(s, 'steal', { who: i });
     } else {
       p.act = 'whiff'; p.actT = Math.round(C.stealWhiff / C.dt);
@@ -302,6 +308,7 @@ window.BB = window.BB || {};
     const hasBall = b.holder === i;
     if (p.dashCD > 0) p.dashCD--;
     if (p.evadeT > 0) p.evadeT--;
+    if (p.fakeBuff > 0) p.fakeBuff--;
     if (p.stealCD > 0) p.stealCD--;
     if (p.xoverT > 0) p.xoverT = Math.max(0, p.xoverT - dt);
     if (p.actT > 0) { p.actT--; if (p.actT === 0 && (p.act === 'stun' || p.act === 'whiff' || p.act === 'fake' || p.act === 'frozen' || p.act === 'cast')) p.act = 'idle'; }
@@ -329,19 +336,19 @@ window.BB = window.BB || {};
       const downPress = pressed & BTN.DOWN;
       if (hasBall && upPress) {
         const dist = Math.abs(rimX(targetHoop(p.team)) - p.x);
-        if (dist <= C.dunkRange) startDunk(s, i); else startCharge(s, i, 1);
+        if (dist <= C.dunkRange + (has(p, 'dunker') ? 0.45 : 0)) startDunk(s, i); else startCharge(s, i, 1);
         return;
       }
       if (hasBall && (pressed & BTN.ACT)) { startCharge(s, i, 2); return; }
       if (hasBall && downPress && p.act !== 'fake') {
-        p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; emit(s, 'fake', { who: i }); return;
+        p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; if (has(p, 'fake')) p.fakeBuff = Math.round(1.0 / dt); emit(s, 'fake', { who: i }); return;
       }
       if (!hasBall && (upPress || downPress)) {
         p.vy = C.jumpV * p.stats.jump; p.onGround = false; p.act = 'jump'; emit(s, 'jump', { who: i }); return;
       }
       if (!hasBall && (pressed & BTN.ACT) && p.stealCD === 0) { tryStea(s, i); }
       if (dashDir && p.dashCD === 0 && p.act !== 'fake') {
-        p.dashT = Math.round(C.dashTime / dt); p.dashCD = Math.round(C.dashCooldown / dt);
+        p.dashT = Math.round(C.dashTime / dt); p.dashCD = Math.round(C.dashCooldown * (has(p, 'quickstep') ? 0.45 : 1) / dt);
         p.evadeT = Math.round((C.dashTime + C.evadeAfter) / dt);
         p.facing = dashDir; emit(s, 'dash', { who: i });
       }
@@ -386,7 +393,7 @@ window.BB = window.BB || {};
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
-      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round(C.crossoverTime / dt)); emit(s, 'crossover', { who: i }); }
+      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round((has(p, 'ankle') ? 0.4 : C.crossoverTime) / dt)); emit(s, 'crossover', { who: i }); }
       if (canMove && dir) p.facing = dir;
       p.act = p.act === 'idle' || p.act === 'run' ? (Math.abs(p.vx) > 0.2 ? 'run' : 'idle') : p.act;
     } else if (!p.dunk && p.act !== 'super' && p.act !== 'hang' && !locked) {
@@ -515,7 +522,7 @@ window.BB = window.BB || {};
     const pts = b.dunk ? 2 : b.value;
     s.score[team] += pts;
     const scorer = s.players[team];
-    scorer.superM = Math.min(1, scorer.superM + (b.dunk ? C.superPerDunk : C.superPerScore));
+    gainSuper(scorer, b.dunk ? C.superPerDunk : C.superPerScore);
     emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot });
     s.phase = 'scored'; s.phaseT = 0; s.scoredHoop = hoop; s.scoredTeam = team;
     b.dunk = false;
@@ -533,7 +540,7 @@ window.BB = window.BB || {};
       if (b.lock[i] > 0 || p.act === 'stun' || p.act === 'hang' || p.act === 'super' || p.act === 'frozen') continue;
       const dx = Math.abs(b.x - p.x);
       const top = p.y + C.playerH + (p.onGround ? 0.1 : C.handReach);
-      if (dx < 0.42 && b.y > p.y - 0.05 && b.y < top + C.ballR) {
+      if (dx < (has(p, 'rebound') && !p.onGround ? 0.65 : 0.42) && b.y > p.y - 0.05 && b.y < top + C.ballR) {
         if (dx < bestD) { bestD = dx; best = i; }
       }
     }
@@ -630,5 +637,16 @@ window.BB = window.BB || {};
     return h >>> 0;
   }
 
+  BB.PERKS = {
+    dunker: { name: '덩크 장인', desc: '덩크가 나오는 거리 +0.45m' },
+    battery: { name: '에너지 충전', desc: '특수기 게이지가 35% 빨리 참' },
+    quickstep: { name: '퀵스텝', desc: '대시를 두 배 자주 쓸 수 있음' },
+    ankle: { name: '발목 브레이커', desc: '크로스오버 회피가 길고, 스틸하다 걸린 상대가 더 오래 휘청' },
+    wall: { name: '철벽', desc: '블록한 공이 내 앞으로 떨어짐' },
+    pickpocket: { name: '소매치기', desc: '스틸을 더 자주, 조금 더 잘 성공' },
+    clutch: { name: '클러치', desc: '남은 15초부터 초록 슛은 거리와 상관없이 성공' },
+    fake: { name: '페이크 장인', desc: '펌프 페이크 뒤 1초 동안 슛이 수비 견제를 받지 않음' },
+    rebound: { name: '리바운더', desc: '공중에서 공을 잡는 범위가 넓음' },
+  };
   BB.Sim = { createMatch, step, hash, rimX, targetHoop, clone: (s) => JSON.parse(JSON.stringify(s)) };
 })();
