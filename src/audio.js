@@ -1,0 +1,68 @@
+// 효과음: 파일 없이 WebAudio로 직접 합성 (독자 사운드)
+window.BB = window.BB || {};
+(function () {
+  let ctx = null, muted = false;
+  function ensure() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, dur, type, vol, slide) {
+    const c = ensure(); if (!c || muted) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+    g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol, hp) {
+    const c = ensure(); if (!c || muted) return;
+    const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'highpass'; f.frequency.value = hp || 1500; g.gain.value = vol || 0.15;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+  }
+  // 관중 함성: 대역 필터를 거친 잡음이 부풀었다 잦아듦
+  function crowd(dur, vol) {
+    const c = ensure(); if (!c || muted) return;
+    const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+  }
+  const SFX = {
+    cheer: (big) => crowd(big ? 1.8 : 1.1, big ? 0.22 : 0.12),
+    squeak: () => { tone(1800, 0.06, 'square', 0.025, 1.25); },
+    bounce: () => tone(120, 0.08, 'sine', 0.25, 0.6),
+    rim: () => { tone(520, 0.12, 'square', 0.06, 0.8); tone(780, 0.1, 'triangle', 0.05); },
+    swish: () => noise(0.25, 0.12, 2500),
+    dunk: () => { tone(90, 0.3, 'sawtooth', 0.18, 0.5); noise(0.2, 0.15, 600); },
+    jump: () => tone(300, 0.07, 'triangle', 0.05, 1.6),
+    steal: () => { tone(660, 0.06, 'square', 0.06); tone(990, 0.08, 'square', 0.05); },
+    block: () => { tone(200, 0.15, 'square', 0.12, 0.4); },
+    whistle: () => { tone(2100, 0.35, 'sine', 0.08); tone(2150, 0.35, 'sine', 0.06); },
+    buzzer: () => tone(180, 0.8, 'sawtooth', 0.12),
+    perfect: () => tone(1320, 0.1, 'sine', 0.06),
+  };
+  function onEvents(events) {
+    for (const e of events) {
+      switch (e.type) {
+        case 'bounce': if (e.v > 2) SFX.bounce(); break;
+        case 'rim': SFX.rim(); break;
+        case 'score': if (!e.dunk) SFX.swish(); SFX.cheer(e.dunk || e.pts === 3); break; // 덩크 소리는 'slam'에서
+        case 'dash': SFX.squeak(); break;
+        case 'slam': SFX.dunk(); break;
+        case 'jump': SFX.jump(); break;
+        case 'steal': SFX.steal(); break;
+        case 'block': SFX.block(); break;
+        case 'tipoff': SFX.whistle(); break;
+        case 'final': SFX.buzzer(); break;
+        case 'shot': if (e.grade === 'perfect') SFX.perfect(); break;
+      }
+    }
+  }
+  BB.Audio = { ensure, onEvents, toggle: () => (muted = !muted), get muted() { return muted; } };
+})();
