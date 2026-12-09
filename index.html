@@ -69,6 +69,9 @@
   .big { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:64px; margin:6px 0; color:#fff3c4; -webkit-text-stroke:2px var(--ink); paint-order:stroke fill; text-shadow:0 5px 0 var(--ink); }
   #resultScore { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:48px; color:var(--gold); text-shadow:0 4px 0 var(--ink); }
   /* 첫 화면 */
+  .namerow { display:flex; gap:10px; align-items:center; justify-content:center; margin-top:12px; } .namerow label { font-weight:900; color:var(--gold); }
+  .namerow input { width:220px; font-size:18px; font-weight:700; text-align:center; border-radius:12px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:7px 10px; font-family:inherit; }
+  .namerow input:focus { outline:none; border-color:var(--gold); }
   .card.home { width:min(760px,92%); }
   .homebtns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 8px; }
   button.hb { padding:16px 14px; text-align:left; }
@@ -125,6 +128,7 @@
     <div class="card home">
       <div class="logo">후프 <span>듀얼</span></div>
       <div class="sub">1대1 길거리 농구</div>
+      <div class="namerow"><label for="myName">내 이름</label><input id="myName" maxlength="10" placeholder="이름을 입력하세요" autocomplete="off"><span class="dim" id="nameSaved"></span></div>
       <div class="homebtns">
         <button id="goCareer" class="hb primary"><b>커리어</b><small id="careerSub">동네 코트부터 챔피언십까지</small></button>
         <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
