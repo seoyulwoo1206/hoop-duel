@@ -59,7 +59,19 @@
     var p = (sload(PASS_KEY) || '').split(':');
     return p.length === 2 && p[0] === String(openAt) ? Number(p[1]) || 0 : 0;
   }
-  function passed() { return now() < passUntil(); }
+  // 내 컴퓨터 표시: 주소 끝에 ?selflock=1218 을 붙여 한 번 열면 이 브라우저에 표시가 남아서, 잠금 기간 동안
+  // 이스터에그가 작동하지 않아요(정답을 눌러도 안 열리고, 이미 열어 둔 창도 다시 잠겨요). 끄는 방법은 일부러 안 만들었어요.
+  // 잠금 기간이 끝나면 표시는 저절로 지워져요.
+  var SELF_KEY = 'hd_lock_self';
+  var params = new URLSearchParams(location.search);
+  if (params.get('selflock') === '1218') {
+    save(SELF_KEY, String(openAt));
+    params.delete('selflock');
+    try { history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash); } catch (e) { /* 괜찮아요 */ }
+  }
+  if (load(SELF_KEY) && now() >= openAt) drop(SELF_KEY);
+  function selfLocked() { return !!load(SELF_KEY); }
+  function passed() { return !selfLocked() && now() < passUntil(); }
   function inMatch() { var A = window.BB && window.BB.App; return !!(A && A.screen === 'match'); }
   var locked = now() < openAt && !passed();
   var reloading = false;
@@ -234,6 +246,15 @@
     wrap.appendChild(box);
   }
   function unlock(paper) {
+    if (selfLocked()) {
+      var no = el('div', 'el-open');
+      no.appendChild(el('span', '', '🚧'));
+      no.appendChild(el('b', '', '이 컴퓨터에서는 통로가 막혀 있어요'));
+      no.appendChild(el('p', '', '시험 끝나고 만나요! 다시 열리는 날까지 기다려 주세요.'));
+      no.addEventListener('click', function () { no.remove(); });
+      paper.appendChild(no);
+      return;
+    }
     ssave(PASS_KEY, openAt + ':' + (now() + PASS_MS));
     var o = el('div', 'el-open');
     o.appendChild(el('span', '', '🔓'));
@@ -316,7 +337,7 @@
   window.addEventListener('pageshow', soon);
   window.addEventListener('online', soon);
 
-  if (!locked) { if (passUntil() && now() < openAt) watchPass(); return; } // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
+  if (!locked) { if (passed() && now() < openAt) watchPass(); return; } // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
 
   // 이스터에그로 연 창: 왼쪽 아래 남은 시간 표시, 시간이 끝나면 잠금(경기 중이면 그 경기가 끝난 뒤)
   function watchPass() {
@@ -329,7 +350,7 @@
           'background:rgba(16,18,48,.85);border:1px solid rgba(255,210,63,.6);color:#ffd23f;font:700 12px "Malgun Gothic",system-ui,sans-serif;';
         document.body.appendChild(badge);
       }
-      var left = passUntil() - now();
+      var left = selfLocked() ? 0 : passUntil() - now();
       if (left > 0) { if (badge) badge.textContent = '🔓 비밀 통로 · 남은 시간 ' + mmss(left); return; }
       if (inMatch()) { if (badge) badge.textContent = '⏰ 시간 끝 · 이 경기가 끝나면 닫혀요'; return; }
       if (badge) badge.textContent = '⏰ 시간 끝 · 닫는 중…';
