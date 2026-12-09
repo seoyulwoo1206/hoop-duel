@@ -50,10 +50,10 @@ for (const a of styles) {
     if (r.s.phase !== 'over') { console.log('  !! 경기가 끝나지 않음'); fail++; }
   }
 }
-// 난이도 비교: 어려움 AI(0팀) 대 각 난이도 AI(1팀), 스타일별 5경기 합계
-for (const lvName of ['easy', 'normal', 'hard']) {
+// 난이도 비교: 어려움 AI(0팀) 대 각 난이도 AI(1팀), 스타일별 10경기 합계
+for (const lvName of ['rookie', 'easy', 'normal', 'hard', 'pro', 'legend']) {
   let a = 0, b = 0, w = 0, n = 0;
-  for (const st of styles) for (let k = 0; k < 5; k++) {
+  for (const st of styles) for (let k = 0; k < 10; k++) {
     const r = runMatch(500 + k * 13 + st.length, ['slasher', st], ['hard', lvName]);
     a += r.s.score[0]; b += r.s.score[1]; if (r.s.winner === 1) w++; n++;
   }

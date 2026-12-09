@@ -25,20 +25,27 @@ window.BB = window.BB || {};
     },
   };
 
-  // 난이도: 판단 방식(스타일)은 그대로, 정확도·반응·수비 빈도만 낮춘다
+  // 난이도 6단계: 판단 방식(스타일)은 그대로 두고 정확도·반응·수비 빈도·판단 속도를 바꾼다.
+  //  프로·전설은 '똑똑한 판단'(smart)도 켜진다: 대시·크로스오버 중인 상대에게는 스틸을 참고,
+  //  바짝 붙은 수비를 대시·크로스오버로 떼어 내며, 펌프 페이크에 덜 속는다.
+  //  (능력치를 올리지 않음 — 사람과 같은 규칙·같은 버튼으로만 강해진다)
   BB.AI_LEVELS = {
-    easy:   { name: '쉬움',   sigmaMul: 2.2, reactAdd: 0.22, stealMul: 0.35, blockMul: 0.35, superUse: 0.3, think: 0.18, miss: 0.25 },
-    normal: { name: '보통',   sigmaMul: 1.6, reactAdd: 0.12, stealMul: 0.6,  blockMul: 0.6,  superUse: 0.6, think: 0.08, miss: 0.1 },
-    hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,   think: 0,    miss: 0 },
+    rookie: { name: '입문',   sigmaMul: 3.6, reactAdd: 0.4, stealMul: 0.08, blockMul: 0.1, superUse: 0.15, think: 0.3,   miss: 0.4 },
+    easy:   { name: '쉬움',   sigmaMul: 2.2, reactAdd: 0.22, stealMul: 0.35, blockMul: 0.35, superUse: 0.3,  think: 0.18,  miss: 0.25 },
+    normal: { name: '보통',   sigmaMul: 1.6, reactAdd: 0.12, stealMul: 0.6,  blockMul: 0.6,  superUse: 0.6,  think: 0.08,  miss: 0.1 },
+    hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,    think: 0,     miss: 0 },
+    pro:    { name: '프로',   sigmaMul: 0.65, reactAdd: -0.05, stealMul: 1.3, blockMul: 1.3, superUse: 1.4, think: -0.06, miss: -0.15, smart: true, dashMul: 1.3 },
+    legend: { name: '전설',   sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.8, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6 },
   };
+  BB.AI_LEVEL_ORDER = ['rookie', 'easy', 'normal', 'hard', 'pro', 'legend'];
 
   function createAI(team, styleKey, seed, levelKey) {
     const base = BB.AI_STYLES[styleKey] || BB.AI_STYLES.slasher;
     const L = BB.AI_LEVELS[levelKey] || BB.AI_LEVELS.hard;
     const st = Object.assign({}, base, {
-      gaugeSigma: base.gaugeSigma * L.sigmaMul, reaction: base.reaction + L.reactAdd,
-      stealRate: base.stealRate * L.stealMul, blockRate: base.blockRate * L.blockMul, bite: Math.min(1, base.bite + L.miss),
-      superUse: L.superUse, thinkAdd: L.think,
+      gaugeSigma: base.gaugeSigma * L.sigmaMul, reaction: Math.max(0.07, base.reaction + L.reactAdd),
+      stealRate: base.stealRate * L.stealMul, blockRate: Math.min(1, base.blockRate * L.blockMul), bite: Math.max(0.03, Math.min(1, base.bite + L.miss)),
+      superUse: L.superUse, thinkAdd: L.think, smart: !!L.smart, dashUse: Math.min(0.9, base.dashUse * (L.dashMul || 1)),
     });
     return { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0 } };
   }
@@ -58,7 +65,7 @@ window.BB = window.BB || {};
     const myHoop = BB.Sim.targetHoop(me.team), defHoop = 1 - myHoop;
     const rx = BB.Sim.rimX(myHoop), dx = rx - me.x, dist = Math.abs(dx), toRim = Math.sign(dx) || 1;
     let btn = 0;
-    const dz = 0.12 + (st.thinkAdd || 0) * 2.2; // 쉬울수록 위치를 덜 정확히 맞춤(수비가 느슨)
+    const dz = 0.12 + Math.max(0, st.thinkAdd || 0) * 2.2; // 쉬울수록 위치를 덜 정확히 맞춤(수비가 느슨)
     const move = (d) => { if (d < -dz) btn |= BTN.L; else if (d > dz) btn |= BTN.R; };
     m.planT -= dt;
 
@@ -84,8 +91,10 @@ window.BB = window.BB || {};
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
+      // 똑똑한 공격(프로·전설): 수비가 바짝 붙고 스틸할 수 있는 상태면 대시로 빠져나감(대시 중엔 스틸 불가)
+      if (st.smart && opBetween && gap < 0.95 && op.stealCD === 0 && me.dashCD === 0 && me.onGround && rnd(ai) < 0.08) return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L);
       if (m.planT <= 0) {
-        m.planT = 0.22 + rnd(ai) * 0.2 + st.thinkAdd;
+        m.planT = Math.max(0.12, 0.22 + rnd(ai) * 0.2 + st.thinkAdd);
         m.plan = 'drive';
         const inPref = dist >= st.preferDist[0] && dist <= st.preferDist[1];
         if (inPref && open && rnd(ai) < 0.75) m.plan = 'shoot';
@@ -127,7 +136,7 @@ window.BB = window.BB || {};
         if (m.react < 0) { m.react = s.tick; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
       } else m.react = -1;
       // 스틸
-      if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
+      if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
       return btn;
     }
 
