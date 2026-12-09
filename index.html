@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>후프 듀얼 (Hoop Duel)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0d24; --ink:#1c1230; --panel:rgba(16,18,48,0.92); --accent:#ff7a1a; --accent2:#17b3a3; --gold:#ffd23f; --text:#f3f5ff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:radial-gradient(ellipse at 50% 30%, #1d2152 0%, #090a1c 70%); color:var(--text); font-family:"Noto Sans KR","Malgun Gothic","Segoe UI",sans-serif; overflow:hidden; }
+  #wrap { position:relative; width:min(100vw, calc((100vh - 36px) * 16 / 9)); aspect-ratio:16/9; margin:0 auto; border-radius:0 0 14px 14px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.6); }
+  canvas#game { width:100%; height:100%; display:block; background:#10142c; }
+  #hint { text-align:center; font-size:13px; opacity:0.7; padding:8px 12px; min-height:32px; letter-spacing:0.2px; }
+
+  .topbtns { position:absolute; right:1.2%; top:2%; display:flex; gap:8px; z-index:5; }
+  .topbtns button { width:44px; height:44px; padding:0; border-radius:12px; font-size:18px; background:linear-gradient(#3a3f80,#22265a); border:2px solid #c9cff5; box-shadow:0 3px 0 var(--ink); color:#fff; }
+  .topbtns button.off { opacity:0.45; text-decoration:line-through; }
+
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(6,6,22,0.45); backdrop-filter:blur(2px); z-index:10; }
+  .hidden { display:none !important; }
+  .card { background:linear-gradient(180deg, rgba(34,38,92,0.95), rgba(14,16,44,0.96)); border:3px solid #c9cff5; box-shadow:0 0 0 4px var(--ink), 0 24px 60px rgba(0,0,0,0.6); border-radius:24px; padding:22px 30px 24px; text-align:center; max-width:94%; }
+  .logo { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:clamp(40px,6.4vw,84px); line-height:1; margin:2px 0 2px; letter-spacing:2px;
+          color:#fff3c4; -webkit-text-stroke:3px var(--ink); paint-order:stroke fill;
+          text-shadow:0 5px 0 #c24d06, 0 9px 0 var(--ink), 0 0 30px rgba(255,140,40,0.55); transform:rotate(-2deg); }
+  .logo span { color:#7ff3e6; text-shadow:0 5px 0 #0a7469, 0 9px 0 var(--ink), 0 0 30px rgba(40,220,200,0.5); }
+  .sub { opacity:0.75; margin:8px 0 14px; font-size:14px; }
+  h3 { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; margin:14px 0 10px; font-size:20px; color:var(--gold); letter-spacing:1px; }
+  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  button { cursor:pointer; border:0; border-radius:14px; padding:12px 20px; font-size:16px; font-weight:900; color:#fff; font-family:inherit; background:#2b3566; transition:transform .08s, filter .15s; }
+  button:hover { filter:brightness(1.15); transform:translateY(-2px); }
+  button:active { transform:translateY(1px); }
+  button.style { width:190px; padding:0 0 12px; text-align:center; background:linear-gradient(180deg,#2e2a6a,#1a1840); border:3px solid #4a4f9a; box-shadow:0 5px 0 var(--ink); overflow:hidden; }
+  button.style:hover { border-color:var(--accent2); }
+  button.style canvas { display:block; width:100%; height:120px; background:radial-gradient(circle at 50% 80%, rgba(23,179,163,0.55), rgba(23,179,163,0) 70%); }
+  button.style b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:22px; margin-top:4px; }
+  button.style small { display:block; font-weight:400; opacity:0.8; font-size:12px; margin-top:4px; padding:0 10px; line-height:1.35; }
+  button.primary { background:linear-gradient(#ff9a3c,#e2600a); box-shadow:0 5px 0 #8a3500; }
+  button.alt { background:linear-gradient(#2fd1c0,#0f8f83); box-shadow:0 5px 0 #075a52; }
+  table.keys { margin:14px auto 0; border-collapse:collapse; font-size:13px; text-align:left; }
+  table.keys td { padding:3px 10px; border-bottom:1px solid rgba(255,255,255,0.07); }
+  table.keys td:nth-child(odd) { color:var(--gold); font-weight:900; white-space:nowrap; text-align:right; }
+  table.keys .dim { opacity:0.6; font-size:12px; }
+  button.sp { width:150px; padding:8px 8px 10px; background:linear-gradient(180deg,#2a2660,#17163a); border:3px solid #3e4390; box-shadow:0 4px 0 var(--ink); }
+  button.sp i { display:block; font-style:normal; font-size:26px; line-height:1.1; filter:drop-shadow(0 0 8px var(--c)); }
+  button.sp b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:17px; }
+  button.sp small { display:block; font-weight:400; font-size:11px; opacity:0.75; margin-top:2px; }
+  button.sp.on { border-color:var(--gold); background:linear-gradient(180deg,#4a3a1a,#2a1f0e); box-shadow:0 4px 0 var(--ink), 0 0 18px rgba(255,210,63,0.45); }
+  #tuning { position:absolute; right:8px; top:110px; width:300px; background:var(--panel); border-radius:12px; padding:10px 12px; font-size:12px; max-height:calc(100% - 120px); overflow:auto; z-index:6; }
+  #tuning label { display:grid; grid-template-columns: 1fr 110px 42px; gap:6px; align-items:center; margin:4px 0; }
+  #tuning b { text-align:right; font-weight:400; opacity:0.8; }
+  #tuneOut { white-space:pre-wrap; font-size:11px; opacity:0.8; }
+  .big { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:64px; margin:6px 0; color:#fff3c4; -webkit-text-stroke:2px var(--ink); paint-order:stroke fill; text-shadow:0 5px 0 var(--ink); }
+  #resultScore { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:48px; color:var(--gold); text-shadow:0 4px 0 var(--ink); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div class="topbtns">
+    <button id="btnPause" title="일시정지 (Esc)">❚❚</button>
+    <button id="btnSound" title="소리 (M)">♪</button>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <div class="logo">후프 <span>듀얼</span></div>
+      <div class="sub">1대1 길거리 농구 — 조작감 확인용 버전</div>
+      <h3>혼자 하기 · 상대를 고르세요</h3>
+      <div class="row">
+        <button class="style" data-style="shooter"><canvas width="380" height="240" data-look="goggles" data-team="1"></canvas><b>슈터</b><small>원 밖에서 점프 슛.<br>바짝 붙어 막아라.</small></button>
+        <button class="style" data-style="slasher"><canvas width="380" height="240" data-look="mohawk" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
+        <button class="style" data-style="lockdown"><canvas width="380" height="240" data-look="band2" data-team="1"></canvas><b>수비</b><small>스틸·블록 위주.<br>페이크와 대시로 떼어 내라.</small></button>
+      </div>
+      <h3>내 특수기 (게이지가 차면 Z)</h3>
+      <div class="row">
+        <button class="sp" data-super="meteor"><i style="--c:#ff6a00">☄</i><b>메테오 덩크</b><small>어디서든 날아가 내리꽂기</small></button>
+        <button class="sp" data-super="rainbow"><i style="--c:#ff5df2">🌈</i><b>무지개 슛</b><small>반드시 들어가는 3점</small></button>
+        <button class="sp" data-super="thunder"><i style="--c:#2fa8ff">⚡</i><b>번개 돌파</b><small>질주하며 수비 감전 → 덩크</small></button>
+        <button class="sp" data-super="freeze"><i style="--c:#38d6ff">❄</i><b>얼음 땡</b><small>가까운 상대를 얼림 · 수비용</small></button>
+      </div>
+      <h3>둘이 하기</h3>
+      <div class="row"><button id="btnLocal2" class="alt">2인 (한 키보드)</button></div>
+      <table class="keys">
+        <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
+        <tr><td>X</td><td>스틸</td><td>↓</td><td>페이크 / 블록</td></tr>
+        <tr><td>Z</td><td>특수기</td><td>Esc · M</td><td>일시정지 · 소리</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="card">
+      <div class="big">일시정지</div>
+      <div class="row">
+        <button id="btnResume" class="primary">계속 (Esc)</button>
+        <button id="btnRestart">다시 시작</button>
+        <button id="btnMenu">메뉴</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result" class="overlay hidden">
+    <div class="card">
+      <div id="resultTitle" class="big">승리!</div>
+      <div id="resultScore">0 : 0</div>
+      <div class="row" style="margin-top:18px">
+        <button id="btnAgain" class="primary">다시 하기 (Enter)</button>
+        <button id="btnMenu2">메뉴 (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tuning" class="hidden">
+    <b style="font-size:13px">조작감 조절 (F3)</b>
+    <div style="opacity:0.7;margin:4px 0 6px">바꾸면 바로 적용됩니다. 마음에 드는 값은 '값 복사'로 알려 주세요.</div>
+    <div id="tuneRows"></div>
+    <div class="row" style="margin-top:8px"><button id="tuneCopy">값 복사</button><button id="tuneReset">초기화</button></div>
+    <div id="tuneOut"></div>
+  </div>
+</div>
+<div id="hint"></div>
+
+<script src="src/config.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/input.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
