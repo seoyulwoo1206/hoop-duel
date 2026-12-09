@@ -451,8 +451,17 @@ window.BB = window.BB || {};
         // 백보드 뒤로 넘어간 공은 아웃(뒤에서 떨어져 들어가도 무효)
         const bxl = rx - inward * C.boardOffset;
         if ((bxl - b.x) * inward > 0 && b.y > C.boardBottom - 0.3) b.behind = true;
-        if (prevY > C.rimY && b.y <= C.rimY && Math.abs(b.x - rx) < C.rimR - C.ballR * 0.25 && b.vy < 0 && s.phase === 'play' && !b.behind && !b.noScore) {
-          scoreBasket(s, hoop);
+        if (prevY > C.rimY && b.y <= C.rimY && Math.abs(b.x - rx) < C.rimR - C.ballR * 0.25 && b.vy < 0) {
+          if (s.phase === 'play' && !b.behind && !b.noScore) scoreBasket(s, hoop);
+          else if (s.phase === 'play') {
+            // 빗나가기로 정해진 공(또는 백보드 뒤에서 넘어온 공)이 림 안으로 떨어지려 하면
+            // 화면에서 들어간 것처럼 보이지 않도록 림에 맞고 튀어나가게 한다.
+            const side = Math.sign(b.x - rx) || inward;
+            b.y = C.rimY + 0.02; b.vy = Math.abs(b.vy) * 0.45 + 1.2;
+            b.vx = side * (1.4 + Math.abs(b.vx) * 0.3);
+            b.state = 'loose'; b.touched = true;
+            emit(s, 'rim', { out: true });
+          }
         }
         // 림 앞/뒤
         const front = rx + inward * C.rimR, back = rx - inward * C.rimR;
