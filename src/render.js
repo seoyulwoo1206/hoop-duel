@@ -600,6 +600,11 @@ window.BB = window.BB || {};
       g.fillStyle = `rgba(30,15,5,${0.32 * k})`; g.beginPath(); g.ellipse(x, FLOOR + 6, 36 * k, 8 * k, 0, 0, TAU); g.fill();
       // 조작 선수 표시 링
       const ring = view.ring && view.ring[idx];
+      if (ring && view.cdIdx === idx) { // 쿨타임 막대: 대시(하늘색)·스틸(초록), 쿨타임 중일 때만
+        const bars = [['dash', '#5fd3ff'], ['steal', '#7dff8a']];
+        bars.forEach(([k, col], n) => { const cd = cooldownOf(p, k); if (cd <= 0) return; const by = FLOOR + 22 + n * 6;
+          g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x - 26, by, 52, 4); g.fillStyle = col; g.fillRect(x - 26, by, 52 * (1 - cd), 4); });
+      }
       if (ring) {
         const pulse = 0.65 + Math.sin(time * 5) * 0.2;
         g.strokeStyle = hexA(ring, pulse); g.lineWidth = 3.5;
@@ -1274,6 +1279,10 @@ window.BB = window.BB || {};
             g.fillStyle = 'rgba(12,14,40,0.8)'; rr(x, y, w, 24, 12); g.fill();
             keycap(x + 3, y + 3, k);
             g.fillStyle = '#e8ecff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, x + kw + 9, y + 12.5);
+            // 쿨타임: 남은 만큼 칩을 어둡게 덮음
+            const cdk = label === '대시' ? 'dash' : label === '스틸' ? 'steal' : null;
+            const cd = cdk && view.cdIdx != null ? cooldownOf(s.players[view.cdIdx], cdk) : 0;
+            if (cd > 0) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.save(); rr(x, y, w, 24, 12); g.clip(); g.fillRect(x + w * (1 - cd), y, w * cd, 24); g.restore(); }
             x += w + 5;
           }
           y += 28;
@@ -1293,6 +1302,12 @@ window.BB = window.BB || {};
         g.textAlign = 'left'; g.font = '13px Consolas, monospace'; g.fillStyle = '#fff';
         g.fillText(`마지막 슛: ${L.kind} ${L.value}점 거리 ${L.dist.toFixed(2)}m 게이지 ${L.marker.toFixed(2)} (${L.grade}) 성공확률 ${(L.prob * 100) | 0}%`, 16, H - 14);
       }
+    }
+    // 쿨타임 남은 비율(0 = 사용 가능)
+    function cooldownOf(p, k) {
+      const has = (q) => p.perks && p.perks.indexOf(q) >= 0;
+      if (k === 'dash') { const mx = Math.round(C.dashCooldown * (has('quickstep') ? 0.45 : 1) / C.dt); return mx ? clamp(p.dashCD / mx, 0, 1) : 0; }
+      const mx = Math.round(C.stealCooldown * (has('pickpocket') ? 0.6 : 1) / C.dt); return mx ? clamp(p.stealCD / mx, 0, 1) : 0;
     }
     function keycap(x, y, label) {
       const w = Math.max(22, label.length * 8 + 10);
@@ -1432,11 +1447,12 @@ window.BB = window.BB || {};
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 56, W, 56);
       g.fillStyle = Math.sin(time * 6) > 0 ? '#ff3b3b' : '#8a1f1f'; circle(24, 15, 7); g.fill();
       g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
-      g.fillText(`REPLAY  ${rp.idx + 1} / ${rp.n}`, 40, 16);
-      if (rp.slow) { g.fillStyle = '#ffd23f'; g.fillText('슬로모션', 190, 16); }
+      g.fillText(`REPLAY · ${rp.kind || '명장면'}  ${rp.idx + 1} / ${rp.n}`, 40, 16);
+      if (rp.slow) { g.fillStyle = '#ffd23f'; g.fillText('슬로모션', 300, 16); }
       g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `12px ${FONT_UI}`;
       g.fillText('Space·클릭: 다음 장면   Esc: 끝내기', W - 16, 16);
-      comicText(rp.label, W / 2, H - 30, 30, '#ffffff', '#ffd23f', 0, 1);
+      g.font = `30px ${FONT}`; const lw = g.measureText(rp.label).width;
+      comicText(rp.label, W / 2, H - 30, lw > W - 80 ? Math.max(14, 30 * (W - 80) / lw) : 30, '#ffffff', '#ffd23f', 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
       g.fillStyle = '#ffd23f'; g.fillRect(0, H - 4, W * clamp(rp.prog, 0, 1), 4);
     }

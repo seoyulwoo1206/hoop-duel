@@ -45,6 +45,7 @@ window.BB = window.BB || {};
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
       keys: soloLike ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']], [['←→', '이동'], ['←←', '대시'], ['↓', '페이크']]] : null,
       paused: false, net: null,
+      cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
     };
     R.reset(); BB.Input.clear();
     app.screen = 'match'; app.paused = false; app.acc = 0; app.report = null;
@@ -150,8 +151,10 @@ window.BB = window.BB || {};
     }
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
     app.hl = buildHighlights();
-    $('btnHL').classList.toggle('hidden', !app.hl.clips.length);
-    $('btnHL').textContent = `하이라이트 ${app.hl.clips.length}장면 (H)`;
+    $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
+    $('btnHL').textContent = `명장면 ${app.hl.sets.best.length} (H)`;
+    $('btnHLFull').classList.toggle('hidden', !app.hl.sets.full.length);
+    $('btnHLFull').textContent = `풀 하이라이트 ${app.hl.sets.full.length} (F)`;
     showOnly('result');
   }
   function resultAgain() {
@@ -197,7 +200,8 @@ window.BB = window.BB || {};
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   $('btnMenu2').addEventListener('click', resultOther);
-  $('btnHL').addEventListener('click', () => playHighlights());
+  $('btnHL').addEventListener('click', () => playHighlights('best'));
+  $('btnHLFull').addEventListener('click', () => playHighlights('full'));
 
   // ── 하이라이트 ────────────────────────────────────
   // 경기는 결정적이라, 시작 설정과 매 프레임 입력만 있으면 어느 장면이든 다시 계산해 그대로 재생할 수 있다.
@@ -211,7 +215,7 @@ window.BB = window.BB || {};
   }
   function buildHighlights() {
     const inputs = matchInputs();
-    if (!app.rec || !inputs.length) return { clips: [], inputs };
+    if (!app.rec || !inputs.length) return { clips: [], full: [], sets: { best: [], full: [] }, inputs };
     const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
     const cand = [];
     const me = app.mode === 'online' ? app.cfg.me : 0;
@@ -247,10 +251,21 @@ window.BB = window.BB || {};
       if (pick.every((p) => Math.abs(p.f - c.f) > 210)) pick.push(c);
     }
     pick.sort((a, b) => a.f - b.f);
-    return { inputs, clips: pick.map((c) => ({ label: c.label, at: c.f, start: Math.max(0, c.f - 150), end: Math.min(inputs.length, c.f + 70) })) };
+    const best = pick.map((c) => ({ label: c.label, at: c.f, slowAt: [c.f], start: Math.max(0, c.f - 150), end: Math.min(inputs.length, c.f + 70) }));
+    // 풀 하이라이트: 모든 득점·블록·스틸 등을 시간 순서로. 가까운 장면은 한 클립으로 묶고, 큰 장면만 슬로모션
+    const full = [];
+    for (const c of cand.slice().sort((a, b) => a.f - b.f)) {
+      const last = full[full.length - 1];
+      if (last && c.f - 110 <= last.end) { last.end = Math.min(inputs.length, c.f + 50); last.label += ' → ' + c.label.split(' · ').slice(1).join(' · '); if (c.w >= 7) last.slowAt.push(c.f); }
+      else full.push({ label: c.label, at: c.f, slowAt: c.w >= 7 ? [c.f] : [], start: Math.max(0, c.f - 110), end: Math.min(inputs.length, c.f + 50) });
+    }
+    return { inputs, clips: best, full, sets: { best, full } };
   }
-  function playHighlights() {
-    if (!app.hl || !app.hl.clips.length) return;
+  function playHighlights(kind) {
+    if (!app.hl) return;
+    app.hl.kind = kind || 'best';
+    app.hl.clips = app.hl.sets[app.hl.kind];
+    if (!app.hl.clips.length) return;
     app.hl.idx = -1; app.screen = 'replay'; showOnly(null);
     app.view.keys = null;
     nextClip();
@@ -276,7 +291,7 @@ window.BB = window.BB || {};
   }
   function replayFrame(dtReal) {
     const H = app.hl, c = H.clips[H.idx];
-    const slow = H.f >= c.at - 36 && H.f <= c.at + 30; // 결정적 순간 앞뒤는 슬로모션
+    const slow = c.slowAt.some((t) => H.f >= t - 36 && H.f <= t + 30); // 결정적 순간 앞뒤는 슬로모션
     H.frac += dtReal * 60 * (slow ? 0.3 : 1);
     while (H.frac >= 1) {
       H.frac -= 1;
@@ -285,7 +300,7 @@ window.BB = window.BB || {};
       BB.Sim.step(H.cur, H.inputs[H.f]); H.f++;
       R.onEvents(H.cur, H.cur.events); BB.Audio.onEvents(H.cur.events);
     }
-    app.view.replay = { label: c.label, idx: H.idx, n: H.clips.length, slow, prog: (H.f - c.start) / (c.end - c.start) };
+    app.view.replay = { label: c.label, idx: H.idx, n: H.clips.length, slow, prog: (H.f - c.start) / (c.end - c.start), kind: H.kind === 'full' ? '풀 하이라이트' : '명장면' };
     app.view.paused = false;
     R.draw(lerpState(H.prev, H.cur, H.frac), app.view);
   }
@@ -294,7 +309,8 @@ window.BB = window.BB || {};
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (app.screen === 'replay') { if (e.code === 'Escape') endHighlights(); else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') nextClip(); e.preventDefault(); return; }
-    if (e.code === 'KeyH' && app.screen === 'result' && app.hl && app.hl.clips.length) { playHighlights(); return; }
+    if (e.code === 'KeyH' && app.screen === 'result' && app.hl) { playHighlights('best'); return; }
+    if (e.code === 'KeyF' && app.screen === 'result' && app.hl) { playHighlights('full'); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (app.screen === 'match') togglePause(); else if (app.screen === 'result' && app.mode !== 'online') resultOther(); }
     if (e.code === 'F2') { e.preventDefault(); app.debug = !app.debug; }
     if (e.code === 'F3') { e.preventDefault(); $('tuning').classList.toggle('hidden'); }

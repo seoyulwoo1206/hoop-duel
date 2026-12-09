@@ -44,7 +44,7 @@ BB.CONFIG = {
   // [사용자 피드백 2026-12-09] "대시가 너무 약하고 X(스틸)에 다 걸린다" → 더 멀리, 대시 중엔 스틸 불가
   dashSpeed: 9.5,
   dashTime: 0.2,         // → 약 1.9m
-  dashCooldown: 0.5,
+  dashCooldown: 1.1,     // [사용자 피드백] "대시 간격이 너무 짧다" → 한 번 쓰면 1.1초 쿨타임(화면에 표시)
   evadeAfter: 0.12,      // 대시가 끝난 뒤에도 이 시간 동안 스틸 불가
   ankleTime: 0.7,        // 대시·크로스오버 중인 상대에게 스틸하면 이만큼 휘청(발목 빼앗김)
   doubleTapWindow: 0.25, // [추정]
@@ -94,7 +94,7 @@ BB.CONFIG = {
   stealBack: 0.3,        // [추정] 등 뒤에서 시도할 때
   stealFakeBonus: 0.2,   // [추정] 펌프 페이크 중인 상대에게
   stealWhiff: 0.35,      // [추정] 실패 시 경직
-  stealCooldown: 0.55,   // [추정] 다음 시도까지 간격
+  stealCooldown: 1.0,    // [사용자 피드백] "스틸도 간격이 짧다" → 한 번 시도하면 1초 쿨타임(화면에 표시)
   stunTime: 0.7,         // [추정] 빼앗긴 선수 어지러움 시간
   stealKnockV: 5.5,      // 튕겨 나가는 공의 속도
 
