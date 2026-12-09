@@ -41,9 +41,12 @@ BB.CONFIG = {
   jumpV: 6.6,            // [영상] 위와 같은 근거
 
   // ── 대시 (같은 방향키 두 번, 또는 Shift) ─────────────
-  dashSpeed: 7.5,        // [추정] 원본에서 거리를 재지 못함
-  dashTime: 0.16,        // [추정] → 약 1.2m
-  dashCooldown: 0.6,     // [추정]
+  // [사용자 피드백 2026-12-09] "대시가 너무 약하고 X(스틸)에 다 걸린다" → 더 멀리, 대시 중엔 스틸 불가
+  dashSpeed: 9.5,
+  dashTime: 0.2,         // → 약 1.9m
+  dashCooldown: 0.5,
+  evadeAfter: 0.12,      // 대시가 끝난 뒤에도 이 시간 동안 스틸 불가
+  ankleTime: 0.7,        // 대시·크로스오버 중인 상대에게 스틸하면 이만큼 휘청(발목 빼앗김)
   doubleTapWindow: 0.25, // [추정]
 
   // ── 슛 게이지 ─────────────────────────────────────────
@@ -105,6 +108,7 @@ BB.CONFIG = {
   superPerSteal: 0.2,
   superPerBlock: 0.25,
   superFlightTime: 0.85,
+  superFreeze: 1.0,      // 특수기 발동 순간 시간이 멈추는 길이(초). 이후 특수기가 끝날 때까지 시계 정지
   // 특수기별 값 (모두 이 게임만의 설계) [추정]
   rainbowTime: 1.75,     // 무지개 슛 비행시간
   thunderSpeed: 12.5,    // 번개 돌파 질주 속도

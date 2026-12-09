@@ -51,7 +51,7 @@ window.BB = window.BB || {};
   function createMatch(opts) {
     opts = opts || {};
     const s = {
-      tick: 0,
+      tick: 0, freezeT: 0, freezeBy: -1, freezeKind: '',
       seed: (opts.seed >>> 0) || 12345,
       phase: 'countdown', phaseT: 0,
       clock: opts.matchTime || C.matchTime,
@@ -199,6 +199,8 @@ window.BB = window.BB || {};
     const p = s.players[i], b = s.ball, o = s.players[1 - i];
     const kind = p.superKind;
     p.superM = 0; p.charging = 0;
+    // 원본처럼 특수기를 쓰는 순간 잠깐 시간이 멈춘다(연출). 그동안 아무도 움직이지 않고 시계도 멈춤
+    s.freezeT = Math.round(C.superFreeze / C.dt); s.freezeBy = i; s.freezeKind = kind;
     emit(s, 'super', { who: i, kind });
     if (kind === 'rainbow') {
       // 제자리에서 뛰어오르며 높은 무지개 궤적으로 던짐 — 반드시 들어가는 3점
@@ -268,6 +270,11 @@ window.BB = window.BB || {};
     const ok = b.holder === 1 - i && o.onGround && o.act !== 'stun' &&
       Math.abs(dx) <= C.stealRange && Math.abs(o.y - p.y) < 0.5;
     if (!ok) { p.act = 'whiff'; p.actT = Math.round(C.stealWhiff / C.dt); emit(s, 'reach', { who: i }); return; }
+    // [사용자 피드백] "대시가 X에 다 걸린다" → 대시·크로스오버 중인 선수는 스틸 불가, 손을 뻗은 쪽이 휘청(발목 빼앗김)
+    if (o.evadeT > 0) {
+      p.act = 'whiff'; p.actT = Math.round(C.ankleTime / C.dt); p.vx = 0;
+      emit(s, 'ankle', { who: i, by: 1 - i }); return;
+    }
     // 공은 상대가 바라보는 쪽에 있음 → 그쪽에서 손을 뻗으면 정면
     const front = Math.sign(-dx) === o.facing || Math.abs(dx) < 0.2;
     let chance = front ? C.stealFront : C.stealBack;
@@ -294,6 +301,7 @@ window.BB = window.BB || {};
     p.prevBtn = btn;
     const hasBall = b.holder === i;
     if (p.dashCD > 0) p.dashCD--;
+    if (p.evadeT > 0) p.evadeT--;
     if (p.stealCD > 0) p.stealCD--;
     if (p.xoverT > 0) p.xoverT = Math.max(0, p.xoverT - dt);
     if (p.actT > 0) { p.actT--; if (p.actT === 0 && (p.act === 'stun' || p.act === 'whiff' || p.act === 'fake' || p.act === 'frozen' || p.act === 'cast')) p.act = 'idle'; }
@@ -334,6 +342,7 @@ window.BB = window.BB || {};
       if (!hasBall && (pressed & BTN.ACT) && p.stealCD === 0) { tryStea(s, i); }
       if (dashDir && p.dashCD === 0 && p.act !== 'fake') {
         p.dashT = Math.round(C.dashTime / dt); p.dashCD = Math.round(C.dashCooldown / dt);
+        p.evadeT = Math.round((C.dashTime + C.evadeAfter) / dt);
         p.facing = dashDir; emit(s, 'dash', { who: i });
       }
     }
@@ -377,7 +386,7 @@ window.BB = window.BB || {};
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
-      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; emit(s, 'crossover', { who: i }); }
+      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round(C.crossoverTime / dt)); emit(s, 'crossover', { who: i }); }
       if (canMove && dir) p.facing = dir;
       p.act = p.act === 'idle' || p.act === 'run' ? (Math.abs(p.vx) > 0.2 ? 'run' : 'idle') : p.act;
     } else if (!p.dunk && p.act !== 'super' && p.act !== 'hang' && !locked) {
@@ -493,8 +502,8 @@ window.BB = window.BB || {};
       if (b.x < C.ballR) { b.x = C.ballR; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > C.courtW - C.ballR) { b.x = C.courtW - C.ballR; b.vx = -Math.abs(b.vx) * 0.6; }
     }
-    // 비행 중 블록 (올라가는 구간)
-    if (b.state === 'flight' && !b.superShot && !b.dunk && b.flightT < C.blockWindow && s.phase === 'play') {
+    // 비행 중 블록: 공이 올라가는 동안만. 내려오기 시작한 공은 골텐딩이라 막을 수 없음(농구 규칙)
+    if (b.state === 'flight' && !b.superShot && !b.dunk && b.flightT < C.blockWindow && b.vy > 0 && s.phase === 'play') {
       const d = 1 - b.shooter, p = s.players[d];
       if (!p.onGround && ballInBox(b, handBox(p))) doBlock(s, d, false);
     }
@@ -515,6 +524,9 @@ window.BB = window.BB || {};
   function pickups(s) {
     const b = s.ball;
     if (b.state !== 'loose' || s.phase !== 'play') return;
+    // 바스켓 인터페어런스: 림 위·근처에서 림으로 떨어지는(득점 가능한) 공은 잡을 수 없음
+    if (!b.noScore && !b.behind && b.vy < 0 && b.y > C.rimY - 0.1 && b.y < C.rimY + 1.2 &&
+        [0, 1].some((h) => Math.abs(b.x - rimX(h)) < C.rimR + 0.35)) return;
     let best = -1, bestD = 9;
     for (let i = 0; i < 2; i++) {
       const p = s.players[i];
@@ -559,13 +571,20 @@ window.BB = window.BB || {};
       return s;
     }
     if (s.phase === 'over') return s;
+    if (s.freezeT > 0) { // 특수기 시간 멈춤
+      s.freezeT--;
+      for (let i = 0; i < 2; i++) s.players[i].prevBtn = inputs[i] | 0;
+      return s;
+    }
 
     const live = s.phase === 'play';
     for (let i = 0; i < 2; i++) stepPlayer(s, i, live ? inputs[i] | 0 : 0);
     stepBall(s);
     if (live) { heldBlock(s); pickups(s); }
 
-    if (s.phase === 'play' && !s.overtime) {
+    // 특수기가 진행되는 동안에는 시계가 멈춘다
+    const superOn = s.players.some((q) => q.act === 'super' || q.act === 'thunder') || (s.ball.rainbow && s.ball.state === 'flight');
+    if (s.phase === 'play' && !s.overtime && !superOn) {
       s.clock = Math.max(0, s.clock - dt);
       if (s.clock === 0 && s.ball.state !== 'flight') endRegulation(s);
     } else if (s.phase === 'scored') {
