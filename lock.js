@@ -27,7 +27,8 @@
   var REMOTE_KEY = 'hd_lock_remote';     // "내가 가진 OPEN_AT:서버에서 읽은 OPEN_AT"
   var SEEN_KEY = 'hd_lock_reload_seen';  // 이미 따라서 새로 고친 RELOAD_ALL 숫자
   var LOOP_KEY = 'hd_lock_reload_at';    // 마지막으로 스스로 새로 고친 때 (이 탭만)
-  var PASS_KEY = 'hd_lock_pass';         // 이스터에그를 풀어 이 브라우저만 연 기록 (값 = 그때의 여는 시각)
+  var PASS_KEY = 'hd_lock_pass';         // 이스터에그로 연 기록. 이 창(탭)에만 남고(sessionStorage), 값 = "여는 시각:끝나는 시각"
+  var PASS_MS = 60 * 60 * 1000;          // 이스터에그로 열리는 시간(1시간)
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* 저장 못 해도 괜찮아요 */ } }
   function drop(key) { try { localStorage.removeItem(key); } catch (e) { /* 괜찮아요 */ } }
@@ -49,7 +50,17 @@
   var reloadSeen = Math.max(RELOAD_ALL, Number(load(SEEN_KEY)) || 0);
 
   // 이스터에그: 공고 화면 옆 잡동사니를 정해진 순서로 누르면 이 브라우저에서만 잠금이 풀려요(여는 시각이 바뀌면 다시 잠겨요)
-  function passed() { return load(PASS_KEY) === String(openAt); }
+  // 창을 닫으면 사라지는 sessionStorage에 두고, 1시간이 지나면 다시 잠겨요.
+  // 시간이 끝났을 때 경기 중이면 그 경기가 끝나 결과 화면이 뜰 때 잠겨요.
+  function sload(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+  function ssave(key, val) { try { sessionStorage.setItem(key, val); } catch (e) { /* 저장 못 하면 이번 한 번만 열려요 */ } }
+  drop(PASS_KEY); // 예전 방식(브라우저에 계속 남던 기록)은 지워서 다시 잠가요
+  function passUntil() {
+    var p = (sload(PASS_KEY) || '').split(':');
+    return p.length === 2 && p[0] === String(openAt) ? Number(p[1]) || 0 : 0;
+  }
+  function passed() { return now() < passUntil(); }
+  function inMatch() { var A = window.BB && window.BB.App; return !!(A && A.screen === 'match'); }
   var locked = now() < openAt && !passed();
   var reloading = false;
   var checking = false;
@@ -223,13 +234,13 @@
     wrap.appendChild(box);
   }
   function unlock(paper) {
-    save(PASS_KEY, String(openAt));
+    ssave(PASS_KEY, openAt + ':' + (now() + PASS_MS));
     var o = el('div', 'el-open');
     o.appendChild(el('span', '', '🔓'));
     o.appendChild(el('b', '', '비밀 통로가 열렸어요!'));
-    o.appendChild(el('p', '', '이 브라우저에서만 지금 바로 플레이할 수 있어요. 곧 게임으로 들어가요…'));
+    o.appendChild(el('p', '', '이 창에서 1시간 동안 플레이할 수 있어요. 창을 닫으면 다시 잠겨요. 곧 게임으로 들어가요…'));
     paper.appendChild(o);
-    setTimeout(function () { reloading = true; if (testParam) location.replace(location.pathname); else location.reload(); }, 1600);
+    setTimeout(function () { reloading = true; location.reload(); }, 1600);
   }
 
   // 게임 화면을 가리고 공고를 띄워요. 가리는 스타일은 게임 화면 조각이 잠깐이라도 비치지 않게 본문을 읽기 전에 먼저 넣어요.
@@ -288,7 +299,7 @@
       var r = /RELOAD_ALL\s*=\s*(\d+)/.exec(text);
       var wanted = r ? Number(r[1]) : 0;
       var shouldLock = now() < openAt && !passed();
-      if (shouldLock !== locked) { selfReload(shouldLock); return; }
+      if (shouldLock !== locked) { if (shouldLock && inMatch()) return; selfReload(shouldLock); return; }
       if (wanted > reloadSeen) {
         reloadSeen = wanted;
         save(SEEN_KEY, String(wanted));
@@ -305,7 +316,28 @@
   window.addEventListener('pageshow', soon);
   window.addEventListener('online', soon);
 
-  if (!locked) return; // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
+  if (!locked) { if (passUntil() && now() < openAt) watchPass(); return; } // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
+
+  // 이스터에그로 연 창: 왼쪽 아래 남은 시간 표시, 시간이 끝나면 잠금(경기 중이면 그 경기가 끝난 뒤)
+  function watchPass() {
+    var badge = null;
+    function mmss(ms) { var t = Math.max(0, Math.ceil(ms / 1000)); var m = Math.floor(t / 60), x = t % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
+    function tick() {
+      if (!badge && document.body) {
+        badge = el('div');
+        badge.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:2147483646;pointer-events:none;padding:5px 11px;border-radius:999px;' +
+          'background:rgba(16,18,48,.85);border:1px solid rgba(255,210,63,.6);color:#ffd23f;font:700 12px "Malgun Gothic",system-ui,sans-serif;';
+        document.body.appendChild(badge);
+      }
+      var left = passUntil() - now();
+      if (left > 0) { if (badge) badge.textContent = '🔓 비밀 통로 · 남은 시간 ' + mmss(left); return; }
+      if (inMatch()) { if (badge) badge.textContent = '⏰ 시간 끝 · 이 경기가 끝나면 닫혀요'; return; }
+      if (badge) badge.textContent = '⏰ 시간 끝 · 닫는 중…';
+      selfReload(true);
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
 
   // ───────── 여기부터 잠금 ─────────
   // 이 뒤에 나오는 스크립트(게임 본체)를 브라우저가 내려받지도, 실행하지도 못하게 막아요.
