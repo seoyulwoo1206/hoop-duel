@@ -32,6 +32,7 @@ window.BB = window.BB || {};
     app.mode = cfg.mode; app.cfg = cfg;
     const seed = cfg.seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []] };
+    app.rec = { setup: JSON.parse(JSON.stringify(setup)), inputs: [] }; app.hl = null; // 하이라이트용 입력 기록
     if (cfg.mode === 'online') { app.net = BB.Netcode.createSession({ me: cfg.me, setup, delay: cfg.delay || 3 }); app.state = null; }
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
@@ -85,13 +86,15 @@ window.BB = window.BB || {};
     requestAnimationFrame(frame);
     const dtReal = Math.min(0.1, (now - (app.last || now)) / 1000);
     app.last = now;
+    if (app.screen === 'replay') { replayFrame(dtReal); return; }
     if (app.screen === 'match' && !app.paused) {
       app.acc += dtReal;
       let n = 0;
       while (app.acc >= C.dt && n < 6) {
         if (app.mode === 'online') onlineTick();
         else {
-          BB.Sim.step(app.state, inputs());
+          const ins = inputs(); app.rec.inputs.push([ins[0] | 0, ins[1] | 0]);
+          BB.Sim.step(app.state, ins);
           R.onEvents(app.state, app.state.events);
           BB.Audio.onEvents(app.state.events);
           if (app.mstats) CR.countEvents(app.mstats, app.state.events, 0);
@@ -146,6 +149,9 @@ window.BB = window.BB || {};
       btns.again.textContent = '다시 하기 (Enter)'; btns.menu.textContent = '나가기 (Esc)';
     }
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
+    app.hl = buildHighlights();
+    $('btnHL').classList.toggle('hidden', !app.hl.clips.length);
+    $('btnHL').textContent = `하이라이트 ${app.hl.clips.length}장면 (H)`;
     showOnly('result');
   }
   function resultAgain() {
@@ -191,9 +197,104 @@ window.BB = window.BB || {};
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   $('btnMenu2').addEventListener('click', resultOther);
+  $('btnHL').addEventListener('click', () => playHighlights());
+
+  // ── 하이라이트 ────────────────────────────────────
+  // 경기는 결정적이라, 시작 설정과 매 프레임 입력만 있으면 어느 장면이든 다시 계산해 그대로 재생할 수 있다.
+  function matchInputs() {
+    if (app.mode === 'online' && app.net) {
+      const S = app.net.S, out = [];
+      for (let f = 0; f < S.frame; f++) out.push([S.inp[0][f] | 0, S.inp[1][f] | 0]);
+      return out;
+    }
+    return app.rec ? app.rec.inputs : [];
+  }
+  function buildHighlights() {
+    const inputs = matchInputs();
+    if (!app.rec || !inputs.length) return { clips: [], inputs };
+    const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
+    const cand = [];
+    const me = app.mode === 'online' ? app.cfg.me : 0;
+    const who = (t) => app.view.names[t];
+    for (let f = 0; f < inputs.length; f++) {
+      BB.Sim.step(s, inputs[f]);
+      for (const e of s.events) {
+        let label = null, w = 0, team = -1;
+        if (e.type === 'score') {
+          team = e.team;
+          if (e.super) { label = e.pts === 3 ? '무지개 3점' : '특수기 덩크'; w = 10; }
+          else if (e.dunk) { label = '덩크'; w = 7; }
+          else if (e.pts === 3) { label = '3점 슛'; w = 7; }
+          else { label = '2점 슛'; w = 2; }
+          if (s.overtime) { label = '연장 결승골 · ' + label; w += 5; }
+          else if (s.clock <= 0.02) { label = '버저비터 · ' + label; w += 5; } // 시간이 끝난 뒤 들어간 슛
+        } else if (e.type === 'block') { team = s.players[e.who].team; label = '블록'; w = 6; }
+        else if (e.type === 'steal') { team = s.players[e.who].team; label = '스틸'; w = 4; }
+        else if (e.type === 'zap') { team = s.players[e.by].team; label = '번개 감전'; w = 5; }
+        else if (e.type === 'frozen') { team = s.players[e.by].team; label = '얼음 땡'; w = 5; }
+        else if (e.type === 'ankle') { team = s.players[e.by].team; label = '발목 브레이커'; w = 5; }
+        if (label) cand.push({ f, kind: label, label: who(team) + ' · ' + label, w: w + (team === me ? 2 : 0) });
+      }
+    }
+    cand.sort((a, b) => b.w - a.w || a.f - b.f);
+    const pick = [];
+    // 같은 종류 장면만 몰리지 않게: 이미 고른 종류는 점수를 깎고 다시 고름
+    const pool = cand.slice();
+    while (pick.length < 5 && pool.length) {
+      for (const c of pool) c.adj = c.w - 4 * pick.filter((p) => p.kind === c.kind).length;
+      pool.sort((a, b) => b.adj - a.adj || a.f - b.f);
+      const c = pool.shift();
+      if (pick.every((p) => Math.abs(p.f - c.f) > 210)) pick.push(c);
+    }
+    pick.sort((a, b) => a.f - b.f);
+    return { inputs, clips: pick.map((c) => ({ label: c.label, at: c.f, start: Math.max(0, c.f - 150), end: Math.min(inputs.length, c.f + 70) })) };
+  }
+  function playHighlights() {
+    if (!app.hl || !app.hl.clips.length) return;
+    app.hl.idx = -1; app.screen = 'replay'; showOnly(null);
+    app.view.keys = null;
+    nextClip();
+  }
+  function nextClip() {
+    const H = app.hl; H.idx++;
+    if (H.idx >= H.clips.length) { endHighlights(); return; }
+    const c = H.clips[H.idx];
+    const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
+    for (let f = 0; f < c.start; f++) BB.Sim.step(s, H.inputs[f]);
+    R.reset();
+    H.cur = s; H.prev = JSON.parse(JSON.stringify(s)); H.f = c.start; H.frac = 0;
+  }
+  function endHighlights() {
+    app.screen = 'result'; app.view.replay = null; R.reset();
+    showOnly('result');
+  }
+  function lerpState(a, b, t) {
+    const o = JSON.parse(JSON.stringify(b));
+    for (let i = 0; i < 2; i++) { o.players[i].x = a.players[i].x + (b.players[i].x - a.players[i].x) * t; o.players[i].y = a.players[i].y + (b.players[i].y - a.players[i].y) * t; }
+    o.ball.x = a.ball.x + (b.ball.x - a.ball.x) * t; o.ball.y = a.ball.y + (b.ball.y - a.ball.y) * t;
+    return o;
+  }
+  function replayFrame(dtReal) {
+    const H = app.hl, c = H.clips[H.idx];
+    const slow = H.f >= c.at - 36 && H.f <= c.at + 30; // 결정적 순간 앞뒤는 슬로모션
+    H.frac += dtReal * 60 * (slow ? 0.3 : 1);
+    while (H.frac >= 1) {
+      H.frac -= 1;
+      if (H.f >= c.end) { nextClip(); return; }
+      H.prev = JSON.parse(JSON.stringify(H.cur));
+      BB.Sim.step(H.cur, H.inputs[H.f]); H.f++;
+      R.onEvents(H.cur, H.cur.events); BB.Audio.onEvents(H.cur.events);
+    }
+    app.view.replay = { label: c.label, idx: H.idx, n: H.clips.length, slow, prog: (H.f - c.start) / (c.end - c.start) };
+    app.view.paused = false;
+    R.draw(lerpState(H.prev, H.cur, H.frac), app.view);
+  }
+  canvas.addEventListener('click', () => { if (app.screen === 'replay') nextClip(); });
 
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (app.screen === 'replay') { if (e.code === 'Escape') endHighlights(); else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') nextClip(); e.preventDefault(); return; }
+    if (e.code === 'KeyH' && app.screen === 'result' && app.hl && app.hl.clips.length) { playHighlights(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (app.screen === 'match') togglePause(); else if (app.screen === 'result' && app.mode !== 'online') resultOther(); }
     if (e.code === 'F2') { e.preventDefault(); app.debug = !app.debug; }
     if (e.code === 'F3') { e.preventDefault(); $('tuning').classList.toggle('hidden'); }

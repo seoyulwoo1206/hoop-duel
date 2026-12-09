@@ -1375,6 +1375,7 @@ window.BB = window.BB || {};
       drawHUD(s, view);
       if (frz > 0 && s.freezeBy >= 0) drawCutIn(s, view, frz);
       drawBanners(view.paused ? 0 : dt);
+      if (view.replay) drawReplayBars(view.replay);
       // 득점 후 화면 전환(어두워졌다 밝아짐)
       let fade = 0;
       if (s.phase === 'scored' && !(s.clock <= 0 || s.overtime)) fade = clamp((s.phaseT - (C.scoreDelay - 0.3)) / 0.3, 0, 1);
@@ -1425,6 +1426,19 @@ window.BB = window.BB || {};
       comicText(SF.name + '!', tx, y0 + 70, 84 * (0.5 + 0.5 * pop), SF.c1, SF.c2, -0.06 * dir, 1);
       comicText('★ SUPER ★', tx, y0 + 134, 28, '#ffffff', '#ffd23f', -0.06 * dir, pop);
       g.restore();
+    }
+    // 하이라이트 리플레이: 위아래 검은 띠, REPLAY 표시, 장면 이름, 진행 막대
+    function drawReplayBars(rp) {
+      g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 56, W, 56);
+      g.fillStyle = Math.sin(time * 6) > 0 ? '#ff3b3b' : '#8a1f1f'; circle(24, 15, 7); g.fill();
+      g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+      g.fillText(`REPLAY  ${rp.idx + 1} / ${rp.n}`, 40, 16);
+      if (rp.slow) { g.fillStyle = '#ffd23f'; g.fillText('슬로모션', 190, 16); }
+      g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `12px ${FONT_UI}`;
+      g.fillText('Space·클릭: 다음 장면   Esc: 끝내기', W - 16, 16);
+      comicText(rp.label, W / 2, H - 30, 30, '#ffffff', '#ffd23f', 0, 1);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
+      g.fillStyle = '#ffd23f'; g.fillRect(0, H - 4, W * clamp(rp.prog, 0, 1), 4);
     }
     function vignette() {
       const vg = g.createRadialGradient(W / 2, H * 0.55, H * 0.45, W / 2, H * 0.55, H * 1.0);

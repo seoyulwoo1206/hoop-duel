@@ -531,9 +531,9 @@ window.BB = window.BB || {};
   function pickups(s) {
     const b = s.ball;
     if (b.state !== 'loose' || s.phase !== 'play') return;
-    // 바스켓 인터페어런스: 림 위·근처에서 림으로 떨어지는(득점 가능한) 공은 잡을 수 없음
-    if (!b.noScore && !b.behind && b.vy < 0 && b.y > C.rimY - 0.1 && b.y < C.rimY + 1.2 &&
-        [0, 1].some((h) => Math.abs(b.x - rimX(h)) < C.rimR + 0.35)) return;
+    // 바스켓 인터페어런스(농구 규칙): 공이 림 위 원기둥 안(림 위·림에 맞고 튀는 중)에 있으면 아무도 건드릴 수 없음.
+    // 림을 벗어난 뒤에야 리바운드로 잡을 수 있다. [사용자 피드백] "림에서 튕기는 공(들어가기 직전)을 자꾸 낚아챈다"
+    if (b.y > C.rimY - 0.25 && b.y < C.rimY + 2.0 && [0, 1].some((h) => Math.abs(b.x - rimX(h)) < C.rimR + 0.3)) return;
     let best = -1, bestD = 9;
     for (let i = 0; i < 2; i++) {
       const p = s.players[i];
