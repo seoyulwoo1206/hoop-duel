@@ -27,6 +27,7 @@
   var REMOTE_KEY = 'hd_lock_remote';     // "내가 가진 OPEN_AT:서버에서 읽은 OPEN_AT"
   var SEEN_KEY = 'hd_lock_reload_seen';  // 이미 따라서 새로 고친 RELOAD_ALL 숫자
   var LOOP_KEY = 'hd_lock_reload_at';    // 마지막으로 스스로 새로 고친 때 (이 탭만)
+  var PASS_KEY = 'hd_lock_pass';         // 이스터에그를 풀어 이 브라우저만 연 기록 (값 = 그때의 여는 시각)
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* 저장 못 해도 괜찮아요 */ } }
   function drop(key) { try { localStorage.removeItem(key); } catch (e) { /* 괜찮아요 */ } }
@@ -47,7 +48,9 @@
   if (!fakeTime && remembered.length === 2 && remembered[0] === String(OPEN_AT) && Number(remembered[1]) > 0) openAt = Number(remembered[1]);
   var reloadSeen = Math.max(RELOAD_ALL, Number(load(SEEN_KEY)) || 0);
 
-  var locked = now() < openAt;
+  // 이스터에그: 공고 화면 옆 잡동사니를 정해진 순서로 누르면 이 브라우저에서만 잠금이 풀려요(여는 시각이 바뀌면 다시 잠겨요)
+  function passed() { return load(PASS_KEY) === String(openAt); }
+  var locked = now() < openAt && !passed();
   var reloading = false;
   var checking = false;
   var lastCheck = 0;
@@ -78,6 +81,17 @@
     '#examLock .el-count b{font-size:25px;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#ffd23f;}',
     '#examLock .el-sign{margin:16px 0 0;text-align:right;font-size:13.5px;color:#6c6a7c;line-height:1.6;}',
     '#examLock .el-sign b{color:#2b2a33;}',
+    '#examLock .el-junk{position:absolute;inset:0;pointer-events:none;}',
+    '#examLock .el-item{position:absolute;pointer-events:auto;cursor:pointer;border:0;background:none;padding:4px;font-size:44px;line-height:1;',
+    ' filter:drop-shadow(0 6px 6px rgba(0,0,0,.45));transition:transform .15s;user-select:none;-webkit-tap-highlight-color:transparent;}',
+    '#examLock .el-item:hover{transform:scale(1.12) rotate(var(--r,0deg));}',
+    '#examLock .el-item.poke{animation:elPoke .35s ease;}',
+    '@keyframes elPoke{0%{transform:scale(1) rotate(var(--r,0deg))}40%{transform:scale(1.3) rotate(calc(var(--r,0deg) - 12deg))}100%{transform:scale(1) rotate(var(--r,0deg))}}',
+    '#examLock .el-open{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;',
+    ' background:rgba(255,253,245,.97);border-radius:14px;text-align:center;padding:20px;animation:elFade .4s ease;}',
+    '#examLock .el-open b{font-size:24px;color:#1d1c2b;} #examLock .el-open span{font-size:52px;}',
+    '@keyframes elFade{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}',
+    '@media (max-width:820px){#examLock{flex-direction:column}#examLock .el-junk{position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:440px;margin:14px auto 0}#examLock .el-item{position:static;font-size:34px}}',
     '@media (max-width:420px){#examLock .el-paper{padding:20px 18px 18px}#examLock h1{font-size:21px}#examLock .el-count b{font-size:21px}}',
     '@media (max-height:520px){#examLock{align-items:flex-start}#examLock .el-body{margin-bottom:10px}#examLock dl{margin-bottom:10px}}'
   ].join('\n');
@@ -160,6 +174,7 @@
     sign.appendChild(el('b', '', '후프 듀얼 운영자'));
     paper.appendChild(sign);
     wrap.appendChild(paper);
+    junk(wrap, paper);
     document.body.appendChild(wrap);
 
     function tick() {
@@ -180,6 +195,42 @@
     window.addEventListener('pageshow', tick);
   }
 
+
+  // ── 이스터에그: 공고 옆 잡동사니 ─────────────────────
+  // 정답 순서는 코드에 그대로 적지 않고 해시값으로만 비교해요. 마지막으로 누른 4개가 정답 순서와 같으면 풀려요.
+  var JUNK = [
+    ['book', '📚', '15%', '12%', -8], ['ball', '🏀', '8%', '40%', 6], ['cup', '🥤', '18%', '66%', -4], ['sock', '🧦', '6%', '84%', 10],
+    ['note', '📝', '24%', '30%', 12], ['clock', '⏰', '80%', '14%', 8], ['shoe', '👟', '90%', '38%', -10], ['banana', '🍌', '78%', '62%', 18],
+    ['trophy', '🏆', '91%', '82%', -6], ['pencil', '✏️', '73%', '86%', 30], ['cap', '🧢', '27%', '88%', -14], ['whistle', '📣', '86%', '4%', -12]
+  ];
+  var SECRET = 3196337092, SECRET_LEN = 4;
+  function hashOf(t) { var x = 2166136261; for (var i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x >>> 0; }
+  function junk(wrap, paper) {
+    var box = el('div', 'el-junk');
+    var seq = [];
+    JUNK.forEach(function (j) {
+      var b = el('button', 'el-item', j[1]);
+      b.type = 'button';
+      b.setAttribute('aria-label', '잡동사니');
+      b.style.left = j[2]; b.style.top = j[3]; b.style.setProperty('--r', j[4] + 'deg'); b.style.transform = 'rotate(' + j[4] + 'deg)';
+      b.addEventListener('click', function () {
+        b.classList.remove('poke'); void b.offsetWidth; b.classList.add('poke');
+        seq.push(j[0]); if (seq.length > SECRET_LEN) seq.shift();
+        if (seq.length === SECRET_LEN && hashOf(seq.join('>')) === SECRET) unlock(paper);
+      });
+      box.appendChild(b);
+    });
+    wrap.appendChild(box);
+  }
+  function unlock(paper) {
+    save(PASS_KEY, String(openAt));
+    var o = el('div', 'el-open');
+    o.appendChild(el('span', '', '🔓'));
+    o.appendChild(el('b', '', '비밀 통로가 열렸어요!'));
+    o.appendChild(el('p', '', '이 브라우저에서만 지금 바로 플레이할 수 있어요. 곧 게임으로 들어가요…'));
+    paper.appendChild(o);
+    setTimeout(function () { reloading = true; if (testParam) location.replace(location.pathname); else location.reload(); }, 1600);
+  }
 
   // 게임 화면을 가리고 공고를 띄워요. 가리는 스타일은 게임 화면 조각이 잠깐이라도 비치지 않게 본문을 읽기 전에 먼저 넣어요.
   function cover() {
@@ -236,7 +287,7 @@
       }
       var r = /RELOAD_ALL\s*=\s*(\d+)/.exec(text);
       var wanted = r ? Number(r[1]) : 0;
-      var shouldLock = now() < openAt;
+      var shouldLock = now() < openAt && !passed();
       if (shouldLock !== locked) { selfReload(shouldLock); return; }
       if (wanted > reloadSeen) {
         reloadSeen = wanted;
