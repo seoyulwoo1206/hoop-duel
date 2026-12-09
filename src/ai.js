@@ -25,8 +25,21 @@ window.BB = window.BB || {};
     },
   };
 
-  function createAI(team, styleKey, seed) {
-    const st = BB.AI_STYLES[styleKey] || BB.AI_STYLES.slasher;
+  // 난이도: 판단 방식(스타일)은 그대로, 정확도·반응·수비 빈도만 낮춘다
+  BB.AI_LEVELS = {
+    easy:   { name: '쉬움',   sigmaMul: 2.2, reactAdd: 0.22, stealMul: 0.35, blockMul: 0.35, superUse: 0.3, think: 0.18, miss: 0.25 },
+    normal: { name: '보통',   sigmaMul: 1.6, reactAdd: 0.12, stealMul: 0.6,  blockMul: 0.6,  superUse: 0.6, think: 0.08, miss: 0.1 },
+    hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,   think: 0,    miss: 0 },
+  };
+
+  function createAI(team, styleKey, seed, levelKey) {
+    const base = BB.AI_STYLES[styleKey] || BB.AI_STYLES.slasher;
+    const L = BB.AI_LEVELS[levelKey] || BB.AI_LEVELS.hard;
+    const st = Object.assign({}, base, {
+      gaugeSigma: base.gaugeSigma * L.sigmaMul, reaction: base.reaction + L.reactAdd,
+      stealRate: base.stealRate * L.stealMul, blockRate: base.blockRate * L.blockMul, bite: Math.min(1, base.bite + L.miss),
+      superUse: L.superUse, thinkAdd: L.think,
+    });
     return { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0 } };
   }
 
@@ -45,7 +58,8 @@ window.BB = window.BB || {};
     const myHoop = BB.Sim.targetHoop(me.team), defHoop = 1 - myHoop;
     const rx = BB.Sim.rimX(myHoop), dx = rx - me.x, dist = Math.abs(dx), toRim = Math.sign(dx) || 1;
     let btn = 0;
-    const move = (d) => { if (d < -0.12) btn |= BTN.L; else if (d > 0.12) btn |= BTN.R; };
+    const dz = 0.12 + (st.thinkAdd || 0) * 2.2; // 쉬울수록 위치를 덜 정확히 맞춤(수비가 느슨)
+    const move = (d) => { if (d < -dz) btn |= BTN.L; else if (d > dz) btn |= BTN.R; };
     m.planT -= dt;
 
     // ── 공격 ──
@@ -67,11 +81,11 @@ window.BB = window.BB || {};
       if (me.superM >= 1 && me.onGround && BB.SUPERS[me.superKind].needBall) {
         const k = me.superKind;
         const want = k === 'rainbow' ? dist > C.threeDist + 0.5 : k === 'thunder' ? dist > 3 && opBetween : dist > 2;
-        if (want && rnd(ai) < 0.05) return BTN.SUP;
+        if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
       if (m.planT <= 0) {
-        m.planT = 0.22 + rnd(ai) * 0.2;
+        m.planT = 0.22 + rnd(ai) * 0.2 + st.thinkAdd;
         m.plan = 'drive';
         const inPref = dist >= st.preferDist[0] && dist <= st.preferDist[1];
         if (inPref && open && rnd(ai) < 0.75) m.plan = 'shoot';
@@ -104,7 +118,7 @@ window.BB = window.BB || {};
       move(gx - me.x);
       // 얼음 땡: 상대가 골밑에 오거나 슛을 준비할 때
       if (me.superKind === 'freeze' && me.superM >= 1 && me.onGround && Math.abs(op.x - me.x) < C.freezeRange * 0.8 &&
-          (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25) return BTN.SUP;
+          (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25 * st.superUse) return BTN.SUP;
       // 상대 점프슛·덩크 → 반응 후 블록 점프
       if ((op.charging || op.dunk) && !op.onGround) {
         if (m.react < 0) m.react = s.tick + Math.round((st.reaction + rnd(ai) * 0.1) / dt);

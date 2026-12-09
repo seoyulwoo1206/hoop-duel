@@ -20,11 +20,12 @@ window.BB = window.BB || {};
     const mine = app.superKind || 'meteor';
     const other = mode === 'solo' ? BB.AI_STYLES[app.style].superKind : (mine === 'thunder' ? 'meteor' : 'thunder');
     app.state = BB.Sim.createMatch({ seed, supers: [mine, other] });
-    app.ai = mode === 'solo' ? BB.AI.createAI(1, app.style, seed + 99) : null;
+    app.ai = mode === 'solo' ? BB.AI.createAI(1, app.style, seed + 99, app.level) : null;
     const st = BB.AI_STYLES[app.style];
+    const lvName = (BB.AI_LEVELS[app.level] || BB.AI_LEVELS.easy).name;
     app.view = {
       debug: app.debug,
-      names: mode === 'solo' ? ['나', `AI · ${st.name}`] : ['1P', '2P'],
+      names: mode === 'solo' ? ['나', `${st.name} · ${lvName}`] : ['1P', '2P'],
       superKeys: mode === 'solo' ? ['Z', ''] : ['V', 'K'],
       looks: ['band', mode === 'solo' ? R.LOOKS[app.style] : 'mohawk'],
       ring: mode === 'solo' ? ['#7dff8a', null] : [R.TEAMS[0].glow, R.TEAMS[1].glow],
@@ -153,6 +154,14 @@ window.BB = window.BB || {};
     try { localStorage.setItem('hd_super', app.superKind); } catch (e) { /* 저장 못 해도 진행 */ }
   }));
   markSuper();
+  // AI 난이도 (기본: 쉬움)
+  try { app.level = localStorage.getItem('hd_level') || 'easy'; } catch (e) { app.level = 'easy'; }
+  const markLevel = () => document.querySelectorAll('[data-level]').forEach((b) => b.classList.toggle('on', b.dataset.level === app.level));
+  document.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => {
+    app.level = b.dataset.level; markLevel();
+    try { localStorage.setItem('hd_level', app.level); } catch (e) { /* 저장 못 해도 진행 */ }
+  }));
+  markLevel();
 
   // 웹 글꼴이 늦게 오면 배경(글자 포함)을 다시 그림
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.rebuild());

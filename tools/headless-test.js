@@ -14,9 +14,10 @@ for (const f of ['config.js', 'sim.js', 'ai.js']) {
 }
 const BB = ctx.BB;
 
-function runMatch(seed, styles) {
+function runMatch(seed, styles, levels) {
   const s = BB.Sim.createMatch({ seed, supers: styles.map((k) => BB.AI_STYLES[k].superKind) });
-  const ais = [BB.AI.createAI(0, styles[0], seed + 1), BB.AI.createAI(1, styles[1], seed + 2)];
+  const lv = levels || ['hard', 'hard'];
+  const ais = [BB.AI.createAI(0, styles[0], seed + 1, lv[0]), BB.AI.createAI(1, styles[1], seed + 2, lv[1])];
   const counts = {};
   let ticks = 0;
   while (s.phase !== 'over' && ticks < 60 * 200) {
@@ -47,6 +48,15 @@ for (const a of styles) {
       JSON.stringify(r.counts));
     if (r.s.phase !== 'over') { console.log('  !! 경기가 끝나지 않음'); fail++; }
   }
+}
+// 난이도 비교: 어려움 AI(0팀) 대 각 난이도 AI(1팀), 스타일별 5경기 합계
+for (const lvName of ['easy', 'normal', 'hard']) {
+  let a = 0, b = 0, w = 0, n = 0;
+  for (const st of styles) for (let k = 0; k < 5; k++) {
+    const r = runMatch(500 + k * 13 + st.length, ['slasher', st], ['hard', lvName]);
+    a += r.s.score[0]; b += r.s.score[1]; if (r.s.winner === 1) w++; n++;
+  }
+  console.log(`난이도 ${lvName.padEnd(6)}: 어려움 AI 상대로 평균 ${(a / n).toFixed(1)} : ${(b / n).toFixed(1)}, ${n}경기 중 ${w}승`);
 }
 // 결정성
 const h1 = runMatch(42, ['shooter', 'lockdown']).hash;

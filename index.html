@@ -43,6 +43,9 @@
   table.keys td { padding:3px 10px; border-bottom:1px solid rgba(255,255,255,0.07); }
   table.keys td:nth-child(odd) { color:var(--gold); font-weight:900; white-space:nowrap; text-align:right; }
   table.keys .dim { opacity:0.6; font-size:12px; }
+  .lvrow { gap:6px; margin-bottom:8px; }
+  button.lv { padding:5px 16px; font-size:14px; border-radius:999px; background:#22265a; border:2px solid #3e4390; }
+  button.lv.on { background:linear-gradient(#ffd23f,#e2a40a); color:var(--ink); border-color:#fff3c4; }
   button.sp { width:150px; padding:8px 8px 10px; background:linear-gradient(180deg,#2a2660,#17163a); border:3px solid #3e4390; box-shadow:0 4px 0 var(--ink); }
   button.sp i { display:block; font-style:normal; font-size:26px; line-height:1.1; filter:drop-shadow(0 0 8px var(--c)); }
   button.sp b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:17px; }
@@ -68,7 +71,12 @@
     <div class="card">
       <div class="logo">후프 <span>듀얼</span></div>
       <div class="sub">1대1 길거리 농구 — 조작감 확인용 버전</div>
-      <h3>혼자 하기 · 상대를 고르세요</h3>
+      <h3>혼자 하기 · 난이도와 상대를 고르세요</h3>
+      <div class="row lvrow">
+        <button class="lv" data-level="easy">쉬움</button>
+        <button class="lv" data-level="normal">보통</button>
+        <button class="lv" data-level="hard">어려움</button>
+      </div>
       <div class="row">
         <button class="style" data-style="shooter"><canvas width="380" height="178" data-look="goggles" data-team="1"></canvas><b>슈터</b><small>원 밖에서 점프 슛.<br>바짝 붙어 막아라.</small></button>
         <button class="style" data-style="slasher"><canvas width="380" height="178" data-look="mohawk" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
