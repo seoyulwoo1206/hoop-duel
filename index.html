@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>후프 듀얼 (Hoop Duel)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23ff7a1a%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
@@ -67,6 +68,48 @@
   #tuneOut { white-space:pre-wrap; font-size:11px; opacity:0.8; }
   .big { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:64px; margin:6px 0; color:#fff3c4; -webkit-text-stroke:2px var(--ink); paint-order:stroke fill; text-shadow:0 5px 0 var(--ink); }
   #resultScore { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:48px; color:var(--gold); text-shadow:0 4px 0 var(--ink); }
+  /* 첫 화면 */
+  .card.home { width:min(760px,92%); }
+  .homebtns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 8px; }
+  button.hb { padding:16px 14px; text-align:left; }
+  button.hb b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:26px; }
+  button.hb small { display:block; font-weight:400; font-size:13px; opacity:0.85; margin-top:4px; }
+  .topline { display:flex; align-items:center; gap:14px; margin-bottom:8px; text-align:left; flex-wrap:wrap; }
+  .topline h2 { margin:0; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:28px; color:#fff3c4; }
+  .dim { opacity:0.65; font-size:12px; } .small { font-size:11px; margin-top:10px; line-height:1.5; }
+  button.back { padding:6px 12px; font-size:13px; background:#22265a; border:2px solid #3e4390; }
+  button.locked { opacity:0.45; filter:grayscale(0.7); }
+  button .lock { display:block; font-size:10px; font-weight:400; color:#ffd23f; }
+  /* 커리어 */
+  .lvbox { display:flex; align-items:center; gap:8px; } .lvbox b { font-family:"Black Han Sans",sans-serif; font-weight:400; font-size:20px; color:var(--gold); }
+  .xpbar { width:180px; height:12px; border-radius:6px; background:#0b0d24; border:2px solid #3e4390; overflow:hidden; } .xpbar i { display:block; height:100%; background:linear-gradient(90deg,#7dff8a,#2fd1c0); }
+  .coin { font-weight:900; color:var(--gold); } .coin::before { content:"● "; color:#ffb020; }
+  .ccols { grid-template-columns: 1.05fr 1fr; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; }
+  button.tab { padding:6px 12px; font-size:13px; border-radius:10px 10px 4px 4px; background:#1d2150; border:2px solid #343a85; }
+  button.tab.on { background:linear-gradient(#ffd23f,#e2a40a); color:var(--ink); border-color:#fff3c4; }
+  .ldesc { font-size:12px; opacity:0.8; margin:0 0 6px; text-align:left; }
+  .opp { display:grid; grid-template-columns: 74px 1fr auto; gap:8px; align-items:center; text-align:left; background:#1a1d48; border:2px solid #343a85; border-radius:12px; padding:4px 8px; margin-bottom:6px; }
+  .opp canvas { width:74px; height:52px; } .opp b { font-size:15px; } .opp .meta { font-size:11px; opacity:0.8; }
+  .opp.next { border-color:var(--gold); box-shadow:0 0 12px rgba(255,210,63,0.35); } .opp.locked { opacity:0.45; } .opp.sel { background:#2b2a5a; }
+  .tag { display:inline-block; font-size:10px; padding:1px 6px; border-radius:6px; background:#343a85; margin-right:3px; }
+  .cpanel { text-align:left; font-size:13px; background:#14173c; border:2px solid #343a85; border-radius:4px 12px 12px 12px; padding:10px; min-height:300px; }
+  .goal { padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.07); } .goal.ok::before { content:"✔ "; color:#7dff8a; } .goal.no::before { content:"✖ "; color:#ff6a6a; } .goal.todo::before { content:"◇ "; color:var(--gold); }
+  .perk { display:grid; grid-template-columns: 1fr auto; gap:6px; align-items:center; padding:5px 6px; margin-bottom:4px; border-radius:8px; background:#1a1d48; }
+  .perk.eq { outline:2px solid var(--gold); } .perk small { display:block; opacity:0.75; font-size:11px; }
+  .perk button, .cpanel button.mini { padding:5px 10px; font-size:12px; }
+  .ach { display:inline-block; font-size:11px; padding:3px 7px; margin:2px; border-radius:8px; background:#1a1d48; opacity:0.5; } .ach.done { opacity:1; background:#3a3010; border:1px solid var(--gold); }
+  .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; margin-bottom:8px; } .stats div { background:#1a1d48; border-radius:8px; padding:4px; text-align:center; } .stats b { display:block; font-size:16px; color:var(--gold); }
+  /* 온라인 */
+  .joinrow { display:flex; gap:8px; justify-content:center; margin:10px 0; } .joinrow input { width:180px; font-size:20px; text-transform:uppercase; text-align:center; border-radius:12px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:8px; letter-spacing:4px; }
+  .roombox { margin:8px 0; } .roomcode { font-family:"Black Han Sans",sans-serif; font-size:56px; letter-spacing:10px; color:var(--gold); text-shadow:0 4px 0 var(--ink); }
+  .netstatus { margin:8px 0; padding:8px; border-radius:10px; background:#14173c; } .netstatus.ok { color:#7dff8a; } .netstatus.err { color:#ff8a8a; } .netstatus.wait { color:#ffd23f; }
+  .peerbox { margin:6px 0; font-size:14px; }
+  /* 결과 */
+  .card.result { min-width:min(560px,92%); }
+  #resultDetail { text-align:left; font-size:13px; max-height:300px; overflow:auto; margin-top:8px; }
+  .rline { display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.06); } .rline.note { opacity:0.6; }
+  .unlock { color:#7dff8a; font-weight:900; } .lvup { color:var(--gold); font-weight:900; }
 </style>
 </head>
 <body>
@@ -77,23 +120,38 @@
     <button id="btnSound" title="소리 (M)">♪</button>
   </div>
 
+  <!-- 첫 화면 -->
   <div id="menu" class="overlay">
-    <div class="card wide">
+    <div class="card home">
       <div class="logo">후프 <span>듀얼</span></div>
+      <div class="sub">1대1 길거리 농구</div>
+      <div class="homebtns">
+        <button id="goCareer" class="hb primary"><b>커리어</b><small id="careerSub">동네 코트부터 챔피언십까지</small></button>
+        <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
+        <button id="goOnline" class="hb alt"><b>온라인 대전</b><small>방 코드로 친구와 각자 컴퓨터에서</small></button>
+        <button id="btnLocal2" class="hb"><b>2인 한 키보드</b><small>한 컴퓨터에서 둘이</small></button>
+      </div>
+      <table class="keys">
+        <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
+        <tr><td>X</td><td>스틸</td><td>↓</td><td>페이크 / 블록</td></tr>
+        <tr><td>Z</td><td>특수기</td><td>Esc · M</td><td>일시정지 · 소리</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 빠른 경기 -->
+  <div id="quick" class="overlay hidden">
+    <div class="card wide">
+      <div class="topline"><button class="back" data-go="menu">← 처음으로</button><h2>빠른 경기</h2><span class="dim">보상 없음 · 커리어에서 해금한 선수·특수기만 사용</span></div>
       <div class="cols">
         <section>
           <h3>① 내 선수</h3>
           <div class="chrow" id="charRow"></div>
           <h3>② 내 특수기 <span class="dim">(게이지가 차면 Z)</span></h3>
-          <div class="sprow">
-            <button class="sp" data-super="meteor"><i style="--c:#ff6a00">☄</i><b>메테오 덩크</b><small>어디서든 날아가 내리꽂기</small></button>
-            <button class="sp" data-super="rainbow"><i style="--c:#ff5df2">🌈</i><b>무지개 슛</b><small>반드시 들어가는 3점</small></button>
-            <button class="sp" data-super="thunder"><i style="--c:#2fa8ff">⚡</i><b>번개 돌파</b><small>질주하며 수비 감전 → 덩크</small></button>
-            <button class="sp" data-super="freeze"><i style="--c:#38d6ff">❄</i><b>얼음 땡</b><small>가까운 상대를 얼림 · 수비용</small></button>
-          </div>
+          <div class="sprow" id="superRow"></div>
         </section>
         <section>
-          <h3>③ 혼자 하기 · 난이도 고르고 상대 클릭</h3>
+          <h3>③ 난이도 고르고 상대 클릭</h3>
           <div class="row lvrow">
             <button class="lv" data-level="easy">쉬움</button>
             <button class="lv" data-level="normal">보통</button>
@@ -104,15 +162,65 @@
             <button class="style" data-style="slasher"><canvas width="300" height="143" data-look="dre" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
             <button class="style" data-style="lockdown"><canvas width="300" height="143" data-look="kofi" data-team="1"></canvas><b>수비</b><small>스틸·블록 위주.<br>페이크·대시로 떼어 내라.</small></button>
           </div>
-          <h3>둘이 하기</h3>
-          <div class="row"><button id="btnLocal2" class="alt">2인 (한 키보드)</button></div>
         </section>
       </div>
-      <table class="keys">
-        <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
-        <tr><td>X</td><td>스틸</td><td>↓</td><td>페이크 / 블록</td></tr>
-        <tr><td>Z</td><td>특수기</td><td>Esc · M</td><td>일시정지 · 소리</td></tr>
-      </table>
+    </div>
+  </div>
+
+  <!-- 커리어 -->
+  <div id="career" class="overlay hidden">
+    <div class="card wide career">
+      <div class="topline"><button class="back" data-go="menu">← 처음으로</button><h2>커리어</h2>
+        <div class="lvbox"><b id="cLevel">Lv 1</b><div class="xpbar"><i id="cXp"></i></div><span id="cXpText"></span></div>
+        <span class="coin" id="cCoins">0</span><span class="dim" id="cRecord"></span>
+      </div>
+      <div class="cols ccols">
+        <section class="leaguebox">
+          <div class="tabs" id="leagueTabs"></div>
+          <div class="ldesc" id="leagueDesc"></div>
+          <div id="oppList"></div>
+        </section>
+        <section>
+          <div class="tabs">
+            <button class="tab on" data-ctab="pre">경기 준비</button>
+            <button class="tab" data-ctab="team">선수·특수기</button>
+            <button class="tab" data-ctab="perks">능력 카드</button>
+            <button class="tab" data-ctab="rec">기록·도전 과제</button>
+          </div>
+          <div class="cpanel" id="cpanel"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 온라인 -->
+  <div id="online" class="overlay hidden">
+    <div class="card wide online">
+      <div class="topline"><button class="back" id="onlineBack">← 처음으로</button><h2>온라인 대전</h2><span class="dim">각자 자기 컴퓨터·자기 키보드 · 공정 모드(능력 카드 없음, 선수·특수기 모두 사용 가능)</span></div>
+      <div class="cols">
+        <section>
+          <h3>① 내 선수</h3>
+          <div class="chrow" id="oCharRow"></div>
+          <h3>② 내 특수기</h3>
+          <div class="sprow" id="oSuperRow"></div>
+        </section>
+        <section class="netbox">
+          <h3>③ 방 만들기 또는 참가</h3>
+          <div class="row">
+            <button id="btnHost" class="primary">방 만들기</button>
+          </div>
+          <div class="joinrow"><input id="joinCode" maxlength="6" placeholder="방 코드" autocomplete="off"><button id="btnJoin" class="alt">참가</button></div>
+          <div id="roomBox" class="roombox hidden">
+            <div class="dim">친구에게 이 코드나 링크를 보내세요</div>
+            <div class="roomcode" id="roomCode">----</div>
+            <div class="row"><button id="btnCopyLink">초대 링크 복사</button><button id="btnCopyCode">코드 복사</button></div>
+          </div>
+          <div id="netStatus" class="netstatus">아직 연결 안 됨</div>
+          <div id="peerBox" class="peerbox hidden"></div>
+          <div class="dim small">처음 서로를 찾을 때만 PeerJS 공개 중계 서버를 쓰고, 경기 중 데이터는 두 컴퓨터가 직접 주고받아요.
+            학교·회사 와이파이처럼 막힌 네트워크에서는 연결이 안 될 수 있어요.</div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -122,18 +230,19 @@
       <div class="row">
         <button id="btnResume" class="primary">계속 (Esc)</button>
         <button id="btnRestart">다시 시작</button>
-        <button id="btnMenu">메뉴</button>
+        <button id="btnMenu">나가기</button>
       </div>
     </div>
   </div>
 
   <div id="result" class="overlay hidden">
-    <div class="card">
+    <div class="card result">
       <div id="resultTitle" class="big">승리!</div>
       <div id="resultScore">0 : 0</div>
-      <div class="row" style="margin-top:18px">
+      <div id="resultDetail"></div>
+      <div class="row" style="margin-top:14px" id="resultBtns">
         <button id="btnAgain" class="primary">다시 하기 (Enter)</button>
-        <button id="btnMenu2">메뉴 (Esc)</button>
+        <button id="btnMenu2">나가기 (Esc)</button>
       </div>
     </div>
   </div>
@@ -151,9 +260,14 @@
 <script src="src/config.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/ai.js"></script>
+<script src="src/career.js"></script>
+<script src="src/netcode.js"></script>
+<script src="src/online.js"></script>
 <script src="src/input.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/render.js"></script>
+<script src="src/screens.js"></script>
+<script src="src/dev.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

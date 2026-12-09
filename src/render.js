@@ -55,6 +55,7 @@ window.BB = window.BB || {};
   // 예전 이름 호환
   CHARS.band = CHARS.jun; CHARS.goggles = CHARS.max; CHARS.mohawk = CHARS.dre; CHARS.band2 = CHARS.kofi;
   const ROSTER = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna'];
+  BB.CHAR_NAMES = {}; for (const k of ROSTER) BB.CHAR_NAMES[k] = CHARS[k].name;
   const LOOKS = { shooter: 'max', slasher: 'dre', lockdown: 'kofi' };
 
   // 7세그먼트 숫자
@@ -1275,6 +1276,15 @@ window.BB = window.BB || {};
           }
           y += 28;
         }
+      }
+      // 온라인: 지연(핑)과 기다림 표시
+      if (view.net) {
+        const n = view.net, ms = Math.round(n.rtt || 0);
+        g.font = `bold 12px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle';
+        g.fillStyle = ms < 80 ? '#7dff8a' : ms < 160 ? '#ffd23f' : '#ff7a7a';
+        g.fillText(`온라인 · 핑 ${ms}ms`, W - 16, 74);
+        if (n.waiting) { g.fillStyle = 'rgba(8,6,20,0.55)'; g.fillRect(0, H / 2 - 40, W, 80); comicText('상대를 기다리는 중…', W / 2, H / 2, 36, '#ffffff', '#ffd23f', 0, 1); }
+        if (n.desync != null) { g.fillStyle = '#ff7a7a'; g.textAlign = 'center'; g.fillText('⚠ 두 화면이 어긋났어요(프레임 ' + n.desync + '). 재대전을 눌러 다시 시작하세요', W / 2, H - 14); }
       }
       if (view.debug && s.lastShotInfo) {
         const L = s.lastShotInfo;
