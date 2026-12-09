@@ -27,7 +27,12 @@ window.BB = window.BB || {};
       debug: app.debug,
       names: mode === 'solo' ? ['나', `${st.name} · ${lvName}`] : ['1P', '2P'],
       superKeys: mode === 'solo' ? ['Z', ''] : ['V', 'K'],
-      looks: ['band', mode === 'solo' ? R.LOOKS[app.style] : 'mohawk'],
+      looks: (() => {
+        const mine = app.char || 'jun';
+        let other = mode === 'solo' ? R.LOOKS[app.style] : 'dre';
+        if (other === mine) other = R.ROSTER[(R.ROSTER.indexOf(mine) + 3) % R.ROSTER.length]; // 같은 얼굴끼리 붙지 않게
+        return [mine, other];
+      })(),
       ring: mode === 'solo' ? ['#7dff8a', null] : [R.TEAMS[0].glow, R.TEAMS[1].glow],
       keys: mode === 'solo' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']], [['←→', '이동'], ['←←', '대시'], ['↓', '페이크']]] : null,
       paused: false,
@@ -156,6 +161,21 @@ window.BB = window.BB || {};
     try { localStorage.setItem('hd_super', app.superKind); } catch (e) { /* 저장 못 해도 진행 */ }
   }));
   markSuper();
+  // 내 선수 선택
+  const charRow = $('charRow');
+  for (const key of R.ROSTER) {
+    const b = document.createElement('button'); b.className = 'ch'; b.dataset.char = key; b.title = R.CHARS[key].name;
+    b.innerHTML = `<canvas width="220" height="106" data-look="${key}" data-team="0"></canvas><span>${R.CHARS[key].name}</span>`;
+    charRow.appendChild(b);
+  }
+  try { app.char = localStorage.getItem('hd_char') || 'jun'; } catch (e) { app.char = 'jun'; }
+  if (!R.CHARS[app.char]) app.char = 'jun';
+  const markChar = () => document.querySelectorAll('[data-char]').forEach((b) => b.classList.toggle('on', b.dataset.char === app.char));
+  document.querySelectorAll('[data-char]').forEach((b) => b.addEventListener('click', () => {
+    app.char = b.dataset.char; markChar();
+    try { localStorage.setItem('hd_char', app.char); } catch (e) { /* 저장 못 해도 진행 */ }
+  }));
+  markChar();
   // AI 난이도 (기본: 쉬움)
   try { app.level = localStorage.getItem('hd_level') || 'easy'; } catch (e) { app.level = 'easy'; }
   const markLevel = () => document.querySelectorAll('[data-level]').forEach((b) => b.classList.toggle('on', b.dataset.level === app.level));
@@ -176,6 +196,7 @@ window.BB = window.BB || {};
   if (qs.has('demo')) {
     window.addEventListener('error', (e) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;bottom:0;background:#c00;color:#fff;font:14px monospace;z-index:99;padding:4px'; d.textContent = 'ERROR: ' + e.message + ' @' + e.lineno; document.body.appendChild(d); });
     app.superKind = qs.get('super') || BB.AI_STYLES[qs.get('p1') || 'slasher'].superKind;
+    if (qs.get('char')) app.char = qs.get('char');
     startMatch('solo', qs.get('demo') || 'slasher');
     if (qs.get('charge')) app.state.players.forEach((p) => { p.superM = 1; });
     const ai0 = BB.AI.createAI(0, qs.get('p1') || 'slasher', 4242);
@@ -199,6 +220,12 @@ window.BB = window.BB || {};
       if (ball.state === 'held') { const p = s.players[ball.holder]; const H = C.playerH; if (p.charging || p.act === 'super') { ball.x = p.x + p.facing * 0.18; ball.y = p.y + H + 0.12; } else { ball.x = p.x + p.facing * 0.34; ball.y = 0.6; } }
       R.reset();
       if (qs.get('anim')) { const f = R._fx; f.anim[0].phase = 1.2; f.anim[0].superT = 0.35; }
+      // 특수기 컷인 확인: 공을 든 1P가 특수기를 쓰고 cf프레임 진행
+      if (scene === 'cutin') {
+        Object.assign(a, { x: 5.0, facing: 1 }); Object.assign(b, { x: 6.8, facing: -1 }); hold(0); a.superM = 1; a.prevBtn = 0;
+        BB.Sim.step(s, [BB.BTN.SUP, 0]); R.onEvents(s, s.events);
+        for (let k = 0; k < +(qs.get('cf') || 20); k++) { BB.Sim.step(s, [0, 0]); R.onEvents(s, s.events); }
+      }
     }
     if (qs.has('freeze')) app.paused = true;
     if (qs.has('dump')) setTimeout(() => { const pre = document.createElement('pre'); pre.id = 'dump'; pre.style.cssText = 'position:fixed;left:0;top:0;width:100%;white-space:pre-wrap;word-break:break-all;font:11px monospace;background:#fff;color:#000;z-index:99;margin:0'; pre.textContent = JSON.stringify({ players: app.state.players, ball: app.state.ball, phase: app.state.phase, anim: R._fx && R._fx.anim }); document.body.appendChild(pre); }, 300);
