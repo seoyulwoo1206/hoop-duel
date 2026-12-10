@@ -87,7 +87,10 @@ window.BB = window.BB || {};
 
     // 상대 메시지 처리
     function receive(msg) {
+      if (!msg || typeof msg !== 'object') return;
       if (msg.t === 'i') {
+        // 상대가 보낸 값 검사(잘못된 메시지로 멈추거나 메모리를 크게 쓰지 않게)
+        if (!Array.isArray(msg.b) || !Number.isInteger(msg.f) || msg.f < 0 || msg.f > S.frame + 600 || msg.b.length > 120) return;
         for (let k = 0; k < msg.b.length; k++) {
           const f = msg.f + k, v = msg.b[k] | 0;
           if (S.inp[rem][f] !== undefined) continue;
@@ -96,7 +99,7 @@ window.BB = window.BB || {};
           if (f < S.frame && S.used[f] !== v) S.rollbackFrom = Math.min(S.rollbackFrom, f);
         }
         while (S.inp[rem][S.remConfirmed + 1] !== undefined) S.remConfirmed++;
-      } else if (msg.t === 'h') {
+      } else if (msg.t === 'h' && Number.isInteger(msg.f) && msg.f >= 0) {
         S.hashesPeer[msg.f] = msg.h;
         if (S.hashesMine[msg.f] !== undefined && S.hashesMine[msg.f] !== msg.h && !S.desync) S.desync = msg.f;
       }

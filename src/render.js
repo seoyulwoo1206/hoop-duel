@@ -21,6 +21,9 @@ window.BB = window.BB || {};
     rainbow: { name: '무지개 슛', c1: '#ffffff', c2: '#ff5df2', flash: '#ffe0ff' },
     thunder: { name: '번개 돌파', c1: '#ffffff', c2: '#2fa8ff', flash: '#d0ecff' },
     freeze: { name: '얼음 땡', c1: '#ffffff', c2: '#38d6ff', flash: '#e0fbff' },
+    tornado: { name: '회오리 스핀', c1: '#ffffff', c2: '#22c870', flash: '#d8ffe6' },
+    magnet: { name: '자석 손', c1: '#ffffff', c2: '#a24dff', flash: '#efe0ff' },
+    fire: { name: '불꽃 손', c1: '#fff3b0', c2: '#ff3d1a', flash: '#ffd8c0' },
   };
   const RAINBOW = ['#ff4b4b', '#ff9a2e', '#ffe14a', '#5be36a', '#3bb3ff', '#7b6cff', '#d65dff'];
   const TAU = Math.PI * 2;
@@ -50,20 +53,35 @@ window.BB = window.BB || {};
     leo:  { name: '레오', skin: '#d9a273', shade: '#b47c52', hair: '#3b2416', hairHi: '#6b4a30', style: 'bun', beard: 'goatee', brow: '#3b2416', eye: '#3f6b3a', nose: 'long', face: 'long', sleeve: '#1c1230', h: 1.05, w: 0.95, num: '10' },
     tae:  { name: '태오', skin: '#f0c8a0', shade: '#d4a17a', hair: '#1a1410', hairHi: '#3a302a', style: 'buzz', brow: '#1a1410', eye: '#2a1a10', nose: 'round', face: 'square', h: 0.95, w: 1.16, num: '34' },
     ray:  { name: '레이', skin: '#9a6844', shade: '#784c2e', hair: '#1b120c', hairHi: '#4a3322', style: 'dreads', beard: 'stubble', brow: '#1b120c', eye: '#2a1608', nose: 'round', face: 'long', h: 1.06, w: 0.9, num: '2' },
+    sol:  { name: '솔', skin: '#c68a5e', shade: '#a36a42', hair: '#2a1c14', hairHi: '#5a4030', style: 'bald', beard: 'full', glasses: true, brow: '#2a1c14', eye: '#2a1608', nose: 'wide', face: 'square', h: 1.1, w: 1.14, num: '00' },
+    zion: { name: '시온', skin: '#6b4430', shade: '#4f2f1f', hair: '#151010', hairHi: '#3a2c26', style: 'curly', earring: true, brow: '#151010', eye: '#2a1608', nose: 'wide', face: 'long', h: 1.12, w: 0.94, num: '1' },
+    mina: { name: '미나', skin: '#f4d0ae', shade: '#d9aa84', hair: '#3a2018', hairHi: '#7a4a38', style: 'twin', lashes: true, brow: '#3a2018', eye: '#3b2414', nose: 'small', face: 'round', h: 0.93, w: 0.88, num: '13' },
+    kai:  { name: '카이', skin: '#e0ad7e', shade: '#c08a5c', hair: '#4a2a18', hairHi: '#8a5a38', style: 'long', band: '#3bd1ff', beard: 'stubble', brow: '#4a2a18', eye: '#4a6a3a', nose: 'long', face: 'long', h: 1.02, w: 0.98, num: '8' },
     yuna: { name: '유나', skin: '#f6d2b0', shade: '#dcae88', hair: '#2a1a14', hairHi: '#6a4434', style: 'ponytail', lashes: true, band: '#ff5d8f', brow: '#2a1a14', eye: '#3b2414', nose: 'small', face: 'round', h: 0.96, w: 0.9, num: '9' },
   };
   // 예전 이름 호환
   CHARS.band = CHARS.jun; CHARS.goggles = CHARS.max; CHARS.mohawk = CHARS.dre; CHARS.band2 = CHARS.kofi;
-  const ROSTER = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna'];
+  const ROSTER = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna', 'sol', 'zion', 'mina', 'kai'];
   BB.CHAR_NAMES = {}; for (const k of ROSTER) BB.CHAR_NAMES[k] = CHARS[k].name;
-  const LOOKS = { shooter: 'max', slasher: 'dre', lockdown: 'kofi' };
+  const LOOKS = { shooter: 'max', slasher: 'dre', lockdown: 'kofi', big: 'sol', trickster: 'zion' };
+  // 유니폼(꾸미기): 팀 색 대신 입는 색 조합. classic = 팀 기본색
+  const KITS = (BB.KITS = {
+    classic: { name: '기본' },
+    night: { name: '미드나잇', main: '#2b3a8c', dark: '#171f52', light: '#6a7fe0', trim: '#ffd23f', shoe: '#ffd23f', sole: '#1c1230' },
+    mint: { name: '민트', main: '#3fe0b0', dark: '#1a9a76', light: '#a8ffe4', trim: '#ffffff', shoe: '#ffffff', sole: '#3fe0b0' },
+    lava: { name: '용암', main: '#e0302a', dark: '#8a1010', light: '#ff8a5a', trim: '#1c1230', shoe: '#1c1230', sole: '#ff8a5a' },
+    royal: { name: '로열', main: '#7b3dd6', dark: '#4a1f8f', light: '#c39bff', trim: '#ffffff', shoe: '#ffffff', sole: '#7b3dd6' },
+    street: { name: '스트리트', main: '#2a2a2e', dark: '#141416', light: '#5a5a64', trim: '#ff5d8f', shoe: '#ff5d8f', sole: '#ffffff' },
+    gold: { name: '골드', main: '#f0b429', dark: '#a8740a', light: '#ffe48a', trim: '#1c1230', shoe: '#ffffff', sole: '#f0b429' },
+  });
+  const kitColors = (team, kit) => (kit && KITS[kit] && KITS[kit].main ? Object.assign({}, TEAMS[team], KITS[kit]) : TEAMS[team]);
 
   // 7세그먼트 숫자
   const SEG = { '0': 0x3f, '1': 0x06, '2': 0x5b, '3': 0x4f, '4': 0x66, '5': 0x6d, '6': 0x7d, '7': 0x07, '8': 0x7f, '9': 0x6f, '-': 0x40, ' ': 0 };
 
   function makeRenderer(canvas) {
     let g = canvas.getContext('2d');
-    let K = 1, bg = null, lastNow = 0, time = 0;
+    let K = 1, bg = null, lastNow = 0, time = 0, curKits = [null, null];
     const fx = {
       banners: [], pops: [], parts: [], rings: [], shake: 0, flash: 0, flashColor: '#fff',
       frozen: [null, null], cheer: 0, fadeIn: 0, led: null, perfectBall: false, superBall: false,
@@ -499,6 +517,9 @@ window.BB = window.BB || {};
         const k = 1 - p.dashT / Math.max(1, Math.round(C.dashTime / C.dt));
         o.turnX = Math.cos(k * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1);
       }
+      if (p.act === 'spin') { // 회오리 스핀: 빠르게 계속 돈다
+        o.turnX = Math.cos((s.tick % 16) / 16 * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1);
+      }
       // 월드 → 로컬
       const [ox, oy] = playerOrigin(p);
       const toL = (wx, wy) => [(wx - ox) * f / (PSK * o.turnX), (wy - oy) / PSK];
@@ -536,7 +557,7 @@ window.BB = window.BB || {};
       }
       if (p.dashT > 0) { o.lean = 0.32; o.face = 'effort'; o.hip += 3; }
       // 드리블: 공 쪽 손이 공 위를 누른다(크로스오버로 공이 몸 뒤쪽이면 뒷손)
-      if (hasBall && ballL && !p.charging && !p.dunk && p.act !== 'fake' && p.act !== 'super' && p.act !== 'thunder') {
+      if (hasBall && ballL && !p.charging && !p.dunk && p.act !== 'fake' && p.act !== 'super' && p.act !== 'thunder' && p.act !== 'spin') {
         const hb = [ballL[0] - 2, Math.min(ballL[1] - BALL_R / PS + 2, -30)];
         if (ballL[0] < 0) { o.handF = hb; o.handN = [14, -50]; } else { o.handN = hb; if (!running) o.handF = [-10, -48]; }
         if (p.xoverT > 0) { o.hip += 5; o.lean = 0.18; o.face = 'smirk'; }
@@ -545,6 +566,10 @@ window.BB = window.BB || {};
       if (p.act === 'thunder') {
         o.lean = 0.45; o.hip += 4; o.face = 'roar';
         if (ballL) { o.handN = [ballL[0], ballL[1] + 4]; o.handF = [ballL[0] - 8, ballL[1] + 2]; }
+      }
+      if (p.act === 'spin') {
+        o.lean = 0.2; o.hip += 5; o.face = 'roar'; o.footN = [12, -4]; o.footF = [-10, -8];
+        if (ballL) { o.handN = [ballL[0], ballL[1] + 4]; o.handF = [-16, -60]; }
       }
       // 얼음 땡 시전: 두 손을 앞으로
       if (p.act === 'cast') { o.handN = [34, -72]; o.handF = [30, -66]; o.face = 'roar'; o.lean = -0.05; }
@@ -622,7 +647,7 @@ window.BB = window.BB || {};
     }
     // pass 0: 몸(앞팔 제외), pass 1: 앞팔·손
     function drawPlayer(p, idx, s, look, pass, o) {
-      const T = TEAMS[p.team], ch = CHARS[look] || CHARS.band, f = p.facing || 1;
+      const T = kitColors(p.team, curKits[idx]), ch = CHARS[look] || CHARS.band, f = p.facing || 1;
       const [x, feet] = playerOrigin(p);
       const HK = PS * (ch.h || 1), WK = ch.w || 1;
       g.save(); g.translate(x, feet);
@@ -791,11 +816,23 @@ window.BB = window.BB || {};
         g.fillStyle = ch.band || '#ff5d8f'; circle(cx - r * 0.88, cy - r * 0.62, 3.5); g.fill(); g.stroke();
       } else if (ch.style === 'bun') {
         circle(cx - r * 0.35, cy - r * 1.22, 9.5); g.fill(); g.stroke();
+      } else if (ch.style === 'twin') { // 양쪽 머리 위 동그란 번
+        circle(cx - r * 0.75, cy - r * 1.0, 9); g.fill(); g.stroke();
+        circle(cx + r * 0.45, cy - r * 1.22, 9); g.fill(); g.stroke();
+      } else if (ch.style === 'curly') { // 위로 풍성한 곱슬머리
+        for (let k = 0; k < 9; k++) { const a = Math.PI * 0.95 + (k / 8) * Math.PI * 1.1; circle(cx + Math.cos(a) * (r + 3), cy - 8 + Math.sin(a) * (r + 3), 9); g.fill(); g.stroke(); }
+      } else if (ch.style === 'long') { // 어깨까지 내려오는 긴 머리
+        const sw = Math.sin(time * 3) * 2 + (p.vx || 0) * -1.5;
+        g.beginPath(); g.moveTo(cx - r * 0.9, cy - r * 0.8);
+        g.bezierCurveTo(cx - r * 1.35 + sw, cy - r * 0.2, cx - r * 1.3 + sw, cy + r * 0.9, cx - r * 0.9 + sw, cy + r * 1.35);
+        g.lineTo(cx - r * 0.2 + sw * 0.5, cy + r * 1.2); g.quadraticCurveTo(cx - r * 0.6, cy + r * 0.2, cx - r * 0.3, cy - r * 0.6);
+        g.closePath(); g.fill(); g.stroke();
       }
       // ── 귀 ──
       g.fillStyle = ch.skin; g.strokeStyle = OUT; g.lineWidth = 2.5;
       g.beginPath(); g.ellipse(cx - 7, cy + 3, 6, 8.5, -0.1, 0, TAU); g.fill(); g.stroke();
       g.strokeStyle = ch.shade; g.lineWidth = 2; g.beginPath(); g.arc(cx - 7.5, cy + 3, 3.5, -1.2, 1.4); g.stroke();
+      if (ch.earring) { g.fillStyle = '#ffd23f'; g.strokeStyle = OUT; g.lineWidth = 1.2; circle(cx - 8, cy + 12.5, 2.6); g.fill(); g.stroke(); }
       // ── 얼굴 ──
       facePath(cx + 2, cy, r, ch.face);
       const fg = g.createRadialGradient(cx + 10, cy - 8, 4, cx + 2, cy + 2, r * 1.25);
@@ -843,6 +880,21 @@ window.BB = window.BB || {};
         capPath(cx + 1, cy, r, 0.55, 1.0); g.fill(); g.stroke();
         g.strokeStyle = hexA(ch.hairHi, 0.7); g.lineWidth = 1.6;
         for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(cx - 16 + k * 7, cy - r * 1.05); g.lineTo(cx - 20 + k * 7, cy - r * 0.45); g.stroke(); }
+      } else if (ch.style === 'bald') { // 민머리: 머리 위 반짝임
+        g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.arc(cx + 4, cy - 6, r * 0.88, Math.PI * 1.3, Math.PI * 1.55); g.stroke();
+        g.fillStyle = hexA(hair, 0.35); g.beginPath(); g.ellipse(cx - 6, cy - 1, 4, 7, 0, 0, TAU); g.fill();
+      } else if (ch.style === 'curly') {
+        capPath(cx + 1, cy, r, 0.5, 1.0); g.fill(); g.stroke();
+        for (let k = 0; k < 6; k++) { circle(cx - 14 + k * 8, cy - r * 0.78 + (k % 2) * 3, 6); g.fill(); }
+        g.strokeStyle = hexA(ch.hairHi, 0.8); g.lineWidth = 1.4;
+        for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(cx - 10 + k * 8, cy - r * 0.9, 3, 0, Math.PI); g.stroke(); }
+      } else if (ch.style === 'long' || ch.style === 'twin') {
+        capPath(cx + 1, cy, r, 0.45, 1.03); g.fill(); g.stroke(); hairShine(cx, cy, r, ch);
+        // 앞머리: 이마 위로 내려온 결
+        g.fillStyle = hair; g.beginPath(); g.moveTo(cx - 6, cy - r * 0.9);
+        g.quadraticCurveTo(cx + 10, cy - r * 0.55, cx + 8, cy - 8); g.quadraticCurveTo(cx + 18, cy - r * 0.5, cx + 29, cy - 9);
+        g.quadraticCurveTo(cx + 24, cy - r * 1.05, cx + 2, cy - r * 1.02); g.closePath(); g.fill();
       } else if (ch.style === 'bun' || ch.style === 'ponytail') {
         capPath(cx + 1, cy, r, 0.5, 1.03); g.fill(); g.stroke(); hairShine(cx, cy, r, ch);
         if (ch.style === 'ponytail') { // 옆으로 넘긴 앞머리
@@ -891,6 +943,12 @@ window.BB = window.BB || {};
         for (const ex of [ex1, ex2]) { g.beginPath(); g.ellipse(ex, ey, 7.8, 7, 0, 0, TAU); g.fill(); g.stroke(); }
         g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.moveTo(ex1 - 7.5, ey); g.lineTo(cx - 24, ey - 3); g.stroke();
         g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.5; for (const ex of [ex1, ex2]) { g.beginPath(); g.arc(ex - 1, ey - 1, 4.5, Math.PI * 1.1, Math.PI * 1.5); g.stroke(); }
+      }
+      if (ch.glasses) { // 동그란 안경테
+        g.strokeStyle = OUT; g.lineWidth = 2.2;
+        for (const ex of [ex1, ex2]) { g.beginPath(); g.arc(ex, ey - 0.5, 6.8, 0, TAU); g.stroke(); }
+        g.beginPath(); g.moveTo(ex1 + 6.8, ey - 1); g.lineTo(ex2 - 6.8, ey - 1); g.moveTo(ex1 - 6.8, ey - 1); g.lineTo(cx - 6, ey - 3); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.2; for (const ex of [ex1, ex2]) { g.beginPath(); g.arc(ex - 1, ey - 1.5, 4, Math.PI * 1.1, Math.PI * 1.45); g.stroke(); }
       }
       // ── 눈썹(두껍게, 표정 반영) ──
       const angry = o.face === 'effort' || o.face === 'roar' || o.face === 'focus', sad = o.face === 'sad' || o.face === 'hope';
@@ -1034,7 +1092,7 @@ window.BB = window.BB || {};
           case 'reach': A.stealT = 0; break;
           case 'shot': {
             fx.frozen[e.who] = { marker: p.marker, until: s.tick + 40, grade: e.grade, born: s.tick, half: p.greenHalf };
-            const label = { perfect: 'PERFECT!', early: '빨라요', late: '늦어요' }[e.grade];
+            const label = e.fire && e.grade === 'perfect' ? '🔥 불꽃 슛!' : { perfect: 'PERFECT!', early: '빨라요', late: '늦어요' }[e.grade];
             pop(p.x, p.y + 2.25, label, e.grade === 'perfect' ? '#5dff7a' : '#ffb84a');
             fx.perfectBall = e.grade === 'perfect';
             A.relT = 0;
@@ -1052,6 +1110,9 @@ window.BB = window.BB || {};
             if (e.kind === 'meteor') { fx.superBall = true; ring(px0, py0, '#ff8a2a', 160, 8); sparks(px0, py0, 30, ['#fff1a8', '#ff8a2a', '#ff3d00'], 420); }
             if (e.kind === 'rainbow') { for (let k = 0; k < 7; k++) ring(px0, py0, RAINBOW[k], 80 + k * 18, 5); confetti(px0, py0, 30, 40); }
             if (e.kind === 'thunder') { for (let k = 0; k < 3; k++) fx.bolts.push({ x0: px0 + (k - 1) * 60, y0: 0, x1: px0, y1: py0, t: -k * 0.06, life: 0.3, col: '#5fc8ff', w: 7 }); sparks(px0, py0, 30, ['#ffffff', '#5fc8ff', '#bfe9ff'], 420); }
+            if (e.kind === 'tornado') { ring(px0, py0, '#22c870', 170, 9); ring(px0, py0, '#ffffff', 120, 5); sparks(px0, py0, 26, ['#ffffff', '#7dffb0', '#22c870'], 380); }
+            if (e.kind === 'magnet') { ring(px0, py0, '#a24dff', 200, 8); ring(px0, py0, '#ffffff', 140, 4); }
+            if (e.kind === 'fire') { ring(px0, py0, '#ff8a2a', 180, 9); for (let k = 0; k < 24; k++) part({ type: 'fire', x: px0 + (Math.random() - 0.5) * 70, y: py0 + (Math.random() - 0.5) * 90, vx: (Math.random() - 0.5) * 60, vy: -80 - Math.random() * 80, life: 0.6, size: 12 + Math.random() * 12 }); }
             if (e.kind === 'freeze') { ring(px0, py0, '#bff6ff', 260, 10); ring(px0, py0, '#38d6ff', 200, 6); for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, v = 150 + Math.random() * 300; part({ type: 'snow', x: px0, y: py0, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, life: 0.9, size: 3 + Math.random() * 4, color: '#ffffff' }); } }
             break;
           }
@@ -1063,6 +1124,24 @@ window.BB = window.BB || {};
             pop(p.x, p.y + 2.3, '찌릿!', '#8fd8ff'); fx.shake = Math.max(fx.shake, 10); fx.flash = 0.25; fx.flashColor = '#d0ecff';
             break;
           }
+          case 'blown': {
+            const by = s.players[e.by];
+            pop(p.x, p.y + 2.3, '날아감!', '#7dffb0'); ring(sx(p.x), sy(p.y) - 70, '#22c870', 130, 8);
+            sparks(sx(p.x), sy(p.y) - 70, 24, ['#ffffff', '#7dffb0', '#22c870'], 380);
+            for (let k = 0; k < 10; k++) part({ type: 'line', x: sx(by.x), y: sy(by.y) - 20 - k * 12, vx: (by.facing || 1) * 420, vy: 0, life: 0.3, size: 30 + Math.random() * 30, color: 'rgba(200,255,220,' });
+            fx.shake = Math.max(fx.shake, 12); fx.cheer = Math.max(fx.cheer, 1);
+            break;
+          }
+          case 'magnet': {
+            fx.magnetT = 0; fx.magnetBy = e.who;
+            pop(p.x, p.y + 2.3, e.from === 1 - e.who ? '자석 강탈!' : '자석!', '#d7b0ff');
+            ring(sx(s.ball.x), sy(s.ball.y), '#a24dff', 110, 7); sparks(sx(s.ball.x), sy(s.ball.y), 20, ['#ffffff', '#d7b0ff', '#a24dff'], 300);
+            fx.shake = Math.max(fx.shake, 6);
+            break;
+          }
+          case 'magnetMiss': pop(p.x, p.y + 2.3, '허공…', '#d7b0ff'); break;
+          case 'putback': pop(p.x, p.y + 2.4, '풋백!', '#ffd23f'); fx.cheer = Math.max(fx.cheer, 0.8); break;
+          case 'stepback': pop(p.x, p.y + 2.1, '스텝백!', '#7dd3ff'); break;
           case 'frozen': pop(p.x, p.y + 2.3, '꽁꽁!', '#bff6ff'); ring(sx(p.x), sy(p.y) - 80, '#bff6ff', 120, 8); fx.shake = Math.max(fx.shake, 6); break;
           case 'freezeMiss': pop(p.x, p.y + 2.3, '빗나감…', '#bff6ff'); break;
           case 'crossover': dust(sx(p.x), FLOOR + 4, 3, p.facing); break;
@@ -1110,6 +1189,8 @@ window.BB = window.BB || {};
         if (p.act === 'thunder' && Math.random() < 0.5) sparks(sx(p.x), sy(p.y) - 60 - Math.random() * 60, 2, ['#bfe9ff', '#ffffff', '#5fc8ff'], 200);
         if (p.act === 'frozen' && Math.random() < 0.3) part({ type: 'snow', x: sx(p.x) + (Math.random() - 0.5) * 90, y: sy(p.y) - 180, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 30, life: 1.2, size: 3 + Math.random() * 3, color: '#ffffff' });
         if (p.act === 'super') A.superT = (A.superT || 0) + dt / C.superFlightTime; else A.superT = 0;
+        if (p.act === 'spin' && Math.random() < 0.8) part({ type: 'line', x: sx(p.x) + (Math.random() - 0.5) * 80, y: sy(p.y) - 10 - Math.random() * 130, vx: (Math.random() < 0.5 ? -1 : 1) * 260, vy: 0, life: 0.2, size: 16 + Math.random() * 20, color: 'rgba(190,255,215,' });
+        if (p.fireT > 0 && Math.random() < 0.55) part({ type: 'fire', x: sx(p.x) + (Math.random() - 0.5) * 50, y: sy(p.y) - 40 - Math.random() * 100, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 50, life: 0.4, size: 7 + Math.random() * 7 });
         if (p.dashT > 0 && Math.random() < 0.6) part({ type: 'line', x: sx(p.x) - (p.facing || 1) * 30, y: sy(p.y) - 20 - Math.random() * 90, vx: -(p.facing || 1) * 300, vy: 0, life: 0.18, size: 18 + Math.random() * 22, color: 'rgba(255,255,255,' });
         if (p.act === 'super') for (let k = 0; k < 3; k++) part({ type: 'fire', x: sx(p.x) + (Math.random() - 0.5) * 40, y: sy(p.y) - 60 + (Math.random() - 0.5) * 60, vx: -p.vx * 30, vy: -40, life: 0.35, size: 10 + Math.random() * 10 });
       }
@@ -1122,6 +1203,7 @@ window.BB = window.BB || {};
       else if (fx.trail.length && dt > 0) fx.trail.shift();
       fx.rainbowBall = !!b.rainbow;
       if (b.rainbow && Math.random() < 0.7) part({ type: 'star', x: sx(b.x) + (Math.random() - 0.5) * 30, y: sy(b.y) + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 40, vy: 30, life: 0.7, size: 5 + Math.random() * 4, color: RAINBOW[(Math.random() * 7) | 0] });
+      if (fx.magnetT != null) fx.magnetT += dt;
       for (const bo of fx.bolts) bo.t += dt;
       fx.bolts = fx.bolts.filter((bo) => bo.t < bo.life);
       if (fx.superBall && b.state !== 'held') for (let k = 0; k < 2; k++) part({ type: 'fire', x: sx(b.x) + (Math.random() - 0.5) * 12, y: sy(b.y) + (Math.random() - 0.5) * 12, vx: -b.vx * 12, vy: -30, life: 0.3, size: 8 + Math.random() * 8 });
@@ -1259,6 +1341,11 @@ window.BB = window.BB || {};
         g.fillStyle = '#fff'; g.fillText(view.names[i], x, top + 89.5);
       }
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `12px ${FONT_UI}`; g.fillText(s.overtime ? 'GOLDEN GOAL' : 'TIME', cx, top + 66);
+      // 불꽃 손 남은 시간
+      for (let i = 0; i < 2; i++) {
+        const q = s.players[i];
+        if (q.fireT > 0 && !(q.superM >= 1 && view.superKeys[i])) comicText(`🔥 불꽃 ${Math.ceil(q.fireT * C.dt)}초`, cx + (i === 0 ? -1 : 1) * 210, top + 100, 16, '#fff3b0', '#ff3d1a', 0, 1);
+      }
       // 슈퍼 준비 안내
       for (let i = 0; i < 2; i++) {
         if (s.players[i].superM >= 1 && view.superKeys[i]) {
@@ -1323,6 +1410,7 @@ window.BB = window.BB || {};
       lastNow = now;
       fit();
       if (!bg) buildBackground();
+      curKits = view.kits || [null, null];
       updateFx(view.paused ? 0 : dt, s);
       g.save();
       if (fx.shake > 0) { g.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake); fx.shake *= Math.pow(0.0001, dt); if (fx.shake < 0.3) fx.shake = 0; }
@@ -1342,7 +1430,15 @@ window.BB = window.BB || {};
       const drawOne = (i) => {
         const p = s.players[i], o = poses[i], A = fx.anim[i];
         // 잔상: 대시·번개 돌파·메테오 비행
-        const ghost = p.dashT > 0 || p.act === 'thunder' || p.act === 'super';
+        const ghost = p.dashT > 0 || p.act === 'thunder' || p.act === 'super' || p.act === 'spin';
+        if (p.act === 'spin') { // 회오리: 몸 둘레를 도는 바람 고리
+          g.strokeStyle = 'rgba(120,255,180,0.75)'; g.lineWidth = 4;
+          for (let k = 0; k < 3; k++) { const yy = sy(p.y) - 30 - k * 45, a0 = time * 18 + k; g.beginPath(); g.ellipse(sx(p.x), yy, 52 - k * 6, 12, 0, a0, a0 + Math.PI * 1.3); g.stroke(); }
+        }
+        if (p.fireT > 0) { // 불꽃 손: 몸에 은은한 불빛
+          const fg2 = g.createRadialGradient(sx(p.x), sy(p.y) - 80, 10, sx(p.x), sy(p.y) - 80, 110); fg2.addColorStop(0, 'rgba(255,140,40,0.28)'); fg2.addColorStop(1, 'rgba(255,60,0,0)');
+          g.fillStyle = fg2; circle(sx(p.x), sy(p.y) - 80, 110); g.fill();
+        }
         if (ghost && A.hist.length) {
           const tint = p.act === 'thunder' ? '#5fc8ff' : p.act === 'super' ? '#ff8a2a' : '#ffffff';
           for (let k = 0; k < A.hist.length; k += 2) {
@@ -1365,6 +1461,11 @@ window.BB = window.BB || {};
       drawHoopFront(0); drawHoopFront(1);
       for (const i of order) if (s.players[i].act === 'hang') drawOne(i); // 림에 매달린 선수는 림 앞에
       if (b.holder < 0 && !nearRim) drawLooseBall(s);
+      // 자석 손: 공에서 끌어가는 선수 손까지 보라색 전기 줄
+      if (b.magnet >= 0 && b.holder < 0 && fx.magnetT != null && fx.magnetT < 0.9) {
+        const mp = s.players[b.magnet];
+        g.globalAlpha = 1 - fx.magnetT / 0.9; bolt(sx(b.x), sy(b.y), sx(mp.x) + (mp.facing || 1) * 30, sy(mp.y) - 100, '#c08bff', 4); g.globalAlpha = 1;
+      }
       drawParticles();
       // 게이지
       for (let i = 0; i < 2; i++) {
@@ -1495,13 +1596,13 @@ window.BB = window.BB || {};
     }
 
     // 메뉴 카드용 초상화
-    function drawPortrait(cv, look, team) {
+    function drawPortrait(cv, look, team, kit) {
       const prev = g; g = cv.getContext('2d');
       const w = cv.width, h = cv.height;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
       const sc = h / 150;
       g.translate(w / 2 - 6 * sc, h + 18 * sc); g.scale(sc, sc);
-      const T = TEAMS[team];
+      const T = kitColors(team, kit);
       // 어깨·유니폼
       g.beginPath(); g.moveTo(-46, 0); g.quadraticCurveTo(-44, -52, 0, -56); g.quadraticCurveTo(44, -52, 46, 0); g.closePath();
       const jg = g.createLinearGradient(-46, 0, 46, 0); jg.addColorStop(0, T.dark); jg.addColorStop(0.4, T.main); jg.addColorStop(1, T.light);
@@ -1515,8 +1616,8 @@ window.BB = window.BB || {};
 
     return {
       draw, drawIdle, drawPortrait, onEvents,
-      reset: () => { fx.banners = []; fx.pops = []; fx.parts = []; fx.rings = []; fx.frozen = [null, null]; fx.trail = []; fx.anim = [newAnim(), newAnim()]; fx.perfectBall = false; fx.superBall = false; fx.fadeIn = 0; fx.led = null; fx.bolts = []; },
-      rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, _fx: fx,
+      reset: () => { fx.banners = []; fx.pops = []; fx.parts = []; fx.rings = []; fx.frozen = [null, null]; fx.trail = []; fx.anim = [newAnim(), newAnim()]; fx.perfectBall = false; fx.superBall = false; fx.fadeIn = 0; fx.led = null; fx.bolts = []; fx.magnetT = null; fx.flash = 0; fx.shake = 0; fx.camFlash = []; },
+      rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, KITS, _fx: fx,
     };
   }
 

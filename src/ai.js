@@ -23,6 +23,18 @@ window.BB = window.BB || {};
       driveBias: 0.45, dashUse: 0.3, fakeUse: 0.3,
       guardDist: 0.6, stealRate: 0.4, blockRate: 0.75, reaction: 0.16, bite: 0.25,
     },
+    big: {
+      name: '빅맨', desc: '블록 반응이 빠르고 리바운드에 강한 골밑 장인. 페이크로 먼저 띄우고, 밖에서 쏴라.',
+      superKind: 'tornado', gaugeSigma: 0.09, preferDist: [0, C.dunkRange + 0.5], shootOpen: 1.0,
+      driveBias: 0.9, dashUse: 0.45, fakeUse: 0.35,
+      guardDist: 0.9, stealRate: 0.2, blockRate: 0.95, reaction: 0.14, bite: 0.5, crash: true,
+    },
+    trickster: {
+      name: '트릭스터', desc: '크로스오버·페이크로 흔들고 스텝백 슛. 손을 아끼고 자리를 지켜라.',
+      superKind: 'magnet', gaugeSigma: 0.07, preferDist: [C.threeDist - 0.6, C.threeDist + 1.6], shootOpen: 1.0,
+      driveBias: 0.4, dashUse: 0.45, fakeUse: 0.6, wiggle: 0.5,
+      guardDist: 0.85, stealRate: 0.3, blockRate: 0.5, reaction: 0.2, bite: 0.4,
+    },
   };
 
   // 난이도 6단계: 판단 방식(스타일)은 그대로 두고 정확도·반응·수비 빈도·판단 속도를 바꾼다.
@@ -47,7 +59,7 @@ window.BB = window.BB || {};
       stealRate: base.stealRate * L.stealMul, blockRate: Math.min(1, base.blockRate * L.blockMul), bite: Math.max(0.03, Math.min(1, base.bite + L.miss)),
       superUse: L.superUse, thinkAdd: L.think, smart: !!L.smart, dashUse: Math.min(0.9, base.dashUse * (L.dashMul || 1)),
     });
-    return { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0 } };
+    return { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0, last: 0 } };
   }
 
   function rnd(ai) {
@@ -58,7 +70,18 @@ window.BB = window.BB || {};
   }
   function gauss(ai) { return (rnd(ai) + rnd(ai) + rnd(ai) - 1.5) / 0.5; }
 
+  // 누르는 순간에만 반응하는 버튼(↑·X·↓·Z·대시)을 계속 누르고 있으면 두 번째부터는 아무 일도 안 일어난다.
+  // [버그 수정] 골밑 뒤에서 ↑를 계속 누른 채 멈춰 연장전이 끝나지 않던 문제 → 같은 버튼을 연달아 누르면 한 번 뗀다
+  //   (슛 게이지를 모으거나 덩크 중일 때는 계속 눌러야 하므로 그대로 둔다)
+  const EDGE = BTN.UP | BTN.ACT | BTN.DOWN | BTN.SUP | BTN.DASH;
   function think(ai, s) {
+    const me = s.players[ai.team];
+    let out = thinkRaw(ai, s);
+    if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & EDGE);
+    ai.mem.last = out;
+    return out;
+  }
+  function thinkRaw(ai, s) {
     const i = ai.team, me = s.players[i], op = s.players[1 - i], b = s.ball, st = ai.st, m = ai.mem;
     if (s.phase !== 'play') { m.plan = null; return 0; }
     const dt = C.dt;
@@ -85,9 +108,10 @@ window.BB = window.BB || {};
         return kind === 2 ? BTN.ACT : BTN.UP;
       };
       // 특수기
-      if (me.superM >= 1 && me.onGround && BB.SUPERS[me.superKind].needBall) {
+      if (me.superM >= 1 && me.onGround && !BB.SUPERS[me.superKind].noBall) {
         const k = me.superKind;
-        const want = k === 'rainbow' ? dist > C.threeDist + 0.5 : k === 'thunder' ? dist > 3 && opBetween : dist > 2;
+        const want = k === 'rainbow' ? dist > C.threeDist + 0.5 : k === 'thunder' ? dist > 3 && opBetween
+          : k === 'tornado' ? opBetween && gap < 2.2 && dist > 1.6 : k === 'fire' ? dist > C.dunkRange + 0.5 : k === 'freeze' ? opBetween && gap < C.freezeRange * 0.7 : dist > 2;
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
@@ -100,7 +124,8 @@ window.BB = window.BB || {};
         if (inPref && open && rnd(ai) < 0.75) m.plan = 'shoot';
         else if (opBetween && gap < 0.9) {
           const r = rnd(ai);
-          if (r < st.dashUse && me.dashCD === 0) m.plan = 'dash';
+          if (st.wiggle && r < st.wiggle) { m.plan = 'wiggle'; m.hold = 0; }
+          else if (r < st.dashUse && me.dashCD === 0) m.plan = 'dash';
           else if (r < st.dashUse + st.fakeUse * 0.5) m.plan = 'fake';
           else if (r < st.dashUse + st.fakeUse * 0.5 + (1 - st.driveBias) * 0.5) m.plan = 'stepback';
           else m.plan = 'drive';
@@ -112,6 +137,11 @@ window.BB = window.BB || {};
         case 'fake': m.plan = 'drive'; m.planT = 0.35; return BTN.DOWN;
         case 'dash': m.plan = 'drive'; return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L);
         case 'stepback': move(-toRim); return btn;
+        case 'wiggle': { // 크로스오버로 좌우를 흔든다
+          m.hold = (m.hold || 0) + 1;
+          if (m.hold > 34) { m.plan = rnd(ai) < 0.5 ? 'shoot' : 'drive'; return btn; }
+          move(Math.floor(m.hold / 9) % 2 ? -toRim : toRim); return btn;
+        }
         default: move(dx); return btn;
       }
     }
@@ -124,7 +154,12 @@ window.BB = window.BB || {};
       const opDist = Math.abs(drx - op.x);
       let gx = op.x + toDef * st.guardDist;
       if (opDist > C.courtW * 0.55) gx = drx - toDef * (C.threeDist + 1.6);
+      // 빅맨: 원 밖 멀리 있는 상대는 끝까지 따라 나가지 않고 원 안쪽에서 기다린다(멀리서 쏘는 슛에 약함)
+      if (st.rimProtect && opDist > C.threeDist + 0.8) gx = drx - toDef * (C.threeDist - 0.4);
       move(gx - me.x);
+      // 공이 없을 때 쓰는 특수기: 자석 손은 상대가 골밑에 오거나 슛을 준비할 때, 불꽃 손은 미리
+      if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
+      if (me.superM >= 1 && me.onGround && me.superKind === 'fire' && rnd(ai) < 0.02 * st.superUse) return BTN.SUP;
       // 얼음 땡: 상대가 골밑에 오거나 슛을 준비할 때
       if (me.superKind === 'freeze' && me.superM >= 1 && me.onGround && Math.abs(op.x - me.x) < C.freezeRange * 0.8 &&
           (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25 * st.superUse) return BTN.SUP;
@@ -149,10 +184,13 @@ window.BB = window.BB || {};
       return btn;
     }
     const lead = b.x + b.vx * 0.25;
-    move(lead - me.x);
+    // [버그 수정] 루즈볼은 정확히 따라간다(쉬운 난이도의 넓은 '느슨함'이 줍는 거리 0.42m보다 커서 공 옆에 서 있기만 하던 문제)
+    { const d = lead - me.x; if (d < -0.1) btn |= BTN.L; else if (d > 0.1) btn |= BTN.R; }
+    // 자석 손: 상대 쪽에 더 가까운 루즈볼을 끌어옴
+    if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && b.state === 'loose' && Math.abs(op.x - b.x) + 0.5 < Math.abs(me.x - b.x) && rnd(ai) < 0.1 * st.superUse) return BTN.SUP;
     // 림 위에 있는 공(바스켓 인터페어런스로 못 잡음)에는 점프하지 않고, 떨어져 나오기를 기다린다
     const onRim = b.y > C.rimY - 0.3 && [0, 1].some((h) => Math.abs(b.x - BB.Sim.rimX(h)) < C.rimR + 0.35);
-    if (me.onGround && !onRim && Math.abs(b.x - me.x) < 0.8 && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;
+    if (me.onGround && !onRim && Math.abs(b.x - me.x) < (st.crash ? 1.1 : 0.8) && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;
     return btn;
   }
 

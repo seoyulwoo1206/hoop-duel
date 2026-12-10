@@ -23,30 +23,44 @@ window.BB = window.BB || {};
         { id: 'c1', char: 'ray', style: 'shooter', level: 'normal', perks: ['clutch'], title: '장거리 포' },
         { id: 'c2', char: 'leo', style: 'slasher', level: 'normal', perks: ['quickstep'], title: '스텝 마스터' },
         { id: 'c3', char: 'max', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '손이 빠른 녀석' },
+        { id: 'c5', char: 'mina', style: 'trickster', level: 'normal', perks: ['ankle'], title: '골목 마술사' },
         { id: 'c4', char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], title: '시티 덩크왕', boss: true },
       ] },
     { id: 'region', name: '지역 대회', desc: '토너먼트. 상대가 정확해지고 카드 조합을 쓴다.',
-      reward: { coins: 150 },
+      reward: { coins: 150, unlockSuper: 'tornado' },
       opps: [
         { id: 'r1', char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
         { id: 'r2', char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], title: '4강 · 골밑 장벽' },
+        { id: 'r4', char: 'sol', style: 'big', level: 'hard', perks: ['putback'], title: '4강 · 골밑 거인' },
         { id: 'r3', char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'ankle'], title: '결승 · 브레이커', boss: true },
       ] },
     { id: 'champ', name: '챔피언십', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
-      reward: { coins: 400 },
+      reward: { coins: 400, unlockSuper: 'fire' },
       opps: [
         { id: 'p1', char: 'yuna', style: 'shooter', level: 'pro', perks: ['clutch', 'battery'], title: '클러치 퀸' },
         { id: 'p2', char: 'ray', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'wall'], title: '수비의 신' },
         { id: 'p3', char: 'leo', style: 'slasher', level: 'pro', perks: ['ankle', 'quickstep'], title: '발목 사냥꾼' },
+        { id: 'p5', char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], super: 'fire', title: '불꽃 마술사' },
         { id: 'p4', char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], title: '전설의 7번', boss: true },
       ] },
+    { id: 'world', name: '월드 투어', desc: '챔피언의 다음 무대. 전설급 상대들이 새 특수기와 카드 조합을 들고 온다.',
+      reward: { coins: 500, unlockKit: 'gold' },
+      opps: [
+        { id: 'w1', char: 'kai', style: 'slasher', level: 'pro', perks: ['tough', 'quickstep'], super: 'tornado', kit: 'mint', title: '서핑 스피드스터' },
+        { id: 'w2', char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], kit: 'lava', title: '철벽 센터' },
+        { id: 'w3', char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], kit: 'royal', title: '자석 마술사' },
+        { id: 'w4', char: 'zion', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'tough'], super: 'fire', kit: 'night', title: '월드 챔피언', boss: true },
+      ] },
   ];
+  const CHAMP_LEAGUE = 3; // 이 리그를 우승하면 '챔피언'
 
   const START_CHARS = ['jun', 'yuna', 'tae'];
   const CHAR_PRICE = 250;
-  const PERK_PRICE = { battery: 150, quickstep: 200, dunker: 200, wall: 200, pickpocket: 200, rebound: 150, fake: 250, ankle: 300, clutch: 300 };
+  const PERK_PRICE = { battery: 150, quickstep: 200, dunker: 200, wall: 200, pickpocket: 200, rebound: 150, fake: 250, ankle: 300, clutch: 300, putback: 250, stepback: 250, tough: 200 };
+  // 유니폼(꾸미기): 색만 바뀌고 경기에는 영향 없음. 가격 0 = 처음부터, null = 리그 보상으로만
+  const KIT_PRICE = { classic: 0, night: 150, mint: 150, lava: 200, royal: 200, street: 250, gold: null };
   const SLOT_LEVELS = [2, 5, 9];            // 이 레벨에 능력 카드 칸이 하나씩 열림
-  const SUPER_UNLOCK_LEVEL = { rainbow: 3 }; // 나머지 특수기는 리그 승급으로
+  const SUPER_UNLOCK_LEVEL = { rainbow: 3, magnet: 7 }; // 나머지 특수기는 리그 우승으로
   const MAX_LEVEL = 20;
   const xpNeed = (lv) => 100 + 50 * (lv - 1);
 
@@ -63,10 +77,13 @@ window.BB = window.BB || {};
     superScore: { t: '특수기로 득점', ok: (m) => m.superScore >= 1 },
     score16: { t: '16점 이상 넣기', ok: (m) => m.points >= 16 },
     fake2: { t: '펌프 페이크 2번 쓰기', ok: (m) => m.fakes >= 2 },
+    comeback: { t: '5점 이상 뒤지다가 역전승', ok: (m) => m.won && m.maxDeficit >= 5 },
+    super2: { t: '특수기 2번 쓰기', ok: (m) => m.supers >= 2 },
+    noBlocked: { t: '블록 한 번도 안 당하기', ok: (m) => m.blocked === 0 },
   };
   // 상대 스타일마다 그 상대를 공략하는 목표를 하나씩 넣는다
-  const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'] };
-  const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2'];
+  const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'], big: ['three2', 'fake2', 'noBlocked'], trickster: ['nosteal', 'hold10', 'block2'] };
+  const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'comeback'];
 
   // 누적 도전 과제
   const ACH = [
@@ -83,27 +100,54 @@ window.BB = window.BB || {};
     { id: 'super10', t: '특수기로 10번 득점', c: (st) => st.superScore >= 10, coins: 90 },
     { id: 'goals30', t: '경기 목표 30개 달성', c: (st) => st.goals >= 30, coins: 120 },
     { id: 'chars6', t: '선수 6명 모으기', c: (st, d) => d.chars.length >= 6, coins: 90 },
+    { id: 'chars12', t: '선수 12명 모두 모으기', c: (st, d) => d.chars.length >= 12, coins: 150 },
+    { id: 'supers7', t: '특수기 7개 모두 해금', c: (st, d) => d.supers.length >= 7, coins: 150 },
+    { id: 'kits4', t: '유니폼 4벌 모으기', c: (st, d) => d.kits.length >= 4, coins: 80 },
+    { id: 'comeback1', t: '역전승(5점 차 이상)', c: (st) => st.comebacks >= 1, coins: 60 },
     { id: 'league1', t: '시티 리그 진출', c: (st, d) => d.league >= 1, coins: 0 },
     { id: 'league2', t: '지역 대회 진출', c: (st, d) => d.league >= 2, coins: 0 },
     { id: 'league3', t: '챔피언십 진출', c: (st, d) => d.league >= 3, coins: 0 },
     { id: 'champion', t: '챔피언', c: (st, d) => d.champion, coins: 300 },
+    { id: 'world', t: '월드 투어 정복', c: (st, d) => d.worldChamp, coins: 400 },
   ];
 
   function fresh() {
     return {
-      v: 1, xp: 0, level: 1, coins: 0, league: 0, champion: false, cleared: {}, matchNo: 0,
-      chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [],
+      v: 1, xp: 0, level: 1, coins: 0, league: 0, champion: false, worldChamp: false, cleared: {}, matchNo: 0,
+      chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic', leagueDone: {},
       char: 'jun', superKind: 'meteor',
-      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0 },
+      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0 },
       ach: {},
     };
   }
   let D = null;
   function load() {
     if (D) return D;
-    try { const raw = localStorage.getItem(KEY); D = raw ? Object.assign(fresh(), JSON.parse(raw)) : fresh(); } catch (e) { D = fresh(); }
-    D.stats = Object.assign(fresh().stats, D.stats);
+    try { const raw = localStorage.getItem(KEY); const o = raw ? JSON.parse(raw) : null; D = Object.assign(fresh(), o && typeof o === 'object' ? o : {}); } catch (e) { D = fresh(); }
+    repair(D);
     return D;
+  }
+  // 저장 값이 깨졌거나 예전 버전이면 고친다(이전 저장에 새로 생긴 해금도 소급)
+  function repair(d) {
+    const f = fresh();
+    d.stats = Object.assign(f.stats, d.stats && typeof d.stats === 'object' ? d.stats : {});
+    for (const k of Object.keys(d.stats)) if (!Number.isFinite(d.stats[k]) || d.stats[k] < 0) d.stats[k] = 0;
+    for (const k of ['chars', 'supers', 'perks', 'equipped', 'kits']) if (!Array.isArray(d[k])) d[k] = f[k].slice();
+    for (const k of ['cleared', 'ach', 'leagueDone']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = {};
+    for (const k of ['xp', 'coins', 'matchNo']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0;
+    d.level = Math.max(1, Math.min(MAX_LEVEL, Math.floor(d.level) || 1));
+    d.league = Math.max(0, Math.min(LEAGUES.length - 1, Math.floor(d.league) || 0));
+    if (d.kits.indexOf('classic') < 0) d.kits.unshift('classic');
+    if (d.kits.indexOf(d.kit) < 0) d.kit = 'classic';
+    if (d.chars.indexOf(d.char) < 0) d.char = d.chars[0] || 'jun';
+    if (d.supers.indexOf(d.superKind) < 0) d.superKind = d.supers[0] || 'meteor';
+    d.equipped = d.equipped.filter((k, i, a) => d.perks.indexOf(k) >= 0 && a.indexOf(k) === i);
+    // 새 리그·특수기가 생기기 전의 저장: 이미 지난 단계의 보상을 준다
+    if (d.champion && d.league < CHAMP_LEAGUE + 1) d.league = CHAMP_LEAGUE + 1;
+    LEAGUES.forEach((L, li) => { if (li < d.league) d.leagueDone[L.id] = true; });
+    if (d.worldChamp) d.leagueDone[LEAGUES[LEAGUES.length - 1].id] = true;
+    LEAGUES.forEach((L, li) => { if (li < d.league && L.reward.unlockSuper && d.supers.indexOf(L.reward.unlockSuper) < 0) d.supers.push(L.reward.unlockSuper); });
+    for (const [k, lv] of Object.entries(SUPER_UNLOCK_LEVEL)) if (d.level >= lv && d.supers.indexOf(k) < 0) d.supers.push(k);
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
   function reset() { D = fresh(); save(); return D; }
@@ -137,21 +181,25 @@ window.BB = window.BB || {};
   function matchSetup(o) {
     const d = load();
     return {
-      supers: [d.superKind, BB.AI_STYLES[o.style].superKind],
+      supers: [d.superKind, o.super || BB.AI_STYLES[o.style].superKind],
       perks: [d.equipped.slice(0, slots(d.level)), o.perks.slice()],
       looks: [d.char, o.char !== d.char ? o.char : ['tae', 'jun', 'yuna', 'kofi'].find((k) => k !== d.char)],
+      kits: [d.kit, o.kit && o.kit !== d.kit ? o.kit : null],
       level: o.level, style: o.style, goals: goalsFor(o),
     };
   }
 
   // 경기 기록(이벤트로 집계). me = 내 팀 번호
-  function newMatchStats() { return { perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, stolen: 0, ankles: 0, superScore: 0, fakes: 0, points: 0, allowed: 0, won: false }; }
+  function newMatchStats() { return { perfect: 0, dunks: 0, threes: 0, blocks: 0, blocked: 0, steals: 0, stolen: 0, ankles: 0, superScore: 0, supers: 0, fakes: 0, points: 0, allowed: 0, my: 0, opp: 0, maxDeficit: 0, won: false }; }
   function countEvents(m, events, me) {
     for (const e of events) {
       if (e.type === 'shot' && e.who === me && e.grade === 'perfect') m.perfect++;
       else if (e.type === 'score') {
-        if (e.team === me) { if (e.dunk) m.dunks++; if (e.pts === 3) m.threes++; if (e.super) m.superScore++; }
-      } else if (e.type === 'block' && e.who === me) m.blocks++;
+        if (e.team === me) { m.my += e.pts; if (e.dunk) m.dunks++; if (e.pts === 3) m.threes++; if (e.super) m.superScore++; }
+        else m.opp += e.pts;
+        m.maxDeficit = Math.max(m.maxDeficit, m.opp - m.my);
+      } else if (e.type === 'block') { if (e.who === me) m.blocks++; else m.blocked++; }
+      else if (e.type === 'super' && e.who === me) m.supers++;
       else if (e.type === 'steal') { if (e.who === me) m.steals++; else m.stolen++; }
       else if (e.type === 'ankle' && e.by === me) m.ankles++;
       else if (e.type === 'fake' && e.who === me) m.fakes++;
@@ -184,17 +232,23 @@ window.BB = window.BB || {};
     st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
     st.points += m.points; st.allowed += m.allowed; st.perfect += m.perfect; st.dunks += m.dunks; st.threes += m.threes;
     st.blocks += m.blocks; st.steals += m.steals; st.superScore += m.superScore;
+    if (won && m.maxDeficit >= 5) st.comebacks++;
     d.matchNo++;
     if (won) {
       d.cleared[o.id] = times + 1;
       if (d.chars.indexOf(o.char) < 0) { d.chars.push(o.char); rep.unlocks.push(`선수 해금: ${BB.CHAR_NAMES ? BB.CHAR_NAMES[o.char] : o.char}`); }
       // 리그 승급
       const L = LEAGUES[o.li];
-      if (o.li === d.league && L.opps.every((q) => d.cleared[q.id])) {
+      // [버그 수정] 리그 우승 보상은 한 번만(마지막 리그는 승급할 곳이 없어 이길 때마다 다시 받던 문제)
+      if (!d.leagueDone[L.id] && L.opps.every((q) => d.cleared[q.id])) {
+        d.leagueDone[L.id] = true;
         if (L.reward.coins) { coins += L.reward.coins; rep.lines.push({ label: `${L.name} 우승`, xp: 0, coins: L.reward.coins }); }
         if (L.reward.unlockSuper && d.supers.indexOf(L.reward.unlockSuper) < 0) { d.supers.push(L.reward.unlockSuper); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[L.reward.unlockSuper].name}`); }
-        if (d.league < LEAGUES.length - 1) { d.league++; rep.promoted = LEAGUES[d.league].name; }
-        else { d.champion = true; rep.promoted = '챔피언!'; }
+        if (L.reward.unlockKit && d.kits.indexOf(L.reward.unlockKit) < 0) { d.kits.push(L.reward.unlockKit); rep.unlocks.push(`유니폼 해금: ${KIT_NAME(L.reward.unlockKit)}`); }
+        if (o.li === CHAMP_LEAGUE) d.champion = true;
+        if (o.li === LEAGUES.length - 1) d.worldChamp = true;
+        if (o.li === LEAGUES.length - 1) rep.promoted = '월드 챔피언!';
+        else if (o.li === d.league) { d.league++; rep.promoted = (o.li === CHAMP_LEAGUE ? '챔피언! → ' : '') + LEAGUES[d.league].name; }
       }
     }
     // 경험치·레벨
@@ -214,7 +268,7 @@ window.BB = window.BB || {};
   }
 
   // 상점·장착
-  function buyChar(k) { const d = load(); if (d.chars.indexOf(k) >= 0 || d.coins < CHAR_PRICE) return false; d.coins -= CHAR_PRICE; d.chars.push(k); checkAch(); save(); return true; }
+  function buyChar(k) { const d = load(); if ((BB.CHAR_NAMES && !BB.CHAR_NAMES[k]) || d.chars.indexOf(k) >= 0 || d.coins < CHAR_PRICE) return false; d.coins -= CHAR_PRICE; d.chars.push(k); checkAch(); save(); return true; }
   function buyPerk(k) { const d = load(); const pr = PERK_PRICE[k]; if (!pr || d.perks.indexOf(k) >= 0 || d.coins < pr) return false; d.coins -= pr; d.perks.push(k); save(); return true; }
   function toggleEquip(k) {
     const d = load(); if (d.perks.indexOf(k) < 0) return false;
@@ -223,13 +277,16 @@ window.BB = window.BB || {};
     save(); return true;
   }
   function setChar(k) { const d = load(); if (d.chars.indexOf(k) < 0) return false; d.char = k; save(); return true; }
+  const KIT_NAME = (k) => (BB.KITS && BB.KITS[k] ? BB.KITS[k].name : k);
+  function buyKit(k) { const d = load(); const pr = KIT_PRICE[k]; if (pr == null || d.kits.indexOf(k) >= 0 || d.coins < pr) return false; d.coins -= pr; d.kits.push(k); checkAch(); save(); return true; }
+  function setKit(k) { const d = load(); if (d.kits.indexOf(k) < 0) return false; d.kit = k; save(); return true; }
   function setSuper(k) { const d = load(); if (d.supers.indexOf(k) < 0) return false; d.superKind = k; save(); return true; }
   function checkAch() { const d = load(); for (const a of ACH) if (!d.ach[a.id] && a.c(d.stats, d)) { d.ach[a.id] = true; d.coins += a.coins; } }
 
   BB.Career = {
-    LEAGUES, GOALS, ACH, PERK_PRICE, CHAR_PRICE, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS,
+    LEAGUES, GOALS, ACH, PERK_PRICE, KIT_PRICE, CHAR_PRICE, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, CHAMP_LEAGUE,
     load, save, reset, xpNeed, slots, allOpps, oppById, oppStatus, goalsFor, matchSetup,
-    newMatchStats, countEvents, finish, buyChar, buyPerk, toggleEquip, setChar, setSuper,
+    newMatchStats, countEvents, finish, buyChar, buyPerk, buyKit, setKit, toggleEquip, setChar, setSuper,
     _set: (d) => { D = d; }, // 검사용
   };
 })();
