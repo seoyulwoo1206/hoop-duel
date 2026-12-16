@@ -48,8 +48,150 @@ window.BB = window.BB || {};
     hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,    think: 0,     miss: 0 },
     pro:    { name: '프로',   sigmaMul: 0.65, reactAdd: -0.05, stealMul: 1.3, blockMul: 1.3, superUse: 1.4, think: -0.06, miss: -0.15, smart: true, dashMul: 1.3 },
     legend: { name: '전설',   sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.8, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6 },
+    // 학습형(최고 난이도): 전설 수준의 정확도에, 상대(사람)의 습관을 경기 중에 세고 다음 경기에도 기억해서 전술을 바꾼다
+    genius: { name: '학습형', sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.6, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6, learn: true },
   };
-  BB.AI_LEVEL_ORDER = ['rookie', 'easy', 'normal', 'hard', 'pro', 'legend'];
+  BB.AI_LEVEL_ORDER = ['rookie', 'easy', 'normal', 'hard', 'pro', 'legend', 'genius'];
+
+  // ── 학습형 AI: 상대 패턴 기록 ─────────────────────────
+  //  경기 중에 상대가 어디서 슛을 쏘는지, 페이크·대시·스틸을 얼마나 쓰는지, AI의 페이크·슛에 점프로 반응하는지,
+  //  수비할 때 얼마나 떨어져 서는지를 세어 둔다. 기록은 이 브라우저에 남아 다음 경기에서도 이어지고,
+  //  오래된 기록은 경기마다 조금씩 옅어져(×0.7) 습관이 바뀌면 AI도 따라 바뀐다.
+  const LEARN_KEY = 'hd_learn_v1';
+  // 전술 후보: 공격 4 · 수비 4. 공격권마다 하나를 골라 쓰고, 그 공격권에서 낸 점수(수비는 내준 점수)로 성적을 매긴다.
+  //  성적이 좋은 전술을 점점 더 자주 고르되(UCB), 가끔은 다른 전술도 시험해 본다 → 상대에게 통하는 전술을 스스로 찾는다
+  //  'base'는 이 선수 원래 스타일. 처음엔 원래 스타일을 믿고(기대값 가산), 다른 전술이 확실히 더 잘 통할 때만 바꾼다
+  const OFF_ARMS = { base: null, drive: 'slasher', shoot: 'shooter', trick: 'trickster', post: 'big' };
+  const DEF_ARMS = { base: null, tight: 'lockdown', sag: 'big', mid: 'slasher', gamble: 'trickster' };
+  const ARM_NAME = { base: '원래 스타일', drive: '대시 돌파', shoot: '외곽 슛', trick: '크로스오버·스텝백', post: '골밑 공략', tight: '바짝 붙는 수비', sag: '물러서서 블록', mid: '기본 수비', gamble: '스틸 노리기' };
+  function freshArms(keys) { const o = {}; for (const k of keys) o[k] = [0, 0]; return o; } // [횟수, 점수 합]
+  function freshProf() { return { games: 0, shots: [0, 0, 0], fakes: 0, poss: 0, dashes: 0, stealTries: 0, closeT: 0, aiFakes: 0, bites: 0, aiShots: 0, blockJumps: 0, gapSum: 0, gapN: 0, off: freshArms(Object.keys(OFF_ARMS)), def: freshArms(Object.keys(DEF_ARMS)) }; }
+  let memProf = null; // localStorage가 없을 때(검사 도구)
+  function loadLearn() {
+    let p = null;
+    try { const raw = window.localStorage && localStorage.getItem(LEARN_KEY); p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    if (!p && memProf) p = JSON.parse(JSON.stringify(memProf));
+    const f = freshProf();
+    if (!p || typeof p !== 'object') return f;
+    for (const k of Object.keys(f)) {
+      if (k === 'shots') f.shots = Array.isArray(p.shots) ? p.shots.slice(0, 3).map((v) => +v || 0) : f.shots;
+      else if (k === 'off' || k === 'def') { for (const a of Object.keys(f[k])) { const v = p[k] && p[k][a]; if (Array.isArray(v)) f[k][a] = [Math.max(0, +v[0] || 0), +v[1] || 0]; } }
+      else f[k] = Number.isFinite(+p[k]) ? +p[k] : 0;
+    }
+    return f;
+  }
+  function saveLearn(ai, s) {
+    if (!ai || !ai.prof) return;
+    if (s) closePoss(ai, s);
+    const p = ai.prof; p.games++;
+    memProf = JSON.parse(JSON.stringify(p));
+    try { window.localStorage && localStorage.setItem(LEARN_KEY, JSON.stringify(p)); } catch (e) { /* 저장 못 해도 이번 경기 학습은 유지 */ }
+  }
+  function resetLearn() { memProf = null; try { window.localStorage && localStorage.removeItem(LEARN_KEY); } catch (e) { /* 괜찮음 */ } }
+  // 기록 → 비율(표본이 적을 때는 보통 값으로 끌어당김)
+  function rates(p) {
+    const n = p.shots[0] + p.shots[1] + p.shots[2];
+    return {
+      shotsN: n, pClose: (p.shots[0] + 1) / (n + 3), pThree: (p.shots[2] + 1) / (n + 3),
+      fakeRate: (p.fakes + 0.5) / (p.poss + 3), dashRate: (p.dashes + 0.5) / (p.poss + 3),
+      bite: (p.bites + 0.5) / (p.aiFakes + 3), blockJ: (p.blockJumps + 0.5) / (p.aiShots + 3),
+      stealAgg: (p.stealTries + 0.5) / (p.closeT + 4), gap: p.gapN > 30 ? p.gapSum / p.gapN : 1.1,
+    };
+  }
+  // 학습한 내용을 사람이 읽을 수 있는 문장으로(빠른 경기 화면·결과 화면에 보여 줌)
+  function learnInsights(p) {
+    p = p || loadLearn();
+    const r = rates(p), out = [];
+    const pc = (v) => Math.round(v * 100) + '%';
+    if (r.shotsN >= 6 && r.pThree > 0.42) out.push(`원 밖 3점을 자주 쏨(${pc(r.pThree)}) → 3점 라인에서 바짝 붙어 막음`);
+    if (r.shotsN >= 6 && r.pClose > 0.5) out.push(`골밑 덩크·돌파가 많음(${pc(r.pClose)}) → 한 발 물러나 골밑 블록을 노림`);
+    if (p.poss >= 6 && r.fakeRate > 0.3) out.push('펌프 페이크를 자주 씀 → 페이크에 잘 안 속음');
+    if (p.aiFakes >= 4 && r.bite > 0.4) out.push(`AI 페이크에 잘 뜀(${pc(r.bite)}) → 페이크를 많이 쓰고 뜬 사이에 슛·돌파`);
+    if (p.aiShots >= 5 && r.blockJ > 0.45) out.push(`AI 슛마다 블록 점프(${pc(r.blockJ)}) → 페이크 뒤에 쏨`);
+    if (p.closeT >= 10 && r.stealAgg > 0.3) out.push('스틸을 자주 노림 → 대시·크로스오버로 손을 피함');
+    if (p.gapN > 60 && r.gap > 1.4) out.push('수비할 때 멀리 떨어짐 → 먼 거리 슛을 더 쏨');
+    if (p.gapN > 60 && r.gap < 0.85) out.push('수비할 때 바짝 붙음 → 대시로 제치고 골밑으로');
+    if (p.poss >= 6 && r.dashRate > 0.5) out.push('대시 돌파가 잦음 → 대시 중엔 손을 안 뻗고 길목에서 기다림');
+    const best = (arms, sign) => { let bk = null, bv = -1e9; for (const [k, [n, sum]] of Object.entries(arms)) if (n >= 3 && sign * sum / n > bv) { bv = sign * sum / n; bk = k; } return bk ? [bk, sign * bv, arms[bk][0]] : null; };
+    const bo = best(p.off, 1), bd = best(p.def, -1);
+    if (bo) out.push(`당신에게 가장 잘 통한 공격: ${ARM_NAME[bo[0]]} (공격당 ${bo[1].toFixed(2)}점)`);
+    if (bd) out.push(`당신을 가장 잘 막은 수비: ${ARM_NAME[bd[0]]} (공격당 ${(-bd[1]).toFixed(2)}점 내줌)`);
+    return out;
+  }
+  // 관찰: 매 틱 이전 상태와 비교해 '시작된 순간'을 센다
+  function observe(ai, s) {
+    const i = ai.team, me = s.players[i], op = s.players[1 - i], b = s.ball, p = ai.prof, o = ai.obs, dt = C.dt;
+    // 공격권 단위 전술 고르기와 성적 매기기
+    const sc = s.score;
+    if (b.holder === i && o.holder !== i && o.mode !== 'off') { closePoss(ai, s); ai.cur = { side: 'off', arm: pickArm(ai, 'off'), my: sc[me.team], op: sc[op.team] }; applyArm(ai); o.mode = 'off'; }
+    else if (b.holder === 1 - i && o.holder !== 1 - i && o.mode !== 'def') { closePoss(ai, s); ai.cur = { side: 'def', arm: pickArm(ai, 'def'), my: sc[me.team], op: sc[op.team] }; applyArm(ai); o.mode = 'def'; }
+    if (s.phase === 'scored' || s.phase === 'over') { closePoss(ai, s); o.mode = null; }
+    if (s.phase === 'play') {
+      const opHas = b.holder === 1 - i, meHas = b.holder === i;
+      if (opHas && o.holder !== 1 - i) p.poss++;
+      const opRim = BB.Sim.rimX(BB.Sim.targetHoop(op.team)), opDist = Math.abs(opRim - op.x);
+      if (opHas && (op.charging && !o.opCharging)) p.shots[op.dunk || opDist <= C.dunkRange + 0.3 ? 0 : opDist > C.threeDist ? 2 : 1]++;
+      if (op.act === 'fake' && o.opAct !== 'fake') p.fakes++;
+      if (opHas && op.dashT > 0 && !o.opDash) p.dashes++;
+      const gap = Math.abs(op.x - me.x);
+      if (meHas) {
+        if (gap < 1.0) p.closeT += dt;
+        if (op.stealCD > 0 && !o.opSteal) p.stealTries++;
+        const myRim = BB.Sim.rimX(BB.Sim.targetHoop(me.team));
+        if (Math.abs(myRim - me.x) > 2 && Math.abs(myRim - me.x) < 6.5) { p.gapSum += Math.min(3, gap); p.gapN++; }
+      }
+      // AI 페이크·슛 직후 상대가 뛰었는지
+      if (me.act === 'fake' && o.meAct !== 'fake') { p.aiFakes++; o.fakeWatch = 0.45; o.bitDone = false; }
+      if (me.charging && !me.dunk && !o.meCharging) { p.aiShots++; o.shotWatch = 0.5; o.jumpDone = false; }
+      const jumped = !op.onGround && o.opGround;
+      if (o.fakeWatch > 0) { o.fakeWatch -= dt; if (jumped && !o.bitDone) { p.bites++; o.bitDone = true; } }
+      if (o.shotWatch > 0) { o.shotWatch -= dt; if (jumped && !o.jumpDone) { p.blockJumps++; o.jumpDone = true; } }
+    }
+    o.holder = b.holder; o.opCharging = !!op.charging; o.opAct = op.act; o.opDash = op.dashT > 0; o.opSteal = op.stealCD > 0;
+    o.meAct = me.act; o.meCharging = !!me.charging; o.opGround = op.onGround;
+  }
+  // 공격권이 끝나면 그 전술의 성적을 기록(공격: 낸 점수, 수비: 내준 점수의 음수)
+  function closePoss(ai, s) {
+    const c = ai.cur; if (!c) return;
+    const me = s.players[ai.team], op = s.players[1 - ai.team];
+    const r = c.side === 'off' ? s.score[me.team] - c.my : -(s.score[op.team] - c.op);
+    const a = ai.prof[c.side][c.arm]; a[0] += 1; a[1] += r;
+    ai.cur = null;
+  }
+  // UCB: 평균 점수 + 덜 시험해 본 전술에 주는 가산점(처음엔 골고루, 점점 잘 통하는 쪽으로)
+  function pickArm(ai, side) {
+    if (ai.force && ai.force[side]) return ai.force[side]; // (검사용: 전술 고정)
+    const arms = ai.prof[side], keys = Object.keys(arms);
+    const total = keys.reduce((t, k) => t + arms[k][0], 0) + 1;
+    let best = keys[0], bv = -1e9;
+    for (const k of keys) {
+      const [n, sum] = arms[k];
+      const home = k === 'base', w = home ? 10 : 3;                   // 원래 스타일은 더 믿고 시작
+      const prior = (side === 'off' ? 1.4 : -1.4) + (home ? 0.25 : 0); // 처음 기대값(공격권당 점수)
+      const mean = (sum + prior * w) / (n + w);
+      const v = mean + 0.3 * Math.sqrt(Math.log(total + 1) / (n + 1)) + rnd(ai) * 0.03;
+      if (v > bv) { bv = v; best = k; }
+    }
+    return best;
+  }
+  // 고른 전술의 판단 값을 적용(정확도·반응 같은 실력 값은 난이도 그대로)
+  function applyArm(ai) {
+    const c = ai.cur, st = ai.st, L = BB.AI_LEVELS.genius;
+    if (!c) return;
+    const S = BB.AI_STYLES[(c.side === 'off' ? OFF_ARMS : DEF_ARMS)[c.arm] || ai.style] || BB.AI_STYLES.slasher;
+    if (c.side === 'off') Object.assign(st, { preferDist: S.preferDist, shootOpen: S.shootOpen, driveBias: S.driveBias, dashUse: Math.min(0.9, S.dashUse * L.dashMul), fakeUse: S.fakeUse, wiggle: S.wiggle || 0, gaugeSigma: Math.min(S.gaugeSigma, 0.1) * L.sigmaMul });
+    else Object.assign(st, { guardDist: S.guardDist, stealRate: S.stealRate * L.stealMul, blockRate: Math.min(1, S.blockRate * L.blockMul), reaction: Math.max(0.07, S.reaction + L.reactAdd), bite: Math.max(0.03, Math.min(1, S.bite + L.miss)), crash: !!S.crash });
+    adapt(ai);
+  }
+  // 관찰한 습관으로 세부 판단 다듬기(전술 위에 덧붙임)
+  function adapt(ai) {
+    const r = rates(ai.prof), st = ai.st, p = ai.prof;
+    if (p.poss >= 4 && r.fakeRate > 0.3) st.bite = 0.03;                                   // 페이크가 잦은 상대: 안 속음
+    if ((p.aiFakes >= 3 && r.bite > 0.4) || (p.aiShots >= 4 && r.blockJ > 0.45)) st.fakeUse = Math.max(st.fakeUse || 0, 0.7); // 잘 뜨는 상대: 페이크
+    if (p.closeT >= 6 && r.stealAgg > 0.3) st.dashUse = Math.max(st.dashUse || 0, 0.8);     // 손이 바쁜 상대: 대시로 피함
+    st.anticipate = r.shotsN >= 4 && r.pClose > 0.5; // 골밑 공격을 미리 읽고 블록 반응을 앞당김
+    st.patient = p.poss >= 4 && r.dashRate > 0.5;   // 대시 중엔 손을 안 뻗음
+  }
 
   function createAI(team, styleKey, seed, levelKey) {
     const base = BB.AI_STYLES[styleKey] || BB.AI_STYLES.slasher;
@@ -59,7 +201,16 @@ window.BB = window.BB || {};
       stealRate: base.stealRate * L.stealMul, blockRate: Math.min(1, base.blockRate * L.blockMul), bite: Math.max(0.03, Math.min(1, base.bite + L.miss)),
       superUse: L.superUse, thinkAdd: L.think, smart: !!L.smart, dashUse: Math.min(0.9, base.dashUse * (L.dashMul || 1)),
     });
-    return { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0, last: 0 } };
+    const ai = { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0, last: 0 } };
+    if (L.learn) {
+      // 지난 기록은 옅게(×0.7) 이어받아 이번 경기에 쌓는다
+      const p = loadLearn();
+      for (const k of Object.keys(p)) if (k === 'shots') p.shots = p.shots.map((v) => v * 0.7); else if (k !== 'games' && k !== 'off' && k !== 'def') p[k] *= 0.7;
+      for (const side of ['off', 'def']) for (const k of Object.keys(p[side])) p[side][k] = p[side][k].map((v) => v * 0.9);
+      ai.prof = p; ai.obs = { fakeWatch: 0, shotWatch: 0, mode: null }; ai.cur = null; ai.style = BB.AI_STYLES[styleKey] ? styleKey : 'slasher'; st.learn = true;
+      adapt(ai);
+    }
+    return ai;
   }
 
   function rnd(ai) {
@@ -95,6 +246,7 @@ window.BB = window.BB || {};
   }
   function think(ai, s) {
     const me = s.players[ai.team];
+    if (ai.prof) observe(ai, s);
     let out = thinkRaw(ai, s);
     if (wantItem(ai, s)) out |= BTN.ITEM;
     if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & EDGE);
@@ -135,6 +287,8 @@ window.BB = window.BB || {};
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
+      // 학습형: 상대가 페이크에 속아 떠 있으면 그 틈에 쏘거나 제친다
+      if (st.learn && !op.onGround && me.onGround && gap < 1.6 && me.act !== 'fake') { if (dist < C.threeDist + 1.5) return startShot(1); if (me.dashCD === 0) return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L); }
       // 똑똑한 공격(프로·전설): 수비가 바짝 붙고 스틸할 수 있는 상태면 대시로 빠져나감(대시 중엔 스틸 불가)
       if (st.smart && opBetween && gap < 0.95 && op.stealCD === 0 && me.dashCD === 0 && me.onGround && rnd(ai) < 0.08) return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L);
       if (m.planT <= 0) {
@@ -183,15 +337,15 @@ window.BB = window.BB || {};
       // 얼음 땡: 상대가 골밑에 오거나 슛을 준비할 때
       if (me.superKind === 'freeze' && me.superM >= 1 && me.onGround && Math.abs(op.x - me.x) < C.freezeRange * 0.8 &&
           (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25 * st.superUse) return BTN.SUP;
-      // 상대 점프슛·덩크 → 반응 후 블록 점프
+      // 상대 점프슛·덩크 → 반응 후 블록 점프 (학습형은 상대가 자주 하는 공격이면 더 빨리 반응)
       if ((op.charging || op.dunk) && !op.onGround) {
-        if (m.react < 0) m.react = s.tick + Math.round((st.reaction + rnd(ai) * 0.1) / dt);
+        if (m.react < 0) m.react = s.tick + Math.round(((st.anticipate && op.dunk ? 0.05 : st.reaction) + rnd(ai) * 0.1) / dt);
         if (s.tick >= m.react && me.onGround && Math.abs(op.x - me.x) < 1.5 && rnd(ai) < st.blockRate) { m.react = 1e9; return BTN.UP; }
       } else if (op.act === 'fake') {
         if (m.react < 0) { m.react = s.tick; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
       } else m.react = -1;
       // 스틸
-      if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
+      if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
       return btn;
     }
 
@@ -214,5 +368,5 @@ window.BB = window.BB || {};
     return btn;
   }
 
-  BB.AI = { createAI, think };
+  BB.AI = { createAI, think, saveLearn, resetLearn, loadLearn, learnInsights };
 })();

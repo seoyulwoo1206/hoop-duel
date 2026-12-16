@@ -153,6 +153,8 @@ window.BB = window.BB || {};
     if (app.screen === 'result') return;
     app.screen = 'result';
     const s = curState(), win = s.winner;
+    // 학습형 AI: 이번 경기에서 본 내 습관과 전술 성적을 저장(다음 경기에 이어짐)
+    const learned = app.ai && app.ai.prof ? (BB.AI.saveLearn(app.ai, s), BB.AI.learnInsights(app.ai.prof)) : null;
     const detail = $('resultDetail'); detail.innerHTML = '';
     const btns = { again: $('btnAgain'), menu: $('btnMenu2') };
     btns.again.disabled = false;
@@ -174,6 +176,7 @@ window.BB = window.BB || {};
       btns.again.textContent = '다시 하기 (Enter)'; btns.menu.textContent = '나가기 (Esc)';
     }
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
+    if (learned) detail.innerHTML += `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`;
     app.hl = buildHighlights();
     $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
     $('btnHL').textContent = `명장면 ${app.hl.sets.best.length} (H)`;
@@ -364,6 +367,14 @@ window.BB = window.BB || {};
     BB.Screens.kitPicker($('kitRow'), { selected: quickKit(), onPick: (k) => { store('hd_kit', k); renderQuick(); } });
     itemPicker($('qItemRow'), app.qItem, (k) => { app.qItem = k; store('hd_qitem', k); renderQuick(); });
     document.querySelectorAll('[data-level]').forEach((b) => b.classList.toggle('on', b.dataset.level === app.level));
+    const lb = $('learnPanel');
+    if (app.level === 'genius') {
+      const p = BB.AI.loadLearn(), ins = BB.AI.learnInsights(p);
+      lb.classList.remove('hidden');
+      lb.innerHTML = `<b>🧠 학습형</b> 전설급 실력에, 경기마다 내 습관(슛 위치·페이크·스틸·점프 반응)과 어떤 전술이 나한테 통했는지를 기억해 다음 경기에 써요. 학습한 경기 ${Math.round(p.games)}판` +
+        (ins.length ? ins.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 기록이 없어요. 몇 판 해 보세요!</div>') + `<button class="mini" id="btnLearnReset">학습 기록 지우기</button>`;
+      $('btnLearnReset').addEventListener('click', () => { if (confirm('학습형 AI가 기억한 내 플레이 기록을 지울까요?')) { BB.AI.resetLearn(); renderQuick(); } });
+    } else lb.classList.add('hidden');
   }
   document.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => { app.level = b.dataset.level; store('hd_level', app.level); renderQuick(); }));
 
