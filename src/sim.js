@@ -73,7 +73,7 @@ window.BB = window.BB || {};
       item: it ? it.k : '', itemLv: it ? Math.max(1, Math.min(3, it.lv | 0 || 1)) : 1, itemM: it ? 0.35 : 0,
       spdT: 0, scopeT: 0, scopeOn: false, gloveT: 0, guardT: 0, springT: 0, hopeT: 0,
       perks: (perks || []).slice(0, 3), fakeBuff: 0,
-      superKind: SUPERS[superKind] ? superKind : 'meteor', xoverT: 0, xoverFrom: 1,
+      superKind: SUPERS[superKind] ? superKind : 'meteor', xoverT: 0, xoverFrom: 1, xoverCD: 0,
       team, x: 0, y: 0, vx: 0, vy: 0, facing: team === 0 ? 1 : -1, onGround: true,
       act: 'idle', actT: 0,          // idle/run/charge/dunk/fake/stun/whiff/dash/super/hang
       charging: 0,                   // 0 없음, 1 점프슛, 2 제자리슛
@@ -412,6 +412,7 @@ window.BB = window.BB || {};
     if (p.fakeBuff > 0) p.fakeBuff--;
     if (p.stealCD > 0) p.stealCD--;
     if (p.xoverT > 0) p.xoverT = Math.max(0, p.xoverT - dt);
+    if (p.xoverCD > 0) p.xoverCD--;
     if (p.fireT > 0) p.fireT--;
     for (const k of ['spdT', 'scopeT', 'gloveT', 'guardT', 'springT', 'hopeT']) if (p[k] > 0) p[k]--;
     // 아이템 충전: 지고 있으면 빨리(3점 차 이상 ×1.4, 6점 차 이상 ×1.8)
@@ -419,10 +420,10 @@ window.BB = window.BB || {};
       const behind = s.score[1 - p.team] - s.score[p.team];
       p.itemM = Math.min(1, p.itemM + dt / itemRc(p) * (behind >= 6 ? 1.8 : behind >= 3 ? 1.4 : 1));
     }
-    if (p.actT > 0) { p.actT--; if (p.actT === 0 && (p.act === 'stun' || p.act === 'whiff' || p.act === 'fake' || p.act === 'frozen' || p.act === 'cast' || p.act === 'spin')) p.act = 'idle'; }
+    if (p.actT > 0) { p.actT--; if (p.actT === 0 && (p.act === 'stun' || p.act === 'whiff' || p.act === 'fake' || p.act === 'frozen' || p.act === 'cast' || p.act === 'spin' || p.act === 'trip')) p.act = 'idle'; }
 
     if ((pressed & BTN.ITEM) && p.item && p.itemM >= 1 && p.act !== 'stun' && p.act !== 'frozen' && p.act !== 'hang' && p.act !== 'super') useItem(s, i);
-    const locked = p.act === 'stun' || p.act === 'whiff' || p.act === 'hang' || p.act === 'super' || p.act === 'frozen' || p.act === 'thunder' || p.act === 'cast' || p.act === 'spin';
+    const locked = p.act === 'stun' || p.act === 'whiff' || p.act === 'hang' || p.act === 'super' || p.act === 'frozen' || p.act === 'thunder' || p.act === 'cast' || p.act === 'spin' || p.act === 'trip';
     let dir = 0;
     if (btn & BTN.L) dir -= 1;
     if (btn & BTN.R) dir += 1;
@@ -519,7 +520,14 @@ window.BB = window.BB || {};
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
-      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round((has(p, 'ankle') ? 0.4 : C.crossoverTime) / dt)); emit(s, 'crossover', { who: i }); }
+      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round((has(p, 'ankle') ? 0.4 : C.crossoverTime) / dt)); emit(s, 'crossover', { who: i });
+        // [사용자 요청] 크로스오버: 따라 뛰던 수비수를 반대로 제치면 발목 브레이커(휘청)
+        const o = s.players[1 - i];
+        if (!p.xoverCD && o.onGround && (o.act === 'idle' || o.act === 'run') && Math.abs(o.x - p.x) < C.ankleBreakRange && o.vx * p.facing > C.runSpeed * 0.55) {
+          p.xoverCD = Math.round(C.ankleBreakCD / dt);
+          if (rand(s) < C.ankleBreakChance + (has(p, 'ankle') ? 0.2 : 0) && stunPlayer(s, o, 1 - i, 'trip', C.ankleBreakTime)) { o.vx *= 0.3; emit(s, 'broke', { who: 1 - i, by: i }); }
+        }
+      }
       if (canMove && dir) p.facing = dir;
       p.act = p.act === 'idle' || p.act === 'run' ? (Math.abs(p.vx) > 0.2 ? 'run' : 'idle') : p.act;
     } else if (!p.dunk && p.act !== 'super' && p.act !== 'hang' && !locked) {
@@ -673,7 +681,7 @@ window.BB = window.BB || {};
     let best = -1, bestD = 9;
     for (let i = 0; i < 2; i++) {
       const p = s.players[i];
-      if (b.lock[i] > 0 || p.act === 'stun' || p.act === 'hang' || p.act === 'super' || p.act === 'frozen') continue;
+      if (b.lock[i] > 0 || p.act === 'stun' || p.act === 'trip' || p.act === 'hang' || p.act === 'super' || p.act === 'frozen') continue;
       const dx = Math.abs(b.x - p.x);
       const top = p.y + C.playerH + (p.onGround ? 0.1 : C.handReach);
       if (dx < (has(p, 'rebound') && !p.onGround ? 0.65 : 0.42) && b.y > p.y - 0.05 && b.y < top + C.ballR) {
@@ -788,7 +796,7 @@ window.BB = window.BB || {};
     dunker: { name: '덩크 장인', desc: '덩크가 나오는 거리 +0.45m' },
     battery: { name: '에너지 충전', desc: '특수기 게이지가 35% 빨리 참' },
     quickstep: { name: '퀵스텝', desc: '대시를 두 배 자주 쓸 수 있음' },
-    ankle: { name: '발목 브레이커', desc: '크로스오버 회피가 길고, 스틸하다 걸린 상대가 더 오래 휘청' },
+    ankle: { name: '발목 브레이커', desc: '크로스오버 회피가 길고 상대를 휘청이게 할 확률 +20%, 스틸하다 걸린 상대가 더 오래 휘청' },
     wall: { name: '철벽', desc: '블록한 공이 내 앞으로 떨어짐' },
     pickpocket: { name: '소매치기', desc: '스틸을 더 자주, 조금 더 잘 성공' },
     clutch: { name: '클러치', desc: '남은 15초부터 초록 슛은 거리와 상관없이 성공' },

@@ -51,7 +51,7 @@ window.BB = window.BB || {};
       debug: app.debug, names: cfg.names, looks: cfg.looks, kits: fixKits(cfg.kits),
       superKeys: cfg.mode === 'local2' ? ['V', 'K'] : cfg.mode === 'online' ? (me === 0 ? ['Z', ''] : ['', 'Z']) : ['Z', ''],
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
-      keys: soloLike ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동'], ['←←', '대시'], ['↓', '페이크']]] : null,
+      keys: soloLike ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크']]] : null,
       itemKeys: cfg.mode === 'local2' ? ['C', 'J'] : cfg.mode === 'online' ? (me === 0 ? ['C', ''] : ['', 'C']) : ['C', ''],
       paused: false, net: null,
       cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
@@ -416,11 +416,11 @@ window.BB = window.BB || {};
     },
   };
   // v3: 특수기·선수가 늘어남(v2와는 같이 못 함 — 모르는 특수기를 다르게 계산해 어긋남)
-  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 4, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
+  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 5, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
   function onNetMsg(m) {
     if (m.t === 'full') { netStatus('그 방은 이미 두 명이 있어요', 'err'); BB.Online.leave(); return; }
     if (m.t === 'hello') {
-      if (m.v !== 4) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
+      if (m.v !== 5) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
       O.peer = { char: R.CHARS[m.char] ? m.char : 'jun', super: BB.SUPERS[m.super] ? m.super : 'meteor', kit: R.KITS[m.kit] ? m.kit : 'classic', item: BB.ITEMS[m.item] ? m.item : 'none', name: cleanName(m.name) || '친구' };
       renderOnline();
       if (BB.Online.role === 'host' && O.phase === 'lobby') { O.phase = 'starting'; setTimeout(hostStart, 1500); } // 잠깐 기다려 지연(RTT) 측정
@@ -513,6 +513,6 @@ window.BB = window.BB || {};
   else if (qs.get('room')) { go('online'); $('joinCode').value = qs.get('room'); setTimeout(() => $('btnJoin').click(), 50); }
   else go('menu');
   requestAnimationFrame(frame);
-  BB.App = app; // 디버그용
+  BB.App = app; BB.AppR = R; // 디버그용
   BB.AppApi = { startMatch, go, careerStart, quickStart, curState };
 })();
