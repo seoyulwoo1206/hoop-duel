@@ -1738,6 +1738,7 @@ window.BB = window.BB || {};
       if (frz > 0 && s.freezeBy >= 0) drawCutIn(s, view, frz);
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
+      if (view.demo) drawDemoBars(view.demo);
       // 득점 후 화면 전환(어두워졌다 밝아짐)
       let fade = 0;
       if (s.phase === 'scored' && !(s.clock <= 0 || s.overtime)) fade = clamp((s.phaseT - (C.scoreDelay - 0.3)) / 0.3, 0, 1);
@@ -1802,6 +1803,35 @@ window.BB = window.BB || {};
       comicText(rp.label, W / 2, H - 30, lw > W - 80 ? Math.max(14, 30 * (W - 80) / lw) : 30, '#ffffff', '#ffd23f', 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
       g.fillStyle = '#ffd23f'; g.fillRect(0, H - 4, W * clamp(rp.prog, 0, 1), 4);
+    }
+    // 기술 배우기 시범: 위·아래 띠, 자막, 누르는 키, 슬로모션 표시
+    const KEYNAME = [[BB.BTN.L, '←'], [BB.BTN.R, '→'], [BB.BTN.UP, '↑'], [BB.BTN.DOWN, '↓'], [BB.BTN.ACT, 'X'], [BB.BTN.SUP, 'Z'], [BB.BTN.DASH, 'Shift']];
+    function drawDemoBars(dm) {
+      g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
+      g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
+      g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+      g.fillText(dm.pass === 1 ? '시범 영상 1/2' : '슬로모션으로 다시 보기 2/2', 40, 16);
+      if (dm.slow) { g.fillStyle = '#ffd23f'; g.fillText('🐢 슬로모션', 290, 16); }
+      g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = `12px ${FONT_UI}`;
+      g.fillText('Enter·Space: 바로 시작   R: 처음부터   Esc: 목록', W - 150, 16);
+      // 누르는 키
+      g.textAlign = 'left'; g.font = `14px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('누르는 키', 20, H - 36);
+      let kx = 100;
+      const ks = KEYNAME.filter(([bit]) => dm.keys & bit);
+      if (!ks.length) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillText('—', kx, H - 36); }
+      for (const [, name] of ks) {
+        const w = Math.max(40, name.length * 13 + 18);
+        g.fillStyle = '#0a0c22'; rr(kx, H - 54 + 4, w, 34, 7); g.fill();
+        g.fillStyle = '#ffd23f'; rr(kx, H - 54, w, 34, 7); g.fill();
+        g.fillStyle = '#1c1230'; g.font = `20px ${FONT}`; g.textAlign = 'center'; g.fillText(name, kx + w / 2, H - 37);
+        g.textAlign = 'left'; g.font = `14px ${FONT}`; kx += w + 8;
+      }
+      // 자막
+      g.font = `28px ${FONT}`; const lw = g.measureText(dm.caption).width, room = W - 560;
+      comicText(dm.caption, W / 2 + 90, H - 35, lw > room ? Math.max(14, 28 * room / lw) : 28, '#ffffff', dm.slow ? '#ffd23f' : '#7dd3ff', 0, 1);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
+      g.fillStyle = dm.pass === 1 ? '#7dff8a' : '#ffd23f'; g.fillRect(0, H - 4, W * clamp(dm.prog, 0, 1), 4);
+      if (dm.outro) { g.fillStyle = 'rgba(8,6,20,0.45)'; g.fillRect(0, 30, W, H - 100); comicText('이제 직접 해 보세요!', W / 2, H / 2 - 20, 64, '#ffffff', '#7dff8a', -0.03, 1); }
     }
     function vignette() {
       const vg = g.createRadialGradient(W / 2, H * 0.55, H * 0.45, W / 2, H * 0.55, H * 1.0);

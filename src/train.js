@@ -58,7 +58,7 @@ window.BB = window.BB || {};
     { id: 'super', icon: '⭐', name: '특수기', goal: 1,
       how: '특수기 게이지(이름표 옆 원)가 가득 차면 Z',
       tip: '경기에서는 득점·블록·스틸로 게이지가 차요. 공이 있어야 쓰는 특수기와 없어도 쓰는 특수기가 있어요.',
-      bot: 'away', place: (s) => { setPos(s, 4.5, 1, 0); s.players[0].superM = 1; },
+      bot: 'away', place: (s) => { const sk = BB.SUPERS[s.players[0].superKind] || {}; setPos(s, 4.5, 1, sk.noBall ? 1 : 0); s.players[0].superM = 1; },
       count: (e) => e.type === 'super' && e.who === 0 },
   ];
 
@@ -77,10 +77,11 @@ window.BB = window.BB || {};
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function saveDone(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 저장 불가 */ } }
 
-  function begin(id, s) {
+  function doPlace(T, s) { T.L.place(s); T.owner = s.ball.holder; T.botT = 0; T.botPhase = 0; T.placedAt = s.tick; }
+  function begin(id, s, demo) {
     const L = LESSONS.find((l) => l.id === id) || LESSONS[0];
-    const T = { L, n: 0, done: false, resetAt: -1, fakeAt: -1, msg: '', msgT: 0, okT: 0, botT: 0, botPhase: 0, prev: 0, finishedAt: -1 };
-    s.clock = C.matchTime; L.place(s);
+    const T = { L, demo: !!demo, n: 0, done: false, resetAt: -1, fakeAt: -1, msg: '', msgT: 0, okT: 0, botT: 0, botPhase: 0, prev: 0, finishedAt: -1 };
+    s.clock = C.matchTime; doPlace(T, s);
     return T;
   }
 
@@ -94,7 +95,7 @@ window.BB = window.BB || {};
       if (e.type === 'fake' && e.who === 0) T.fakeAt = s.tick;
       if (!T.done && L.count(e, s, T)) {
         T.n++; T.okT = 50; T.msg = T.n >= L.goal ? '완료!' : '좋아요!'; T.msgT = 70;
-        if (T.n >= L.goal) { T.done = true; T.finishedAt = s.tick; finish(T); }
+        if (T.n >= L.goal || T.demo) { T.done = true; T.finishedAt = s.tick; if (!T.demo) finish(T); }
         else if (needsReplace(L)) T.resetAt = s.tick + 55;
       } else if (!T.done && L.fail) {
         const f = L.fail(e, s, T);
@@ -107,16 +108,15 @@ window.BB = window.BB || {};
     }
     // 공을 잃었거나(상대가 잡음·바닥에 굴러감) 득점 연출이 끝나면 다시 세움
     const b = s.ball;
-    const owner = L.bot === 'shooter' || L.bot === 'dribbler' ? 1 : 0; // 이 레슨에서 공을 들고 시작하는 쪽
+    const owner = T.owner; // 이 레슨에서 공을 들고 시작하는 쪽
     if (T.resetAt < 0 && b.state === 'loose' && b.y < 0.3 && Math.abs(b.vy) < 0.5) T.resetAt = s.tick + 40;
     if (T.resetAt < 0 && b.state === 'held' && b.holder !== owner) T.resetAt = s.tick + 45;
     if (s.phase === 'scored' && s.phaseT > 1.0 && T.resetAt < 0) T.resetAt = s.tick;
     if (T.resetAt >= 0 && s.tick >= T.resetAt) {
       T.resetAt = -1; T.fakeAt = -1;
-      L.place(s);
-      T.botT = 0; T.botPhase = 0;
+      doPlace(T, s);
     }
-    if (s.phase === 'scored' && s.phaseT > 1.2) L.place(s); // 안전장치: 득점 후 자동 재개 대신 다시 세움
+    if (s.phase === 'scored' && s.phaseT > 1.2) doPlace(T, s); // 안전장치: 득점 후 자동 재개 대신 다시 세움
     // 상대는 공을 줍지 않음(연습 상대가 공을 가져가는 레슨 제외)
     if (L.bot === 'away' || L.bot === 'biter' || L.bot === 'shadow' || L.bot === 'reacher') b.lock[1] = Math.max(b.lock[1], 5);
   }
@@ -177,5 +177,75 @@ window.BB = window.BB || {};
     return btn;
   }
 
-  BB.Train = { LESSONS, begin, update, bot, load, REWARD };
+  // ── 시범(레슨 시작 전 영상) ──
+  // 레슨 장면을 그대로 두고 '모범 조작'으로 성공할 때까지 미리 계산해 둔 뒤, 그 입력을 다시 재생한다.
+  // 1번째는 보통 속도, 2번째는 핵심 순간을 슬로모션으로. 자막은 이벤트가 나올 때마다 바뀐다
+  const STEPS = {
+    dash: [['dash', 0, '→ → 같은 방향키를 빠르게 두 번! 쭉 미끄러져요']],
+    shot: [['jump', 0, '↑를 꾹 누르면 뛰어오르며 게이지가 차요'], ['shot', 0, '막대가 초록 칸에 왔을 때 손을 떼요 → 퍼펙트!']],
+    dunk: [['jump', 0, '골대 가까이까지 달려가서 ↑'], ['slam', 0, '쾅! 덩크']],
+    fake: [['fake', 0, '↓ 슛하는 척(펌프 페이크)'], ['jump', 1, '수비가 속아서 떴어요!'], ['jump', 0, '수비가 떠 있는 동안 ↑ 진짜 슛']],
+    xover: [['crossover', 0, '수비를 달고 달리다가 반대 방향키로 꺾기!'], ['broke', 1, '같이 뛰던 수비가 휘청!']],
+    evade: [['crossover', 0, '손이 오기 직전에 방향을 꺾어요(대시도 OK)'], ['ankle', -1, '헛손질한 수비가 휘청!']],
+    steal: [['reach', 0, '공이 있는 쪽 정면에서 X'], ['steal', 0, '스틸 성공!']],
+    block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프! ("지금 블록!" 표시)'], ['block', 0, '블록!']],
+    super: [['super', 0, '게이지가 가득 차면 Z!']],
+  };
+  function demoInput(D, s, T) {
+    const me = s.players[0], bot = s.players[1], hasBall = s.ball.holder === 0, k = ++D.k;
+    const rim = BB.Sim.rimX(1), since = s.tick - (T.placedAt || 0);
+    if (s.phase !== 'play') return 0;
+    switch (T.L.id) {
+      case 'dash': return since === 25 || since === 31 ? B.R : 0;
+      case 'shot': case 'fake': {
+        if (!hasBall) return 0;
+        if (me.charging) return Math.abs(me.marker - C.greenCenter) < me.greenHalf * 0.5 ? 0 : B.UP;
+        if (T.L.id === 'shot') return since > 30 ? B.UP : 0;
+        if (me.act === 'fake') return 0;
+        if (!bot.onGround && bot.vy < 1.5) return B.UP;
+        return bot.onGround && since % 70 === 30 ? B.DOWN : 0;
+      }
+      case 'dunk': { if (!hasBall || since < 20) return 0; if (me.dunk) return B.UP; if (rim - me.x > 1.15) return B.R; return B.UP; }
+      case 'xover': { if (since < 15) return 0; const c = (since - 15) % 80; return c < 40 ? B.L : B.R; } // 골대 반대쪽으로 끌고 가다가 골대 쪽으로 꺾기
+      case 'evade': { if (since < 15) return 0; const c = T.botT % 50; return c >= 44 && c < 50 ? B.L : B.R; }
+      case 'steal': { const tx = bot.x - 0.62; if (Math.abs(me.x - tx) > 0.12) return me.x < tx ? B.R : B.L; return bot.onGround && Math.abs(bot.vx) < 0.2 && !bot.xoverT && me.stealCD === 0 && k % 6 === 0 ? B.ACT : 0; }
+      case 'block': { const tx = bot.x - 0.62; if (bot.onGround && Math.abs(me.x - tx) > 0.1) return me.x < tx ? B.R : B.L; return !bot.onGround && bot.vy > 5.0 && me.onGround ? B.UP : 0; }
+      case 'super': return since > 35 ? B.SUP : 0;
+    }
+    return 0;
+  }
+  // init: 레슨을 세우기 전 상태(JSON). 성공 장면이 들어 있는 구간(최대 5초)만 잘라 재생
+  function prepareDemo(id, init) {
+    const s = JSON.parse(init), T = begin(id, s, true), D = { k: 0 }, inputs = [], marks = [];
+    const steps = STEPS[T.L.id] || [];
+    let key = -1, seg = 0, lastPlaced = T.placedAt;
+    for (let f = 0; f < 60 * 40 && (key < 0 || f < key + 75); f++) {
+      const ins = [demoInput(D, s, T), bot(T, s)];
+      inputs.push(ins);
+      BB.Sim.step(s, ins);
+      for (const e of s.events) {
+        for (const st of steps) if (e.type === st[0] && (st[1] < 0 || (e.who != null ? e.who : e.by) === st[1])) marks.push({ f, text: st[2] });
+      }
+      const was = T.done;
+      update(T, s);
+      if (!was && T.done) key = f;
+      if (T.placedAt !== lastPlaced) { lastPlaced = T.placedAt; if (key < 0) seg = f + 1; }
+    }
+    if (key < 0) return null;
+    const start = Math.max(seg, key - 300), end = Math.min(inputs.length, key + 75);
+    const ms = [];
+    for (const m of marks) { if (m.f < start || m.f > end) continue; const same = ms.find((q) => q.f === m.f); if (same) { if (same.text.indexOf(m.text) < 0) same.text += ' → ' + m.text; } else ms.push({ f: m.f, text: m.text }); } // 같은 순간의 자막은 이어 붙임
+    // 슬로모션은 성공 직전의 마지막 동작들만(헛시도까지 모두 느리게 하지 않음)
+    const slow = [];
+    for (const st of steps) { const last = ms.filter((m) => m.text.indexOf(st[2]) >= 0 && m.f <= key + 2).pop(); if (last) slow.push(last.f); }
+    return { id: T.L.id, init, inputs, key, start, end, marks: ms, slow };
+  }
+  // 재생용: 시작 구간까지 빨리 돌린 상태와 진행기
+  function demoState(P) {
+    const s = JSON.parse(P.init), T = begin(P.id, s, true);
+    for (let f = 0; f < P.start; f++) { BB.Sim.step(s, P.inputs[f]); update(T, s); }
+    return { s, T };
+  }
+
+  BB.Train = { LESSONS, begin, update, bot, load, REWARD, prepareDemo, demoState };
 })();
