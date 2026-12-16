@@ -44,7 +44,8 @@ window.BB = window.BB || {};
     if (cfg.mode === 'online') { app.net = BB.Netcode.createSession({ me: cfg.me, setup, delay: cfg.delay || 3 }); app.state = null; }
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
-    app.train = cfg.mode === 'train' ? BB.Train.begin(cfg.lesson, app.state) : null;
+    app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
+    app.demo = null;
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -62,7 +63,7 @@ window.BB = window.BB || {};
     app.screen = 'match'; app.paused = false; app.acc = 0; app.report = null;
     showOnly(null);
     $('trainHud').classList.toggle('hidden', cfg.mode !== 'train');
-    $('hint').textContent = cfg.mode === 'train' ? '연습 중에는 시간이 흐르지 않아요 · Esc 일시정지(다시 시작·나가기)' : cfg.mode === 'local2'
+    $('hint').textContent = cfg.mode === 'train' ? '연습 중에는 시간이 흐르지 않아요 · R 시범 다시 보기 · Esc 일시정지(다시 시작·나가기)' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 창을 내리거나 다른 탭으로 가면 상대 화면이 멈춰요 · Esc 나가기'
       : '↓ 펌프 페이크 / 블록 점프 · Esc 일시정지 · F2 판정 표시 · F3 조작감 조절 · M 소리';
@@ -97,13 +98,55 @@ window.BB = window.BB || {};
   }
   function rankStart() { careerStart(CR.rankOpp()); }
   // 기술 배우기: 레슨 하나 = 장면을 세워 놓고 한 가지 기술 반복
-  function trainStart(id) {
+  function trainStart(id, noDemo) {
     const d = CR.load();
     const mine = d.chars.indexOf(store('hd_char')) >= 0 ? store('hd_char') : d.char;
     const sup = d.supers.indexOf(store('hd_super')) >= 0 ? store('hd_super') : d.superKind;
     app.lesson = id;
     startMatch({ mode: 'train', lesson: id, seed: 12345, supers: [sup, 'meteor'], looks: [mine, mine === 'kofi' ? 'jun' : 'kofi'], kits: [quickKit(), null], arena: 'street',
       names: [myName(), '연습 상대'] });
+    if (!noDemo) startDemo();
+  }
+  // ── 시범 영상: 모범 조작을 1번은 보통 속도, 2번째는 핵심 순간 슬로모션으로 보여 준 뒤 연습 시작 ──
+  function startDemo() {
+    const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
+    if (!P) return; // 시범을 못 만들면 바로 연습
+    if (app.view.keys) { app.keysSave = app.view.keys; app.view.keys = null; } // 위 띠와 겹치는 키 안내는 잠깐 숨김
+    app.demo = { P, pass: 1, outro: 0, kshow: 0, kT: 0 };
+    demoRewind();
+    app.screen = 'demo'; BB.Input.clear();
+  }
+  function demoRewind() {
+    const D = app.demo, x = BB.Train.demoState(D.P);
+    D.s = x.s; D.T = x.T; D.f = D.P.start; D.frac = 0; D.prev = JSON.parse(JSON.stringify(D.s));
+    R.reset();
+  }
+  function demoRestart() { if (!app.demo) return; app.demo.pass = 1; app.demo.outro = 0; demoRewind(); }
+  function endDemo() {
+    if (!app.demo) return;
+    app.demo = null; app.view.demo = null; if (app.keysSave) app.view.keys = app.keysSave; app.screen = 'match'; app.acc = 0; app.trainShown = '';
+    R.reset(); BB.Input.clear();
+  }
+  function demoFrame(dt) {
+    const D = app.demo, P = D.P;
+    if (D.outro > 0) { D.outro -= dt; if (D.outro <= 0) { endDemo(); return; } }
+    else {
+      const slow = D.pass === 2 && P.slow.some((f) => D.f >= f - 36 && D.f <= f + 30);
+      D.slow = slow;
+      D.frac += dt * 60 * (slow ? 0.28 : 1);
+      while (D.frac >= 1) {
+        D.frac -= 1;
+        if (D.f >= P.end) { if (D.pass === 1) { D.pass = 2; demoRewind(); } else { D.outro = 1.4; D.frac = 0; } break; }
+        D.prev = JSON.parse(JSON.stringify(D.s));
+        const ins = P.inputs[D.f];
+        BB.Sim.step(D.s, ins); R.onEvents(D.s, D.s.events); BB.Audio.onEvents(D.s.events); BB.Train.update(D.T, D.s);
+        if (ins[0]) { D.kshow = ins[0]; D.kT = 20; } else if (D.kT > 0 && --D.kT === 0) D.kshow = 0;
+        D.f++;
+      }
+    }
+    let cap = '잘 보세요!';
+    for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
+    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, keys: D.kshow, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), L = BB.Train.LESSONS;
@@ -114,10 +157,11 @@ window.BB = window.BB || {};
   }
   function trainHud() {
     const T = app.train; if (!T) return;
-    const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0);
+    const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0) + (app.demo ? 'demo' : '');
     if (key === app.trainShown) return; app.trainShown = key;
     $('thName').textContent = T.L.icon + ' ' + T.L.name;
     $('thHow').textContent = T.L.how;
+    if (app.demo) { $('thProg').textContent = '▶ 시범 영상 → 슬로모션 → 연습 시작'; const m = $('thMsg'); m.textContent = 'Enter·Space: 바로 시작 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : T.L.tip; m.classList.toggle('ok', T.okT > 0);
   }
@@ -151,6 +195,7 @@ window.BB = window.BB || {};
     const dtReal = Math.min(0.1, (now - (app.last || now)) / 1000);
     app.last = now;
     if (app.screen === 'replay') { replayFrame(dtReal); return; }
+    if (app.screen === 'demo' && app.demo) { demoFrame(dtReal); if (app.demo) { trainHud(); R.draw(app.demo.frac > 0 && !app.demo.outro ? lerpState(app.demo.prev, app.demo.s, app.demo.frac) : app.demo.s, app.view); return; } }
     if (app.screen === 'match' && !app.paused) {
       app.acc += dtReal;
       let n = 0;
@@ -180,7 +225,7 @@ window.BB = window.BB || {};
   // ── 화면 전환 ─────────────────────────────────────
   function showOnly(id) { for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('hidden', el.id !== id); }
   function go(id) {
-    app.screen = id; app.state = null; app.net = null; app.view = null;
+    app.screen = id; app.state = null; app.net = null; app.view = null; app.demo = null;
     if (id === 'menu') refreshHome();
     if (id === 'quick') renderQuick();
     if (id === 'career') renderCareer();
@@ -269,11 +314,11 @@ window.BB = window.BB || {};
   $('btnLocal2').addEventListener('click', local2Start);
   $('goTrain').addEventListener('click', () => go('train'));
   $('btnTrainNext').addEventListener('click', trainNext);
-  $('btnTrainAgain').addEventListener('click', () => trainStart(app.lesson));
+  $('btnTrainAgain').addEventListener('click', () => trainStart(app.lesson, true));
   $('btnTrainList').addEventListener('click', () => go('train'));
   document.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => quickStart(b.dataset.style)));
   $('btnResume').addEventListener('click', togglePause);
-  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson); else if (app.mode === 'career') careerStart(app.careerOpp.kind === 'rank' ? app.careerOpp : CR.stageById(app.careerOpp.id)); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
+  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') careerStart(app.careerOpp.kind === 'rank' ? app.careerOpp : CR.stageById(app.careerOpp.id)); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   $('btnMenu2').addEventListener('click', resultOther);
@@ -403,6 +448,8 @@ window.BB = window.BB || {};
     if (e.code === 'F3') { e.preventDefault(); $('tuning').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { BB.Audio.toggle(); $('btnSound').classList.toggle('off', BB.Audio.muted); }
     if (e.code === 'Enter' && app.screen === 'result' && app.mode !== 'online') resultAgain();
+    if (app.screen === 'demo') { if (e.code === 'Enter' || e.code === 'Space') { endDemo(); e.preventDefault(); } else if (e.code === 'KeyR') demoRestart(); else if (e.code === 'Escape') go('train'); return; }
+    if (app.screen === 'match' && app.mode === 'train' && e.code === 'KeyR' && !app.paused) startDemo();
     if (app.screen === 'trainEnd') { if (e.code === 'Enter') trainNext(); else if (e.code === 'Escape') go('train'); }
   });
   $('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); togglePause(); });
