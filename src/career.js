@@ -67,13 +67,13 @@ window.BB = window.BB || {};
         { char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], item: 'pad', kit: 'lava', title: '월드 센터' },
         { char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], super: 'magnet', item: 'wax', kit: 'royal', title: '자석 마술사' },
         { char: 'leo', style: 'slasher', level: 'legend', perks: ['dunker', 'ankle', 'tough'], item: 'spring', kit: 'street', title: '발목 사냥꾼' },
-        { char: 'zion', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'tough'], super: 'fire', item: 'scope', kit: 'night', title: '월드 챔피언 시온', boss: true },
+        { char: 'zion', style: 'shooter', level: 'genius', perks: ['clutch', 'fake', 'tough'], super: 'fire', item: 'scope', kit: 'night', title: '월드 챔피언 시온(학습형)', boss: true },
       ] },
   ];
   CHAPTERS.forEach((ch, ci) => ch.stages.forEach((st, si) => Object.assign(st, { id: `${ch.id}-${si + 1}`, ci, si, perks: st.perks || [] })));
   const ALL_STAGES = [].concat(...CHAPTERS.map((c) => c.stages));
   const stageById = (id) => ALL_STAGES.find((s) => s.id === id);
-  const ITEM_LV_OPP = (lv) => ({ rookie: 1, easy: 1, normal: 1, hard: 2, pro: 2, legend: 3 }[lv] || 1);
+  const ITEM_LV_OPP = (lv) => ({ rookie: 1, easy: 1, normal: 1, hard: 2, pro: 2, legend: 3, genius: 3 }[lv] || 1);
 
   // ── 레벨(천천히) ─────────────────────────────────────
   const MAX_LEVEL = 50;
@@ -129,7 +129,7 @@ window.BB = window.BB || {};
     { id: 'plat', name: '플래티넘', icon: '💠', color: '#5ff0e0', level: 'hard', perks: 2, item: true, reward: { coins: 350, tokens: 7 } },
     { id: 'diamond', name: '다이아', icon: '💎', color: '#7fb6ff', level: 'pro', perks: 2, item: true, reward: { coins: 500, tokens: 10 } },
     { id: 'master', name: '마스터', icon: '👑', color: '#c86bff', level: 'legend', perks: 2, item: true, reward: { coins: 700, tokens: 14 } },
-    { id: 'legend', name: 'MAX 레전드', icon: '🔥', color: '#ff5d3a', level: 'legend', perks: 3, item: true, reward: { coins: 1000, tokens: 20, kit: 'gold' } },
+    { id: 'legend', name: 'MAX 레전드', icon: '🔥', color: '#ff5d3a', level: 'genius', perks: 3, item: true, reward: { coins: 1000, tokens: 20, kit: 'gold' } },
   ];
   const DIVS = 3; // 브론즈~다이아는 III·II·I, 마스터는 1단계(300점 모으면 레전드 승급전), 레전드는 끝없이 점수만
   // 랭크 위치를 숫자 하나로: step = 티어*3 + (3 - 디비전) … 계산은 rankInfo에서

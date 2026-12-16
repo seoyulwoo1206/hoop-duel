@@ -51,6 +51,9 @@
   button.lv.on { background:linear-gradient(#ffd23f,#e2a40a); color:var(--ink); border-color:#fff3c4; }
   button.lv[data-level="pro"] { border-color:#ff7a5a; } button.lv[data-level="legend"] { border-color:#c86bff; }
   button.lv[data-level="legend"].on { background:linear-gradient(#e7a6ff,#9b3dff); color:#fff; }
+  button.lv[data-level="genius"] { border-color:#ff5d3a; } button.lv[data-level="genius"].on { background:linear-gradient(#ff9a5a,#d6261a); color:#fff; }
+  .learnbox { text-align:left; font-size:12px; background:#2a1420; border:2px solid #ff5d3a; border-radius:12px; padding:8px 10px; margin:6px 0 8px; line-height:1.5; }
+  .learnbox b { color:#ffb08a; } .learnbox button { margin-top:6px; padding:5px 10px; font-size:12px; }
   .card.wide { max-width:min(1180px,96%); width:96%; }
   .cols { display:grid; grid-template-columns: 1fr 1fr; gap:22px; text-align:center; }
   .chrow { display:grid; grid-template-columns: repeat(6, 1fr); gap:5px; }
@@ -267,7 +270,9 @@
             <button class="lv" data-level="hard">어려움</button>
             <button class="lv" data-level="pro">프로</button>
             <button class="lv" data-level="legend">전설</button>
+            <button class="lv" data-level="genius">🧠 학습형</button>
           </div>
+          <div id="learnPanel" class="learnbox hidden"></div>
           <div class="row stylerow">
             <button class="style" data-style="shooter"><canvas width="300" height="143" data-look="max" data-team="1"></canvas><b>슈터</b><small>원 밖 점프 슛.<br>바짝 붙어 막아라.</small></button>
             <button class="style" data-style="slasher"><canvas width="300" height="143" data-look="dre" data-team="1"></canvas><b>돌파</b><small>대시로 파고들어 덩크.<br>길을 막고 블록.</small></button>
@@ -370,18 +375,18 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=7"></script>
-<script src="src/sim.js?v=7"></script>
-<script src="src/ai.js?v=7"></script>
-<script src="src/career.js?v=7"></script>
-<script src="src/netcode.js?v=7"></script>
-<script src="src/online.js?v=7"></script>
-<script src="src/input.js?v=7"></script>
-<script src="src/audio.js?v=7"></script>
-<script src="src/render.js?v=7"></script>
-<script src="src/screens.js?v=7"></script>
-<script src="src/careerui.js?v=7"></script>
-<script src="src/dev.js?v=7"></script>
-<script src="src/main.js?v=7"></script>
+<script src="src/config.js?v=8"></script>
+<script src="src/sim.js?v=8"></script>
+<script src="src/ai.js?v=8"></script>
+<script src="src/career.js?v=8"></script>
+<script src="src/netcode.js?v=8"></script>
+<script src="src/online.js?v=8"></script>
+<script src="src/input.js?v=8"></script>
+<script src="src/audio.js?v=8"></script>
+<script src="src/render.js?v=8"></script>
+<script src="src/screens.js?v=8"></script>
+<script src="src/careerui.js?v=8"></script>
+<script src="src/dev.js?v=8"></script>
+<script src="src/main.js?v=8"></script>
 </body>
 </html>
