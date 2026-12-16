@@ -1,0 +1,181 @@
+// 기술 배우기(연습 모드): 레슨마다 장면을 세워 놓고, 연습 상대(정해진 규칙대로 움직이는 봇)와
+// 한 가지 기술만 반복해서 익힌다. 성공은 시뮬레이션 이벤트로 센다. 시계는 멈춰 있고 지는 일은 없다.
+// [사용자 요청] "기술 배우는 것도 필요할 듯"
+window.BB = window.BB || {};
+(function () {
+  const C = BB.CONFIG, B = BB.BTN;
+  const RIM_ME = () => BB.Sim.rimX(1);   // 내가(0팀) 공격하는 골대(오른쪽)
+  const RIM_BOT = () => BB.Sim.rimX(0);  // 연습 상대가 공격하는 골대(왼쪽)
+  const KEY = 'hd_train_v1', REWARD = 30;
+
+  // bot: 연습 상대 행동 / place: 한 번 할 때마다 다시 세우는 위치 / count: 이벤트로 성공 세기
+  const LESSONS = [
+    { id: 'dash', icon: '💨', name: '대시', goal: 3,
+      how: '같은 방향키를 빠르게 두 번(← ← 또는 → →), 또는 Shift + 방향키',
+      tip: '대시는 1.1초마다 한 번. 대시 중에는 스틸을 당하지 않아요.',
+      bot: 'away', place: (s) => setPos(s, 4.0, 1, 0),
+      count: (e, s, T) => e.type === 'dash' && e.who === 0 },
+    { id: 'shot', icon: '🎯', name: '점프슛 초록 타이밍', goal: 3,
+      how: '↑를 꾹 누르면 뛰어오르며 게이지가 차요. 막대가 초록 칸에 왔을 때 떼세요',
+      tip: '초록(퍼펙트)이면 3점 라인 근처까지 반드시 들어가요. 멀수록 초록 칸이 좁아져요.',
+      bot: 'away', place: (s) => setPos(s, RIM_ME() - 2.8, 1, 0),
+      count: (e, s, T) => e.type === 'shot' && e.who === 0 && e.grade === 'perfect',
+      fail: (e) => e.type === 'shot' && e.who === 0 && e.grade !== 'perfect' ? '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요') : null },
+    { id: 'dunk', icon: '💥', name: '덩크', goal: 2,
+      how: '골대 가까이(림에서 약 1.4m 안)까지 달려간 뒤 ↑',
+      tip: '덩크는 들어가기 쉽지만, 수비가 같이 뛰면 막힐 수 있어요.',
+      bot: 'away', place: (s) => setPos(s, RIM_ME() - 4.0, 1, 0),
+      count: (e) => e.type === 'score' && e.team === 0 && e.dunk },
+    { id: 'fake', icon: '🙃', name: '펌프 페이크', goal: 2,
+      how: '↓로 슛하는 척 → 수비가 속아 뛰어오르면 그때 ↑로 진짜 슛',
+      tip: '이 연습 상대는 슛 동작만 보이면 바로 뛰어요. 수비가 내려오는 동안 쏘면 견제를 받지 않아요.',
+      bot: 'biter', place: (s) => { setPos(s, RIM_ME() - 2.6, 1, 0); s.players[1].x = RIM_ME() - 1.85; s.players[1].facing = -1; },
+      count: (e, s, T) => e.type === 'shot' && e.who === 0 && T.fakeAt >= 0 && s.tick - T.fakeAt < 100 && !s.players[1].onGround,
+      fail: (e, s, T) => e.type === 'shot' && e.who === 0 ? (T.fakeAt >= 0 && s.tick - T.fakeAt < 100 ? '수비가 땅에 있을 때 쐈어요. 수비가 뜬 걸 보고 ↑' : '먼저 ↓로 페이크!') : null },
+    { id: 'xover', icon: '🔀', name: '크로스오버 · 발목 브레이커', goal: 2,
+      how: '수비를 달고 한쪽으로 달리다가, 수비가 따라올 때 반대 방향키를 누르세요',
+      tip: '수비가 나와 같은 쪽으로 빠르게 뛰고 있을 때(1.3m 안) 반대로 꺾으면 50% 확률로 휘청해요. 한 번 시도하면 2.5초 쉬어요.',
+      bot: 'shadow', place: (s) => { setPos(s, 5.0, 1, 0); s.players[1].x = 6.0; s.players[1].facing = -1; },
+      count: (e) => e.type === 'broke' && e.who === 1 },
+    { id: 'evade', icon: '🕺', name: '스틸 피하기', goal: 2,
+      how: '수비가 손을 뻗으려 할 때 대시하거나 크로스오버(반대 방향키)',
+      tip: '대시·크로스오버 중에는 스틸이 안 되고, 손을 뻗은 수비가 휘청거려요.',
+      bot: 'reacher', place: (s) => { setPos(s, 5.0, 1, 0); s.players[1].x = 6.1; s.players[1].facing = -1; },
+      count: (e) => e.type === 'ankle' && e.by === 0,
+      fail: (e) => e.type === 'steal' && e.who === 1 ? '뺏겼어요! 손이 오기 전에 움직여요' : null },
+    { id: 'steal', icon: '🖐️', name: '스틸', goal: 2,
+      how: '공을 든 상대 앞(공이 있는 쪽)에 붙어서 X',
+      tip: '정면에서 손을 뻗어야 잘 돼요. 상대가 방향을 바꾸는 순간(크로스오버)에는 헛손질해요.',
+      bot: 'dribbler', place: (s) => { setPos(s, 4.6, 1, 1); s.players[1].x = 6.0; s.players[1].facing = -1; },
+      count: (e) => e.type === 'steal' && e.who === 0,
+      fail: (e) => e.type === 'reach' && e.who === 0 ? '헛손질! 공 쪽에서, 상대가 꺾지 않을 때' : null },
+    { id: 'block', icon: '✋', name: '블록', goal: 2,
+      how: '상대가 슛하려고 뛰는 순간 같이 ↑(또는 ↓). 머리 위 "지금 블록!"이 뜨면 바로!',
+      tip: '너무 일찍 뛰면 내려올 때 쏘고, 늦으면 공이 손 위로 지나가요. 상대 바로 앞에 붙어 있어야 해요.',
+      bot: 'shooter', place: (s) => { setPos(s, 5.6, 1, 1); s.players[1].x = 6.2; s.players[1].facing = -1; },
+      count: (e) => e.type === 'block' && e.who === 0,
+      fail: (e) => e.type === 'shot' && e.who === 1 ? '놓쳤어요. 상대가 뛰는 순간 같이 뛰기' : null },
+    { id: 'super', icon: '⭐', name: '특수기', goal: 1,
+      how: '특수기 게이지(이름표 옆 원)가 가득 차면 Z',
+      tip: '경기에서는 득점·블록·스틸로 게이지가 차요. 공이 있어야 쓰는 특수기와 없어도 쓰는 특수기가 있어요.',
+      bot: 'away', place: (s) => { setPos(s, 4.5, 1, 0); s.players[0].superM = 1; },
+      count: (e) => e.type === 'super' && e.who === 0 },
+  ];
+
+  function setPos(s, x, facing, holder) {
+    const calm = { y: 0, vx: 0, vy: 0, onGround: true, act: 'idle', actT: 0, charging: 0, dunk: false, dashT: 0, evadeT: 0, xoverT: 0, xoverCD: 0, fakeBuff: 0 };
+    Object.assign(s.players[0], calm, { x, facing });
+    Object.assign(s.players[1], calm, { x: 1.0, facing: 1 });
+    const b = s.ball;
+    Object.assign(b, { holder, state: 'held', shooter: -1, touched: false, superShot: false, rainbow: false, behind: false, noScore: false, magnet: -1, sure: false, dunk: false, vx: 0, vy: 0, lock: [0, 0] });
+    s.players[holder].xoverT = 0;
+    b.x = s.players[holder].x; b.y = 0.6;
+    s.phase = 'play'; s.phaseT = 0; s.freezeT = 0; s.traps = [];
+  }
+
+  // 완료 기록
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function saveDone(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 저장 불가 */ } }
+
+  function begin(id, s) {
+    const L = LESSONS.find((l) => l.id === id) || LESSONS[0];
+    const T = { L, n: 0, done: false, resetAt: -1, fakeAt: -1, msg: '', msgT: 0, okT: 0, botT: 0, botPhase: 0, prev: 0, finishedAt: -1 };
+    s.clock = C.matchTime; L.place(s);
+    return T;
+  }
+
+  // 매 틱 시뮬레이션 다음에 호출: 성공 세기, 다시 세우기, 시계 멈춤
+  function update(T, s) {
+    const L = T.L;
+    s.clock = C.matchTime; s.score[1] = 0; // 시계·상대 점수는 의미 없음
+    if (T.msgT > 0) T.msgT--;
+    if (T.okT > 0) T.okT--;
+    for (const e of s.events) {
+      if (e.type === 'fake' && e.who === 0) T.fakeAt = s.tick;
+      if (!T.done && L.count(e, s, T)) {
+        T.n++; T.okT = 50; T.msg = T.n >= L.goal ? '완료!' : '좋아요!'; T.msgT = 70;
+        if (T.n >= L.goal) { T.done = true; T.finishedAt = s.tick; finish(T); }
+        else if (needsReplace(L)) T.resetAt = s.tick + 55;
+      } else if (!T.done && L.fail) {
+        const f = L.fail(e, s, T);
+        if (f) { T.msg = f; T.msgT = 110; }
+      }
+      // 한 번이 끝나는 순간들: 다시 세우기 예약
+      if (T.resetAt < 0 && (e.type === 'score' || e.type === 'block' || e.type === 'steal')) T.resetAt = s.tick + 60;
+      if (T.resetAt < 0 && e.type === 'shot') T.resetAt = s.tick + 110;
+      if (T.resetAt < 0 && e.type === 'super') T.resetAt = s.tick + 200;
+    }
+    // 공을 잃었거나(상대가 잡음·바닥에 굴러감) 득점 연출이 끝나면 다시 세움
+    const b = s.ball;
+    const owner = L.bot === 'shooter' || L.bot === 'dribbler' ? 1 : 0; // 이 레슨에서 공을 들고 시작하는 쪽
+    if (T.resetAt < 0 && b.state === 'loose' && b.y < 0.3 && Math.abs(b.vy) < 0.5) T.resetAt = s.tick + 40;
+    if (T.resetAt < 0 && b.state === 'held' && b.holder !== owner) T.resetAt = s.tick + 45;
+    if (s.phase === 'scored' && s.phaseT > 1.0 && T.resetAt < 0) T.resetAt = s.tick;
+    if (T.resetAt >= 0 && s.tick >= T.resetAt) {
+      T.resetAt = -1; T.fakeAt = -1;
+      L.place(s);
+      T.botT = 0; T.botPhase = 0;
+    }
+    if (s.phase === 'scored' && s.phaseT > 1.2) L.place(s); // 안전장치: 득점 후 자동 재개 대신 다시 세움
+    // 상대는 공을 줍지 않음(연습 상대가 공을 가져가는 레슨 제외)
+    if (L.bot === 'away' || L.bot === 'biter' || L.bot === 'shadow' || L.bot === 'reacher') b.lock[1] = Math.max(b.lock[1], 5);
+  }
+  function needsReplace(L) { return L.id === 'shot' || L.id === 'dunk' || L.id === 'fake' || L.id === 'block' || L.id === 'steal' || L.id === 'xover' || L.id === 'evade'; }
+
+  function finish(T) {
+    const d = load(), first = !d[T.L.id];
+    d[T.L.id] = (d[T.L.id] || 0) + 1; saveDone(d);
+    T.reward = 0;
+    if (first && BB.Career) { const c = BB.Career.load(); c.coins = (c.coins || 0) + REWARD; BB.Career.save(); T.reward = REWARD; }
+  }
+
+  // ── 연습 상대(봇) ──
+  // 결정적일 필요는 없지만(연습 모드는 온라인·하이라이트 없음) 틱 기반으로 일정하게 움직인다
+  function toward(p, x, dead) { const d = x - p.x; return Math.abs(d) < (dead || 0.08) ? 0 : d > 0 ? B.R : B.L; }
+  function bot(T, s) {
+    const me = s.players[0], p = s.players[1], b = s.ball, L = T.L;
+    T.botT++;
+    let btn = 0;
+    if (s.phase !== 'play') return 0;
+    const dirMe = 1; // 내가 공격하는 방향(오른쪽)
+    switch (L.bot) {
+      case 'away': { btn = toward(p, 0.9, 0.2); break; }
+      case 'shadow': case 'reacher': {
+        // 나와 내 골대 사이에 1m 간격으로 붙어 따라 움직임(같은 쪽으로 뛰게 되어 크로스오버에 속음)
+        const tx = Math.min(C.courtW - 0.6, Math.max(0.6, me.x + dirMe * 0.95 + me.vx * 0.12));
+        btn = toward(p, tx, 0.06);
+        if (L.bot === 'reacher' && b.holder === 0 && Math.abs(me.x - p.x) < C.stealRange - 0.05 && p.stealCD === 0 && T.botT % 50 === 0) btn |= B.ACT;
+        break;
+      }
+      case 'biter': {
+        // 내 앞을 지키다가 슛 동작(페이크·슛)이 보이면 0.1초 뒤 뛰어오름
+        const tx = me.x + dirMe * 0.75;
+        if (p.onGround) btn = toward(p, tx, 0.1);
+        if ((me.act === 'fake' || me.charging) && p.onGround) { T.botPhase++; if (T.botPhase === 6) btn = B.UP; } else T.botPhase = 0;
+        break;
+      }
+      case 'dribbler': {
+        // 제자리 근처에서 천천히 좌우로 드리블: 1.2초 서 있기 → 0.6초 이동, 가끔 방향 바꾸기
+        if (b.holder !== 1) break;
+        const cyc = T.botT % 108, home = 6.0;
+        if (cyc > 72) btn = toward(p, home + (((T.botT / 108) | 0) % 2 ? 0.5 : -0.5), 0.05);
+        break;
+      }
+      case 'shooter': {
+        // 공을 들고 1.4~2.2초 기다렸다가 점프슛(↑를 0.45초 누름). 너무 멀면 조금 다가옴
+        if (b.holder !== 1) break;
+        const wait = 84 + ((T.botT * 7 + s.tick) % 3) * 24;
+        if (T.botPhase === 0) { if (T.botT > wait) { T.botPhase = 1; T.botT = 0; } }
+        else if (T.botPhase === 1) { btn = B.UP; if (T.botT > 26) T.botPhase = 2; }
+        break;
+      }
+    }
+    // 같은 버튼을 누르고 있으면 다시 눌러야 하는 동작(↑·X)은 한 번 떼기
+    const edge = B.UP | B.ACT;
+    if ((btn & edge) && (T.prev & edge & btn) && L.bot !== 'shooter') btn &= ~edge;
+    T.prev = btn;
+    return btn;
+  }
+
+  BB.Train = { LESSONS, begin, update, bot, load, REWARD };
+})();
