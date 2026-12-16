@@ -1,0 +1,287 @@
+// 커리어 화면(v2): 도장깨기 지도 · 랭크 리그 · 미션(데일리·단계) · 출석 · 상점 · 장비 · 기록, 그리고 커리어 결과 화면
+// 로직은 career.js, 여기서는 그리기와 버튼 연결만 한다.
+window.BB = window.BB || {};
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const S = BB.Screens, esc = S.esc;
+  const cv = { tab: 'map', sel: null, msg: '', scroll: null };
+  let H = null; // { startStage(stage), startRank() }
+
+  // 지역 지도 배치(지역 하나 = 가로 560px 칸)
+  const RW = 560, RH = 400;
+  const NODES = [[70, 300], [175, 175], [295, 285], [400, 150], [492, 262]];
+  const DECOR = {
+    street: [['🏠', 30, 70, 44], ['🌳', 470, 60, 40], ['🛝', 250, 60, 36], ['🌳', 140, 360, 30], ['🐈', 380, 360, 24]],
+    city: [['🏙️', 40, 60, 46], ['🌃', 450, 70, 42], ['🚇', 240, 70, 34], ['🎧', 120, 370, 26], ['🛵', 380, 360, 28]],
+    region: [['🏫', 40, 60, 44], ['🌲', 470, 70, 38], ['🚌', 230, 70, 34], ['📣', 140, 370, 26], ['🏅', 390, 360, 26]],
+    nation: [['🏟️', 40, 60, 46], ['🎌', 460, 70, 36], ['🚄', 230, 70, 36], ['📸', 130, 370, 26], ['🎺', 390, 362, 26]],
+    champ: [['🏆', 40, 60, 46], ['🎆', 460, 60, 40], ['🎪', 240, 64, 36], ['🌹', 130, 370, 26], ['💫', 390, 360, 26]],
+    world: [['🌍', 40, 60, 46], ['✈️', 460, 64, 38], ['🗽', 240, 60, 38], ['🗼', 130, 362, 30], ['🌌', 390, 360, 28]],
+  };
+
+  const tag = (t, cls) => `<span class="tag ${cls || ''}">${t}</span>`;
+  const starsHTML = (n, size) => `<span class="stars" style="font-size:${size || 14}px">${'<b>★</b>'.repeat(n)}${'<i>★</i>'.repeat(3 - n)}</span>`;
+  const coin = (n) => `<span class="coin">${n}</span>`, tok = (n) => `<span class="tok">${n}</span>`;
+  const itemTag = (k, lv) => { const I = BB.ITEMS[k]; return I ? tag(`${I.icon} ${esc(I.name)}${lv ? ' Lv' + lv : ''}`, 'itag') : ''; };
+  const rewardText = (r) => [r.coins ? coin(r.coins) : '', r.tokens ? tok(r.tokens) : '', r.xp ? `<span class="xpb">+${r.xp} XP</span>` : ''].filter(Boolean).join(' ');
+
+  function careerRender(handlers) {
+    if (handlers) H = handlers;
+    const CR = BB.Career, d = CR.load(), R = S.getR();
+    // 머리글
+    $('cLevel').textContent = d.level >= CR.MAX_LEVEL ? 'Lv MAX' : `Lv ${d.level}`;
+    const need = CR.xpNeed(d.level);
+    $('cXp').style.width = `${d.level >= CR.MAX_LEVEL ? 100 : Math.min(100, d.xp / need * 100)}%`;
+    $('cXpText').textContent = d.level >= CR.MAX_LEVEL ? '최고 레벨' : `${d.xp} / ${need} XP`;
+    $('cCoins').textContent = d.coins; $('cTokens').textContent = d.tokens;
+    const RI = CR.rankInfo(d.rank);
+    $('cRankChip').innerHTML = d.level >= CR.RANK_LEVEL ? `${RI.tier.icon} ${esc(RI.label)}` : `🔒 랭크 Lv ${CR.RANK_LEVEL}`;
+    $('cRecord').textContent = `${d.stats.wins}승 ${d.stats.losses}패`;
+    // 탭 + 알림 점
+    const ds = CR.dailyState(), at = CR.attendState();
+    const missionDot = ds.picks.some((k) => (ds.prog[k] || 0) >= CR.DAILY[k].n && ds.claimed.indexOf(k) < 0) || (!ds.bonus && ds.claimed.length === 3) || CR.MISSIONS.some((m) => CR.missionState(m).ready);
+    document.querySelectorAll('[data-ctab]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.ctab === cv.tab);
+      b.classList.toggle('dot', (b.dataset.ctab === 'mission' && missionDot) || (b.dataset.ctab === 'attend' && !at.claimedToday));
+    });
+    const B = $('cbody');
+    const keepScroll = cv.tab === 'map' && $('cmap') ? $('cmap').scrollLeft : null;
+    B.innerHTML = '';
+    if (d.migrated && !d.seenV2) {
+      B.insertAdjacentHTML('beforeend', `<div class="newseason">🎉 <b>커리어가 새로 바뀌었어요!</b> 도장깨기 지도·별·랭크 리그·데일리 미션·출석·아이템이 생겼어요. 모은 선수·특수기·카드·유니폼은 그대로, 레벨은 새 기준으로 다시 계산했고 깨 둔 리그만큼 지도가 열려 있어요. 환영 토큰 10개를 드렸어요. <button class="mini" id="btnSeen">확인</button></div>`);
+      $('btnSeen').addEventListener('click', () => { d.seenV2 = true; CR.save(); careerRender(); });
+    }
+    ({ map: renderMap, rank: renderRank, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
+    if (cv.tab === 'map' && $('cmap')) {
+      const m = $('cmap');
+      const want = keepScroll != null ? keepScroll : cv.scroll != null ? cv.scroll : Math.max(0, ((CR.stageById(cv.sel) || {}).ci || 0) * RW - 40);
+      // 화면이 아직 숨겨져 있으면(처음 열 때) 스크롤이 안 먹으므로 다음 프레임에 한 번 더
+      m.scrollLeft = want; requestAnimationFrame(() => { if (m.isConnected) m.scrollLeft = want; });
+      m.addEventListener('scroll', () => { if (m.offsetParent) cv.scroll = m.scrollLeft; });
+    }
+    S.portraits(B);
+    cv.msg = '';
+  }
+  const rerender = () => careerRender();
+  function say(t) { cv.msg = t; rerender(); }
+
+  // ── 도장깨기 지도 ─────────────────────────────────
+  function renderMap(B, d, R) {
+    const CR = BB.Career;
+    if (!cv.sel || !CR.stageById(cv.sel)) { const nx = CR.nextStage() || CR.ALL_STAGES.find((s) => CR.stageStatus(s) === 'needStars') || CR.ALL_STAGES[0]; cv.sel = nx.id; }
+    let html = `<div class="mapwrap"><div class="cmap" id="cmap"><div class="mapin" style="width:${CR.CHAPTERS.length * RW}px;height:${RH}px">`;
+    CR.CHAPTERS.forEach((ch, ci) => {
+      const A = BB.ARENAS[ch.arena] || BB.ARENAS.dusk, open = CR.chapterOpen(ci), done = !!d.chapterDone[ch.id];
+      const stars = CR.chapterStars(ci);
+      html += `<div class="region ${open ? '' : 'rlock'}" style="left:${ci * RW}px;width:${RW}px;height:${RH}px;background:linear-gradient(180deg,${A.sky[0]} 0%,${A.sky[1]} 38%,${A.sky[2]} 55%,${A.floor[0]} 56%,${A.floor[1]} 100%)">`;
+      for (const [e, x, y, sz] of DECOR[ch.id] || []) html += `<span class="deco" style="left:${x}px;top:${y}px;font-size:${sz}px">${e}</span>`;
+      html += `<div class="rhead"><b>${ch.icon} ${esc(ch.name)}</b><span>${done ? '✔ 관장 격파' : `별 ${stars}/${CR.BOSS_STARS} → 관장`}</span></div>`;
+      // 길
+      const pts = NODES.map(([x, y]) => [x, y]);
+      let dpath = `M ${pts[0][0]} ${pts[0][1]}`;
+      for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; dpath += ` Q ${(x0 + x1) / 2} ${y0 < y1 ? y1 + 40 : y0 + 40} ${x1} ${y1}`; }
+      const reached = ch.stages.filter((s) => d.wins[s.id]).length;
+      html += `<svg class="rpath" width="${RW}" height="${RH}"><path d="${dpath}" class="road"/><path d="${dpath}" class="roadline"/>`;
+      if (reached) { let dp = `M ${pts[0][0]} ${pts[0][1]}`; for (let k = 1; k < Math.min(pts.length, reached + 1); k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; dp += ` Q ${(x0 + x1) / 2} ${y0 < y1 ? y1 + 40 : y0 + 40} ${x1} ${y1}`; } html += `<path d="${dp}" class="roaddone"/>`; }
+      if (ci < CR.CHAPTERS.length - 1) html += `<path d="M ${pts[4][0]} ${pts[4][1]} Q ${RW - 20} ${pts[4][1] + 60} ${RW + 70} ${NODES[0][1]}" class="roadline" />`;
+      html += `</svg>`;
+      ch.stages.forEach((st, si) => {
+        const stt = CR.stageStatus(st), [x, y] = NODES[si], n = d.stars[st.id] | 0;
+        const inner = stt === 'locked' ? '<span class="nlock">🔒</span>' : `<canvas width="120" height="120" data-look="${st.char}" data-team="1"></canvas>`;
+        html += `<button class="node ${st.boss ? 'boss' : ''} n-${stt} ${st.id === cv.sel ? 'sel' : ''}" data-stage="${st.id}" style="left:${x}px;top:${y}px">
+          ${st.boss ? '<span class="crown">👑</span>' : ''}${inner}<span class="nnum">${st.boss ? '관장' : si + 1}</span>
+          ${stt === 'locked' ? '' : stt === 'needStars' ? `<span class="nneed">⭐${CR.chapterStars(ci)}/${CR.BOSS_STARS}</span>` : starsHTML(n, 13)}</button>`;
+      });
+      if (!open) html += `<div class="rlocktxt">🔒 ${esc(CR.CHAPTERS[ci - 1].name)} 관장을 이기면 열려요</div>`;
+      html += `</div>`;
+    });
+    html += `</div></div><div class="mapside" id="cside"></div></div>`;
+    B.insertAdjacentHTML('beforeend', html);
+    B.querySelectorAll('[data-stage]').forEach((b) => b.addEventListener('click', () => { cv.sel = b.dataset.stage; rerender(); }));
+    renderSide($('cside'), d, R);
+  }
+  function renderSide(P, d, R) {
+    const CR = BB.Career, st = CR.stageById(cv.sel), ch = CR.CHAPTERS[st.ci], stt = CR.stageStatus(st);
+    const n = d.stars[st.id] | 0;
+    let h = `<div class="sidehead">${ch.icon} ${esc(ch.name)} · ${st.boss ? '👑 관장' : `도장 ${st.si + 1}`}</div>`;
+    h += `<canvas class="sideport" width="320" height="150" data-look="${stt === 'locked' ? 'jun' : st.char}" data-team="1"></canvas>`;
+    if (stt === 'locked') {
+      h += `<div class="sidetitle">??? </div><div class="dim">${CR.chapterOpen(st.ci) ? '앞 도장을 먼저 이겨야 해요' : `${esc(CR.CHAPTERS[st.ci - 1].name)} 관장을 이기면 열려요`}</div>`;
+      P.innerHTML = h; return;
+    }
+    const lv = S.LEVEL_NAME[st.level];
+    h += `<div class="sidetitle">${esc(st.title)} <span class="dim">${esc(R.CHARS[st.char].name)}</span></div>
+      <div class="meta">${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
+      <div class="hint">${esc(S.STYLE_HINT[st.style])}</div>
+      <div class="starrules">${starsHTML(n, 20)}<div><div class="${n >= 1 ? 'ok' : ''}">★ 이기기</div><div class="${n >= 2 ? 'ok' : ''}">★★ 이기고 목표 2개</div><div class="${n >= 3 ? 'ok' : ''}">★★★ 이기고 목표 3개</div></div></div>`;
+    if (stt === 'needStars') h += `<div class="warn">관장에게 도전하려면 이 지역에서 별 ${CR.BOSS_STARS}개가 필요해요 (지금 ${CR.chapterStars(st.ci)}개). 앞 도장에서 별을 더 모으세요.</div>`;
+    else {
+      const goals = CR.goalsFor(st);
+      h += `<h3>이번 경기 목표 <span class="dim">(달성마다 +10 XP · 져도 받음)</span></h3>${goals.map((k) => `<div class="goal todo">${esc(CR.GOALS[k].t)}</div>`).join('')}
+        <div class="row tight"><button class="mini" id="btnReroll">🔄 목표 다시 뽑기 · ${CR.CONSUMABLES.reroll.price}c</button></div>`;
+      if (st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}</div>`; }
+    }
+    const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
+    const eq = d.equipped.slice(0, CR.slots(d.level));
+    h += `<div class="loadout"><b>내 준비</b> 선수 ${esc(R.CHARS[d.char].name)} · 특수기 ${esc(BB.SUPERS[d.superKind].name)} · 아이템 ${myItem} · 카드 ${eq.length ? eq.map((k) => esc(BB.PERKS[k].name)).join(', ') : '<span class="dim">없음</span>'}
+      ${d.cons.drink ? `<div class="dim">🥤 특수기 드링크를 이번 경기에 써요(남은 ${d.cons.drink})</div>` : ''}${d.cons.xpBoost ? `<div class="dim">📘 XP 부스터 ${d.cons.xpBoost}경기 남음</div>` : ''}${d.cons.coinBoost ? `<div class="dim">💰 코인 부스터 ${d.cons.coinBoost}경기 남음</div>` : ''}</div>`;
+    if (d.wins[st.id]) h += `<div class="dim">${n >= 3 ? '별을 다 모은 도장: 기본 보상 ×0.4' : '이미 이긴 도장: 기본 보상 ×0.7 (새 별은 따로 보상)'}</div>`;
+    h += `<div class="msg">${esc(cv.msg)}</div><button class="primary big" id="btnCStart" ${stt === 'needStars' ? 'disabled' : ''}>${st.boss ? '👑 관장 도전' : '도장 도전'}</button>`;
+    P.innerHTML = h;
+    const bs = $('btnCStart'); if (bs) bs.addEventListener('click', () => H.startStage(st));
+    const br = $('btnReroll'); if (br) br.addEventListener('click', () => say(CR.buyCons('reroll') ? '목표를 다시 뽑았어요' : '코인이 부족해요'));
+  }
+
+  // ── 랭크 리그 ─────────────────────────────────────
+  function renderRank(B, d, R) {
+    const CR = BB.Career;
+    if (d.level < CR.RANK_LEVEL) { B.innerHTML = `<div class="lockbig">🔒 랭크 리그는 <b>Lv ${CR.RANK_LEVEL}</b>에 열려요. 도장깨기로 레벨을 올리세요!</div>`; return; }
+    const RI = CR.rankInfo(d.rank), o = CR.rankOpp(), T = RI.tier;
+    const pct = RI.cap === Infinity ? 100 : Math.min(100, RI.rp / RI.cap * 100);
+    let h = `<div class="rankgrid"><section class="rankmain" style="--tc:${T.color}">
+      <div class="rankemb">${T.icon}</div><div class="ranklabel">${esc(RI.label)}</div>
+      <div class="rpbar"><i style="width:${pct}%"></i></div><div class="dim">${RI.cap === Infinity ? `${RI.rp}점 · 끝없는 최상위` : `${RI.rp} / ${RI.cap}점`}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : d.rank.streak < -1 ? ` · ${-d.rank.streak}연패` : ''}</div>
+      ${RI.promo ? `<div class="promo">⚔️ 승급전! 이번 경기를 이기면 ${CR.TIERS[RI.tierIdx + 1].icon} ${esc(CR.TIERS[RI.tierIdx + 1].name)}</div>` : ''}
+      <div class="dim small">이기면 +20점(연승 보너스 최대 +15, 역전승 +5) · 지면 −15점(브론즈 −5) · 티어 바닥에서는 강등 없음${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      <div class="ropp"><canvas width="220" height="110" data-look="${o.char}" data-team="1"></canvas><div><b>다음 상대: ${esc(o.title)}</b> <span class="dim">${esc(R.CHARS[o.char].name)}</span>
+        <div class="meta">${tag(S.STYLE_NAME[o.style])}${tag(S.LEVEL_NAME[o.level])}${o.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${o.item ? itemTag(o.item, o.itemLv) : ''}${o.super ? tag('특수기 ' + esc(BB.SUPERS[o.super].name)) : ''}</div>
+        <div class="hint">${esc(S.STYLE_HINT[o.style])}</div></div></div>
+      <button class="primary big" id="btnRank">${RI.promo ? '⚔️ 승급전 시작' : '랭크전 시작'}</button>
+      <div class="rhist">${d.rank.hist.map((x) => `<span class="${x.w ? 'w' : 'l'}">${x.w ? '승' : '패'} ${esc(x.s)} ${x.d > 0 ? '+' : ''}${x.d}</span>`).join('') || '<span class="dim">아직 랭크전 기록이 없어요</span>'}</div>
+    </section><section class="ladder"><h3>티어 <span class="dim">(처음 도달하면 보상)</span></h3>`;
+    CR.TIERS.slice().reverse().forEach((t) => {
+      const idx = CR.TIERS.indexOf(t), got = d.rank.reached[idx], cur = idx === RI.tierIdx;
+      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}</span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
+    });
+    h += `</section></div>`;
+    B.innerHTML = h;
+    $('btnRank').addEventListener('click', () => H.startRank());
+  }
+
+  // ── 미션(데일리 + 단계형) ─────────────────────────────
+  function renderMission(B, d) {
+    const CR = BB.Career, ds = CR.dailyState();
+    let h = `<div class="msec"><h3>📅 오늘의 미션 <span class="dim">${esc(ds.date)} · 도장·랭크 경기에서 진행 · 매일 바뀜</span></h3><div class="dgrid">`;
+    for (const k of ds.picks) {
+      const M = CR.DAILY[k], p = ds.prog[k] || 0, done = p >= M.n, cl = ds.claimed.indexOf(k) >= 0;
+      h += `<div class="dcard ${cl ? 'claimed' : done ? 'ready' : ''}"><b>${esc(M.t)}</b><div class="pbar"><i style="width:${Math.min(100, p / M.n * 100)}%"></i></div><div class="dim">${p} / ${M.n}</div>
+        <div class="rw">${rewardText(CR.DAILY_REWARD)}</div>${cl ? '<span class="dim">✔ 받음</span>' : `<button class="mini ${done ? 'primary' : ''}" data-daily="${k}" ${done ? '' : 'disabled'}>받기</button>`}</div>`;
+    }
+    const allC = ds.claimed.length === ds.picks.length;
+    h += `<div class="dcard bonus ${ds.bonus ? 'claimed' : allC ? 'ready' : ''}"><b>🎁 3개 모두 완료 보너스</b><div class="rw">${rewardText(CR.DAILY_BONUS)}</div>${ds.bonus ? '<span class="dim">✔ 받음</span>' : `<button class="mini ${allC ? 'primary' : ''}" id="btnDBonus" ${allC ? '' : 'disabled'}>받기</button>`}</div></div></div>`;
+    h += `<div class="msec"><h3>🏅 미션 <span class="dim">단계마다 보상 · 끝까지 하면 아주 오래 걸려요</span></h3><div class="mgrid">`;
+    for (const m of CR.MISSIONS) {
+      const s = CR.missionState(m);
+      const pips = m.tiers.map((t, i) => `<i class="${i < s.got ? 'on' : ''}"></i>`).join('');
+      h += `<div class="mcard ${s.ready ? 'ready' : ''} ${s.done ? 'claimed' : ''}"><span class="mi">${m.icon}</span><div><b>${esc(m.t)}</b> <span class="pips">${pips}</span>
+        ${s.done ? '<div class="dim">✔ 모두 완료</div>' : `<div class="pbar"><i style="width:${Math.min(100, s.val / s.target * 100)}%"></i></div><div class="dim">${s.val} / ${s.target} · 보상 ${rewardText(s.reward)}</div>`}</div>
+        ${s.ready ? `<button class="mini primary" data-mission="${m.id}">받기</button>` : ''}</div>`;
+    }
+    h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
+    B.innerHTML = h;
+    B.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => { const r = CR.claimDaily(b.dataset.daily); say(r ? '보상을 받았어요' + (r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps.pop()}` : '') : ''); }));
+    const bb = $('btnDBonus'); if (bb) bb.addEventListener('click', () => say(CR.claimDailyBonus() ? '보너스를 받았어요! 내일 또 만나요' : ''));
+    B.querySelectorAll('[data-mission]').forEach((b) => b.addEventListener('click', () => say(CR.claimMission(b.dataset.mission) ? '미션 보상을 받았어요' : '')));
+  }
+
+  // ── 출석 ─────────────────────────────────────────
+  function renderAttend(B, d) {
+    const CR = BB.Career, a = CR.attendState();
+    const curIdx = a.claimedToday ? (a.days - 1) % 7 : a.idx;
+    let h = `<div class="attend"><h3>✅ 출석 체크 <span class="dim">하루 한 번 · 7일마다 한 바퀴 · 지금까지 ${a.days}일</span></h3><div class="agrid">`;
+    CR.ATTEND.forEach((r, i) => {
+      const done = a.claimedToday ? i <= curIdx : i < curIdx;
+      h += `<div class="aday ${done ? 'done' : ''} ${i === curIdx ? 'today' : ''} ${i === 6 ? 'big7' : ''}"><div class="an">${i + 1}일째</div><div class="ar">${rewardText(r)}</div>${done ? '<div class="ack">✔</div>' : ''}</div>`;
+    });
+    h += `</div><button class="primary big" id="btnAttend" ${a.claimedToday ? 'disabled' : ''}>${a.claimedToday ? '오늘 출석 완료! 내일 또 와요' : '오늘 출석하기'}</button><div class="msg">${esc(cv.msg)}</div>
+      <div class="dim small">날짜는 이 기기 시계 기준이에요. 미션 '출석'도 함께 올라가요.</div></div>`;
+    B.innerHTML = h;
+    $('btnAttend').addEventListener('click', () => { const r = CR.claimAttend(); say(r ? '출석 보상을 받았어요!' : ''); });
+  }
+
+  // ── 상점(아이템: 토큰 / 소모품: 코인) ──────────────────
+  function renderShop(B, d) {
+    const CR = BB.Career;
+    let h = `<div class="msec"><h3>🎒 아이템 <span class="dim">토큰 🎟으로 사고 강화 · 경기 중 C 키 · 레벨이 오르면 충전만 빨라져요(효과는 같음) · 지고 있으면 더 빨리 참</span></h3><div class="igrid">`;
+    for (const [k, I] of Object.entries(BB.ITEMS)) {
+      const lv = d.items[k] | 0, eq = d.item === k, price = CR.ITEM_PRICE[k];
+      const rc = I.rc.map((t, i) => `<span class="${lv === i + 1 ? 'cur' : ''}">Lv${i + 1} ${t}초</span>`).join(' ');
+      let btn;
+      if (!lv) btn = `<button class="mini primary" data-ibuy="${k}">구매 ${tok(price)}</button>`;
+      else btn = (lv < 3 ? `<button class="mini" data-iup="${k}">강화 Lv${lv + 1} ${tok(CR.ITEM_UP[lv])}</button>` : '<span class="dim">최고 레벨</span>') + (eq ? '<button class="mini primary" data-ieq="">장착 중</button>' : `<button class="mini" data-ieq="${k}">장착</button>`);
+      h += `<div class="icard ${eq ? 'eq' : ''} ${lv ? '' : 'notown'}"><div class="ii">${I.icon}</div><div class="ib"><b>${esc(I.name)}</b> ${tag(esc(I.type))}${lv ? tag('Lv ' + lv, 'lvtag') : ''}<div class="idesc">${esc(I.desc)}</div><div class="irc">충전 ${rc}</div></div><div class="ibtn">${btn}</div></div>`;
+    }
+    h += `</div></div><div class="msec"><h3>🧃 소모품 <span class="dim">코인으로 · 도장·랭크 경기에 자동으로 쓰임</span></h3><div class="cgrid">`;
+    for (const [k, c] of Object.entries(CR.CONSUMABLES)) {
+      if (k === 'reroll') continue;
+      h += `<div class="ccard"><span class="ci">${c.icon}</span><div><b>${esc(c.name)}</b><div class="dim">${esc(c.desc)}</div><div class="dim">가진 것: ${d.cons[k] | 0}${k.endsWith('Boost') ? '경기' : '개'}</div></div><button class="mini primary" data-cbuy="${k}">${coin(c.price)}</button></div>`;
+    }
+    h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
+    B.innerHTML = h;
+    B.querySelectorAll('[data-ibuy]').forEach((b) => b.addEventListener('click', () => say(CR.buyItem(b.dataset.ibuy) ? `${BB.ITEMS[b.dataset.ibuy].name} 획득! 장착하면 경기에서 C로 써요` : '토큰이 부족해요(데일리 미션·출석·미션·별 3개로 모아요)')));
+    B.querySelectorAll('[data-iup]').forEach((b) => b.addEventListener('click', () => say(CR.upgradeItem(b.dataset.iup) ? '강화 완료! 충전이 빨라졌어요' : '토큰이 부족해요')));
+    B.querySelectorAll('[data-ieq]').forEach((b) => b.addEventListener('click', () => { CR.setItem(b.dataset.ieq); rerender(); }));
+    B.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => say(CR.buyCons(b.dataset.cbuy) ? `${CR.CONSUMABLES[b.dataset.cbuy].name}을(를) 샀어요` : '코인이 부족해요')));
+  }
+
+  // ── 장비(선수·특수기·아이템·능력 카드·유니폼) ─────────────
+  function renderGear(B, d, R) {
+    const CR = BB.Career;
+    const n = CR.slots(d.level), nextSlot = CR.SLOT_LEVELS.find((l) => l > d.level);
+    B.innerHTML = `<div class="gear"><section><h3>선수 <span class="dim">(도장에서 처음 이기면 그 선수 해금 · 코인 ${CR.CHAR_PRICE}으로도)</span></h3><div class="chrow" id="cChars"></div>
+      <h3>특수기</h3><div class="sprow" id="cSupers"></div>
+      <h3>유니폼 <span class="dim">(색만 바뀜)</span></h3><div class="kitrow" id="cKits"></div></section>
+      <section><h3>아이템 <span class="dim">(상점에서 사고 강화)</span></h3><div class="kitrow" id="cItems"></div>
+      <h3>능력 카드 <span class="dim">장착 ${d.equipped.length}/${n}칸${nextSlot ? ` · Lv ${nextSlot}에 한 칸 더` : ''}</span></h3><div id="cPerks"></div></section></div><div class="msg">${esc(cv.msg)}</div>`;
+    S.charPicker($('cChars'), { selected: d.char, onPick: (k) => { CR.setChar(k); rerender(); },
+      onBuy: (k) => say(CR.buyChar(k) ? `${R.CHARS[k].name} 해금!` : `코인이 부족해요(${CR.CHAR_PRICE}코인 필요)`) });
+    S.superPicker($('cSupers'), { selected: d.superKind, onPick: (k) => { CR.setSuper(k); rerender(); } });
+    S.kitPicker($('cKits'), { selected: d.kit, onPick: (k) => { CR.setKit(k); rerender(); },
+      onBuy: (k) => say(CR.buyKit(k) ? `유니폼 '${BB.KITS[k].name}' 획득!` : `코인이 부족해요(${CR.KIT_PRICE[k]}코인 필요)`) });
+    const it = $('cItems');
+    it.innerHTML = `<button class="kit ${!d.item ? 'on' : ''}" data-ieq="">없음</button>` + Object.keys(d.items).map((k) => `<button class="kit ${d.item === k ? 'on' : ''}" data-ieq="${k}">${BB.ITEMS[k].icon} ${esc(BB.ITEMS[k].name)} <small>Lv${d.items[k]}</small></button>`).join('');
+    it.querySelectorAll('[data-ieq]').forEach((b) => b.addEventListener('click', () => { CR.setItem(b.dataset.ieq); rerender(); }));
+    let ph = '';
+    for (const k of Object.keys(BB.PERKS)) {
+      const owned = d.perks.indexOf(k) >= 0, eq = d.equipped.indexOf(k) >= 0;
+      const btn = owned ? `<button class="mini ${eq ? 'primary' : ''}" data-eq="${k}">${eq ? '장착 중' : '장착'}</button>` : `<button class="mini" data-buy="${k}">${coin(CR.PERK_PRICE[k])}</button>`;
+      ph += `<div class="perk ${eq ? 'eq' : ''}"><div><b>${esc(BB.PERKS[k].name)}</b><small>${esc(BB.PERKS[k].desc)}</small></div>${btn}</div>`;
+    }
+    $('cPerks').innerHTML = ph;
+    B.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { if (!CR.toggleEquip(b.dataset.eq)) say(n === 0 ? `Lv ${CR.SLOT_LEVELS[0]}에 첫 칸이 열려요` : '칸이 모자라요. 다른 카드를 먼저 빼세요'); else rerender(); }));
+    B.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => say(CR.buyPerk(b.dataset.buy) ? '샀어요! 장착을 눌러 쓰세요' : '코인이 부족해요')));
+  }
+
+  // ── 기록 ─────────────────────────────────────────
+  function renderRec(B, d, R) {
+    const CR = BB.Career, s = d.stats, RI = CR.rankInfo(d.rank);
+    const totalStars = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
+    const cell = (t, v) => `<div><b>${v}</b>${t}</div>`;
+    B.innerHTML = `<div class="stats">${cell('경기', s.games)}${cell('승', s.wins)}${cell('패', s.losses)}${cell('최다 연승', s.bestStreak)}
+      ${cell('도장 별', `${totalStars}/${CR.ALL_STAGES.length * 3}`)}${cell('격파한 관장', `${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length}`)}${cell('랭크', esc(RI.label))}${cell('랭크 승', s.rankWins)}
+      ${cell('득점', s.points)}${cell('실점', s.allowed)}${cell('퍼펙트', s.perfect)}${cell('덩크', s.dunks)}
+      ${cell('3점', s.threes)}${cell('블록', s.blocks)}${cell('스틸', s.steals)}${cell('특수기 득점', s.superScore)}
+      ${cell('아이템 사용', s.items)}${cell('역전승', s.comebacks)}${cell('선수', d.chars.length + '/' + R.ROSTER.length)}${cell('출석', s.attendDays + '일')}</div>
+      <div class="row" style="margin-top:12px"><button class="mini" id="btnCReset">커리어 처음부터</button></div>
+      <div class="dim">진행 상황은 이 브라우저에 자동 저장돼요(다른 브라우저·기기와는 공유되지 않음).</div>`;
+    $('btnCReset').addEventListener('click', () => { if (confirm('커리어를 처음부터 다시 시작할까요? 레벨·코인·토큰·해금·별·랭크가 모두 지워져요.')) { BB.Career.reset(); cv.sel = null; cv.scroll = null; rerender(); } });
+  }
+
+  // ── 커리어 경기 결과 ──────────────────────────────
+  function careerResultHTML(rep) {
+    let h = '';
+    if (rep.stars) h += `<div class="rstars">${starsHTML(rep.stars.got, 34)}${rep.stars.got > rep.stars.prev ? '<div class="newstar">새 별!</div>' : ''}</div>`;
+    if (rep.rank) h += `<div class="rrank">${esc(rep.rank.before)} → <b>${esc(rep.rank.after)}</b> <span class="${rep.rank.delta >= 0 ? 'up' : 'down'}">${rep.rank.delta > 0 ? '+' : ''}${rep.rank.delta}점</span>${rep.rank.msg ? `<div class="lvup">${esc(rep.rank.msg)}</div>` : ''}</div>`;
+    if (rep.goals.length) h += `<h3 style="margin:4px 0">경기 목표</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');
+    h += `<h3 style="margin:8px 0 4px">보상</h3>` + rep.lines.map((l) => `<div class="rline ${l.note ? 'note' : ''}"><span>${esc(l.label)}</span><span>${l.note ? '' : `+${l.xp} XP · +${l.coins}c${l.tokens ? ` · +${l.tokens}🎟` : ''}`}</span></div>`).join('');
+    h += `<div class="rline"><b>합계</b><b>+${rep.xp} XP · +${rep.coins} 코인${rep.tokens ? ` · +${rep.tokens} 토큰` : ''}</b></div>`;
+    for (const lv of rep.levelUps) h += `<div class="lvup">레벨 업! Lv ${lv} (+20 코인)</div>`;
+    if (rep.promoted) h += `<div class="lvup">🏆 ${esc(rep.promoted)}</div>`;
+    for (const u of rep.unlocks) h += `<div class="unlock">🔓 ${esc(u)}</div>`;
+    if (rep.daily && rep.daily.length) h += `<div class="rdaily">오늘의 미션 ${rep.daily.map((x) => `<span class="${x.done ? 'ok' : ''}">${esc(x.t)} ${Math.min(x.p, x.n)}/${x.n}${x.done && !x.claimed ? ' 🎁' : ''}</span>`).join('')}</div>`;
+    return h;
+  }
+
+  document.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => { cv.tab = b.dataset.ctab; rerender(); }));
+  Object.assign(BB.Screens, { careerRender, careerResultHTML, cv });
+})();

@@ -1,70 +1,105 @@
-// 솔로 커리어: 리그·상대·보상·레벨·해금·능력 카드·경기 목표·도전 과제·저장 (화면과 분리된 로직)
+// 솔로 커리어 v2: 도장깨기 지도·별·랭크 리그·데일리 미션·미션·출석·상점·아이템·레벨 (화면과 분리된 로직)
 // 설계 원칙
-//  - 성장은 '수치'가 아니라 '선택지'를 늘린다: 능력 카드(덩크 거리, 대시 빈도, 블록 방향 등), 특수기, 선수.
+//  - 성장은 '수치'가 아니라 '선택지'를 늘린다: 능력 카드, 특수기, 선수, 아이템(액티브 스킬).
 //    슛 게이지 속도·초록 폭·이동 속도 같은 조작감 수치는 레벨과 상관없이 항상 같다.
-//  - 상대는 능력치가 아니라 스타일(슈터·돌파·수비)·난이도·능력 카드 조합이 달라 공략법이 다르다.
-//  - 져도 기본 경험치와 달성한 목표 보상은 받는다. 이미 이긴 쉬운 상대를 반복하면 보상이 줄어,
-//    아무 상대나 반복하는 것보다 다음 상대에 도전하고 경기 목표를 노리는 편이 효율적이다.
+//  - [사용자 피드백 2026-12-16] "커리어가 단순하고 MAX를 쉽게 찍는다" → 단계를 잘게 나누고(도장 30곳·별·랭크 디비전),
+//    레벨은 천천히(최고 Lv 50), 매일 할 거리(데일리 미션·출석)와 오래 할 거리(미션 단계·랭크)를 둔다.
+//  - 져도 기본 보상과 달성한 목표·미션 진행은 받는다. 같은 도장을 반복하면 보상이 줄고, 별·데일리·랭크가
+//    더 효율적이라 아무 상대나 반복하는 것이 가장 좋은 방법이 되지 않게 했다.
+//  - 아이템은 토큰으로 사고 레벨을 올리면 충전만 빨라진다(효과 크기는 같음). 친선전(빠른 경기·온라인)은 제한 없음.
 window.BB = window.BB || {};
 (function () {
-  const KEY = 'hd_career_v1';
+  const KEY = 'hd_career_v2', OLD_KEY = 'hd_career_v1';
 
-  const LEAGUES = [
-    { id: 'street', name: '동네 코트', desc: '길거리 농구의 시작. 세 명을 꺾으면 시티 리그로.',
-      reward: { coins: 100, unlockSuper: 'thunder' },
-      opps: [
-        { id: 's1', char: 'tae', style: 'slasher', level: 'easy', perks: [], title: '동네 형' },
-        { id: 's2', char: 'yuna', style: 'shooter', level: 'easy', perks: [], title: '놀이터 저격수' },
-        { id: 's3', char: 'kofi', style: 'lockdown', level: 'easy', perks: ['pickpocket'], title: '코트 주인', boss: true },
+  // ── 도장 지도: 지역(챕터) 6곳 × 도장 5곳(마지막은 관장) ──────────────
+  // 관장에게 도전하려면 그 지역에서 별을 BOSS_STARS개 모아야 한다. 관장을 이기면 다음 지역이 열린다.
+  const BOSS_STARS = 7;
+  const CHAPTERS = [
+    { id: 'street', name: '동네 코트', arena: 'street', icon: '🏘️', desc: '길거리 농구의 시작. 놀이터와 골목의 고수들.',
+      reward: { coins: 120, tokens: 3, super: 'thunder' },
+      stages: [
+        { char: 'tae', style: 'slasher', level: 'rookie', title: '놀이터 꼬마' },
+        { char: 'yuna', style: 'shooter', level: 'rookie', title: '줄넘기 저격수' },
+        { char: 'jun', style: 'lockdown', level: 'easy', title: '골목 수비수' },
+        { char: 'leo', style: 'trickster', level: 'easy', title: '편의점 앞 마술사' },
+        { char: 'kofi', style: 'lockdown', level: 'easy', perks: ['pickpocket'], title: '동네 관장 코피', boss: true },
       ] },
-    { id: 'city', name: '시티 리그', desc: '능력 카드를 쓰는 상대가 나온다. 상대 카드를 보고 공략하자.',
-      reward: { coins: 150, unlockSuper: 'freeze' },
-      opps: [
-        { id: 'c1', char: 'ray', style: 'shooter', level: 'normal', perks: ['clutch'], title: '장거리 포' },
-        { id: 'c2', char: 'leo', style: 'slasher', level: 'normal', perks: ['quickstep'], title: '스텝 마스터' },
-        { id: 'c3', char: 'max', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '손이 빠른 녀석' },
-        { id: 'c5', char: 'mina', style: 'trickster', level: 'normal', perks: ['ankle'], title: '골목 마술사' },
-        { id: 'c4', char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], title: '시티 덩크왕', boss: true },
+    { id: 'city', name: '네온 시티', arena: 'city', icon: '🏙️', desc: '밤거리 리그. 능력 카드를 쓰는 상대가 나온다.',
+      reward: { coins: 160, tokens: 4, super: 'freeze' },
+      stages: [
+        { char: 'max', style: 'shooter', level: 'easy', perks: ['clutch'], title: '네온 슈터' },
+        { char: 'dre', style: 'slasher', level: 'normal', title: '지하철 덩커' },
+        { char: 'mina', style: 'trickster', level: 'normal', perks: ['ankle'], title: '골목 마술사' },
+        { char: 'ray', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '손이 빠른 녀석' },
+        { char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], item: 'shoes', title: '시티 관장 드레', boss: true },
       ] },
-    { id: 'region', name: '지역 대회', desc: '토너먼트. 상대가 정확해지고 카드 조합을 쓴다.',
-      reward: { coins: 150, unlockSuper: 'tornado' },
-      opps: [
-        { id: 'r1', char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
-        { id: 'r2', char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], title: '4강 · 골밑 장벽' },
-        { id: 'r4', char: 'sol', style: 'big', level: 'hard', perks: ['putback'], title: '4강 · 골밑 거인' },
-        { id: 'r3', char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'ankle'], title: '결승 · 브레이커', boss: true },
+    { id: 'region', name: '지역 대회', arena: 'region', icon: '🏫', desc: '체육관 토너먼트. 상대가 아이템을 쓰기 시작한다.',
+      reward: { coins: 200, tokens: 5, super: 'tornado' },
+      stages: [
+        { char: 'sol', style: 'big', level: 'normal', perks: ['putback'], title: '골밑 신입' },
+        { char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
+        { char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], item: 'glove', title: '4강 · 골밑 장벽' },
+        { char: 'zion', style: 'trickster', level: 'hard', perks: ['stepback'], title: '결승 · 스텝백 장인' },
+        { char: 'leo', style: 'slasher', level: 'hard', perks: ['dunker', 'ankle'], item: 'spring', title: '지역 관장 레오', boss: true },
       ] },
-    { id: 'champ', name: '챔피언십', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
-      reward: { coins: 400, unlockSuper: 'fire' },
-      opps: [
-        { id: 'p1', char: 'yuna', style: 'shooter', level: 'pro', perks: ['clutch', 'battery'], title: '클러치 퀸' },
-        { id: 'p2', char: 'ray', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'wall'], title: '수비의 신' },
-        { id: 'p3', char: 'leo', style: 'slasher', level: 'pro', perks: ['ankle', 'quickstep'], title: '발목 사냥꾼' },
-        { id: 'p5', char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], super: 'fire', title: '불꽃 마술사' },
-        { id: 'p4', char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], title: '전설의 7번', boss: true },
+    { id: 'nation', name: '전국 대회', arena: 'nation', icon: '🏟️', desc: '돔 스타디움. 카드·아이템 조합이 본격적이다.',
+      reward: { coins: 260, tokens: 6, kit: 'royal' },
+      stages: [
+        { char: 'kai', style: 'slasher', level: 'hard', perks: ['tough', 'quickstep'], item: 'shoes', title: '서핑 스피드스터' },
+        { char: 'yuna', style: 'shooter', level: 'hard', perks: ['clutch', 'battery'], item: 'scope', title: '클러치 퀸' },
+        { char: 'sol', style: 'big', level: 'hard', perks: ['putback', 'wall'], item: 'pad', title: '철벽 센터' },
+        { char: 'ray', style: 'lockdown', level: 'hard', perks: ['pickpocket', 'wall'], item: 'wax', title: '수비의 신' },
+        { char: 'mina', style: 'trickster', level: 'pro', perks: ['stepback', 'ankle'], item: 'megaphone', super: 'magnet', title: '전국 관장 미나', boss: true },
       ] },
-    { id: 'world', name: '월드 투어', desc: '챔피언의 다음 무대. 전설급 상대들이 새 특수기와 카드 조합을 들고 온다.',
-      reward: { coins: 500, unlockKit: 'gold' },
-      opps: [
-        { id: 'w1', char: 'kai', style: 'slasher', level: 'pro', perks: ['tough', 'quickstep'], super: 'tornado', kit: 'mint', title: '서핑 스피드스터' },
-        { id: 'w2', char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], kit: 'lava', title: '철벽 센터' },
-        { id: 'w3', char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], kit: 'royal', title: '자석 마술사' },
-        { id: 'w4', char: 'zion', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'tough'], super: 'fire', kit: 'night', title: '월드 챔피언', boss: true },
+    { id: 'champ', name: '챔피언십', arena: 'champ', icon: '🏆', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
+      reward: { coins: 400, tokens: 8, super: 'fire' },
+      stages: [
+        { char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'quickstep'], item: 'spring', title: '덩크왕' },
+        { char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], item: 'scope', super: 'fire', title: '불꽃 마술사' },
+        { char: 'kofi', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'tough'], item: 'glove', title: '스틸 머신' },
+        { char: 'max', style: 'shooter', level: 'pro', perks: ['clutch', 'fake'], item: 'scope', title: '장거리 포' },
+        { char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], item: 'battery', title: '전설의 7번 준호', boss: true },
+      ] },
+    { id: 'world', name: '월드 투어', arena: 'world', icon: '🌍', desc: '챔피언의 다음 무대. 전설급 상대들이 모든 것을 쓴다.',
+      reward: { coins: 600, tokens: 12, kit: 'gold' },
+      stages: [
+        { char: 'kai', style: 'slasher', level: 'legend', perks: ['tough', 'quickstep'], super: 'tornado', item: 'shoes', kit: 'mint', title: '월드 스피드스터' },
+        { char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], item: 'pad', kit: 'lava', title: '월드 센터' },
+        { char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], super: 'magnet', item: 'wax', kit: 'royal', title: '자석 마술사' },
+        { char: 'leo', style: 'slasher', level: 'legend', perks: ['dunker', 'ankle', 'tough'], item: 'spring', kit: 'street', title: '발목 사냥꾼' },
+        { char: 'zion', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'tough'], super: 'fire', item: 'scope', kit: 'night', title: '월드 챔피언 시온', boss: true },
       ] },
   ];
-  const CHAMP_LEAGUE = 3; // 이 리그를 우승하면 '챔피언'
+  CHAPTERS.forEach((ch, ci) => ch.stages.forEach((st, si) => Object.assign(st, { id: `${ch.id}-${si + 1}`, ci, si, perks: st.perks || [] })));
+  const ALL_STAGES = [].concat(...CHAPTERS.map((c) => c.stages));
+  const stageById = (id) => ALL_STAGES.find((s) => s.id === id);
+  const ITEM_LV_OPP = (lv) => ({ rookie: 1, easy: 1, normal: 1, hard: 2, pro: 2, legend: 3 }[lv] || 1);
 
+  // ── 레벨(천천히) ─────────────────────────────────────
+  const MAX_LEVEL = 50;
+  const xpNeed = (lv) => 200 + 30 * (lv - 1);              // Lv1→2: 200, Lv49→50: 1640 (합계 약 4만5천 = 꾸준히 400판 이상)
+  const SLOT_LEVELS = [3, 12, 25];                          // 능력 카드 칸
+  const SUPER_UNLOCK_LEVEL = { rainbow: 8, magnet: 18 };    // 나머지 특수기는 관장 보상
+  const RANK_LEVEL = 5;                                     // 랭크 리그가 열리는 레벨
+
+  // ── 가격 ───────────────────────────────────────────
   const START_CHARS = ['jun', 'yuna', 'tae'];
-  const CHAR_PRICE = 250;
+  const CHAR_PRICE = 300;
   const PERK_PRICE = { battery: 150, quickstep: 200, dunker: 200, wall: 200, pickpocket: 200, rebound: 150, fake: 250, ankle: 300, clutch: 300, putback: 250, stepback: 250, tough: 200 };
-  // 유니폼(꾸미기): 색만 바뀌고 경기에는 영향 없음. 가격 0 = 처음부터, null = 리그 보상으로만
   const KIT_PRICE = { classic: 0, night: 150, mint: 150, lava: 200, royal: 200, street: 250, gold: null };
-  const SLOT_LEVELS = [2, 5, 9];            // 이 레벨에 능력 카드 칸이 하나씩 열림
-  const SUPER_UNLOCK_LEVEL = { rainbow: 3, magnet: 7 }; // 나머지 특수기는 리그 우승으로
-  const MAX_LEVEL = 20;
-  const xpNeed = (lv) => 100 + 50 * (lv - 1);
+  // 아이템: 토큰으로 사고(Lv1), 토큰으로 레벨 올림(충전 시간만 짧아짐)
+  const ITEM_PRICE = { shoes: 0, scope: 14, glove: 12, pad: 14, spring: 12, battery: 16, wax: 16, megaphone: 10 };
+  const ITEM_UP = [0, 15, 25]; // Lv2로 15, Lv3으로 25 토큰
+  // 소모품(코인): 다음 도장·랭크 경기에 자동으로 쓰임
+  const CONSUMABLES = {
+    xpBoost: { name: 'XP 부스터', icon: '📘', desc: '다음 3경기 경험치 ×1.5', price: 120, uses: 3 },
+    coinBoost: { name: '코인 부스터', icon: '💰', desc: '다음 3경기 코인 ×1.5', price: 120, uses: 3 },
+    drink: { name: '특수기 드링크', icon: '🥤', desc: '다음 도장 경기를 특수기 게이지 50%로 시작(랭크전 제외)', price: 80, uses: 1 },
+    shield: { name: '랭크 방패', icon: '🔰', desc: '다음 랭크전 패배 1번: 점수가 깎이지 않음', price: 100, uses: 1 },
+    reroll: { name: '목표 새로고침', icon: '🔄', desc: '도장 경기 목표 3개를 다시 뽑음(바로 사용)', price: 30, uses: 0 },
+  };
 
-  // 경기 목표
+  // ── 경기 목표 ──────────────────────────────────────
   const GOALS = {
     perfect3: { t: '퍼펙트 슛 3번', ok: (m) => m.perfect >= 3 },
     dunk2: { t: '덩크 2번', ok: (m) => m.dunks >= 2 },
@@ -80,117 +115,233 @@ window.BB = window.BB || {};
     comeback: { t: '5점 이상 뒤지다가 역전승', ok: (m) => m.won && m.maxDeficit >= 5 },
     super2: { t: '특수기 2번 쓰기', ok: (m) => m.supers >= 2 },
     noBlocked: { t: '블록 한 번도 안 당하기', ok: (m) => m.blocked === 0 },
+    item2: { t: '아이템 2번 쓰기', ok: (m) => m.items >= 2 },
+    margin6: { t: '6점 차 이상으로 이기기', ok: (m) => m.won && m.points - m.allowed >= 6 },
   };
-  // 상대 스타일마다 그 상대를 공략하는 목표를 하나씩 넣는다
   const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'], big: ['three2', 'fake2', 'noBlocked'], trickster: ['nosteal', 'hold10', 'block2'] };
-  const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'comeback'];
+  const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'item2', 'margin6'];
 
-  // 누적 도전 과제
-  const ACH = [
-    { id: 'win1', t: '첫 승리', c: (st) => st.wins >= 1, coins: 30 },
-    { id: 'win10', t: '10승', c: (st) => st.wins >= 10, coins: 70 },
-    { id: 'win30', t: '30승', c: (st) => st.wins >= 30, coins: 150 },
-    { id: 'streak3', t: '3연승', c: (st) => st.bestStreak >= 3, coins: 50 },
-    { id: 'streak5', t: '5연승', c: (st) => st.bestStreak >= 5, coins: 90 },
-    { id: 'perfect50', t: '퍼펙트 슛 50번', c: (st) => st.perfect >= 50, coins: 70 },
-    { id: 'dunk30', t: '덩크 30번', c: (st) => st.dunks >= 30, coins: 70 },
-    { id: 'three25', t: '3점 슛 25개', c: (st) => st.threes >= 25, coins: 70 },
-    { id: 'block20', t: '블록 20번', c: (st) => st.blocks >= 20, coins: 70 },
-    { id: 'steal20', t: '스틸 20번', c: (st) => st.steals >= 20, coins: 70 },
-    { id: 'super10', t: '특수기로 10번 득점', c: (st) => st.superScore >= 10, coins: 90 },
-    { id: 'goals30', t: '경기 목표 30개 달성', c: (st) => st.goals >= 30, coins: 120 },
-    { id: 'chars6', t: '선수 6명 모으기', c: (st, d) => d.chars.length >= 6, coins: 90 },
-    { id: 'chars12', t: '선수 12명 모두 모으기', c: (st, d) => d.chars.length >= 12, coins: 150 },
-    { id: 'supers7', t: '특수기 7개 모두 해금', c: (st, d) => d.supers.length >= 7, coins: 150 },
-    { id: 'kits4', t: '유니폼 4벌 모으기', c: (st, d) => d.kits.length >= 4, coins: 80 },
-    { id: 'comeback1', t: '역전승(5점 차 이상)', c: (st) => st.comebacks >= 1, coins: 60 },
-    { id: 'league1', t: '시티 리그 진출', c: (st, d) => d.league >= 1, coins: 0 },
-    { id: 'league2', t: '지역 대회 진출', c: (st, d) => d.league >= 2, coins: 0 },
-    { id: 'league3', t: '챔피언십 진출', c: (st, d) => d.league >= 3, coins: 0 },
-    { id: 'champion', t: '챔피언', c: (st, d) => d.champion, coins: 300 },
-    { id: 'world', t: '월드 투어 정복', c: (st, d) => d.worldChamp, coins: 400 },
+  // ── 랭크 리그: 티어 × 디비전, 디비전마다 100점. 티어가 바뀌는 곳은 승급전 ─────
+  const TIERS = [
+    { id: 'bronze', name: '브론즈', icon: '🥉', color: '#c98a52', level: 'easy', perks: 0, item: false, reward: { coins: 0, tokens: 0 } },
+    { id: 'silver', name: '실버', icon: '🥈', color: '#c9d2e0', level: 'normal', perks: 0, item: false, reward: { coins: 150, tokens: 3 } },
+    { id: 'gold', name: '골드', icon: '🥇', color: '#ffd23f', level: 'hard', perks: 1, item: false, reward: { coins: 250, tokens: 5 } },
+    { id: 'plat', name: '플래티넘', icon: '💠', color: '#5ff0e0', level: 'hard', perks: 2, item: true, reward: { coins: 350, tokens: 7 } },
+    { id: 'diamond', name: '다이아', icon: '💎', color: '#7fb6ff', level: 'pro', perks: 2, item: true, reward: { coins: 500, tokens: 10 } },
+    { id: 'master', name: '마스터', icon: '👑', color: '#c86bff', level: 'legend', perks: 2, item: true, reward: { coins: 700, tokens: 14 } },
+    { id: 'legend', name: 'MAX 레전드', icon: '🔥', color: '#ff5d3a', level: 'legend', perks: 3, item: true, reward: { coins: 1000, tokens: 20, kit: 'gold' } },
+  ];
+  const DIVS = 3; // 브론즈~다이아는 III·II·I, 마스터는 1단계(300점 모으면 레전드 승급전), 레전드는 끝없이 점수만
+  // 랭크 위치를 숫자 하나로: step = 티어*3 + (3 - 디비전) … 계산은 rankInfo에서
+  function rankInfo(r) {
+    const t = TIERS[r.tier];
+    const top = r.tier >= 5;
+    const div = top ? 0 : r.div; // 3,2,1
+    const cap = r.tier === 5 ? 300 : r.tier === 6 ? Infinity : 100;
+    return { tier: t, tierIdx: r.tier, div, rp: r.rp, cap, label: t.name + (top ? '' : ' ' + ['', 'I', 'II', 'III'][div]), promo: r.promo };
+  }
+
+  // ── 데일리 미션(매일 3개) ─────────────────────────────
+  const DAILY = {
+    play3: { t: '도장·랭크 경기 3판 하기', n: 3, key: 'games' },
+    win2: { t: '2번 이기기', n: 2, key: 'wins' },
+    dunk4: { t: '덩크 4번', n: 4, key: 'dunks' },
+    three3: { t: '3점 슛 3개', n: 3, key: 'threes' },
+    steal3: { t: '스틸 3번', n: 3, key: 'steals' },
+    block2: { t: '블록 2번', n: 2, key: 'blocks' },
+    perfect5: { t: '퍼펙트 슛 5번', n: 5, key: 'perfect' },
+    super2: { t: '특수기 2번 쓰기', n: 2, key: 'supers' },
+    item3: { t: '아이템 3번 쓰기', n: 3, key: 'items' },
+    star2: { t: '도장 별 2개 얻기', n: 2, key: 'stars' },
+    rank1: { t: '랭크전 1번 이기기', n: 1, key: 'rankWins' },
+    goal3: { t: '경기 목표 3개 달성', n: 3, key: 'goals' },
+  };
+  const DAILY_REWARD = { coins: 25, xp: 30, tokens: 0 }, DAILY_BONUS = { coins: 40, tokens: 2 };
+
+  // ── 미션(단계형, 오래 하는 목표) ───────────────────────
+  const MISSIONS = [
+    { id: 'wins', t: '승리', icon: '🏀', stat: 'wins', tiers: [5, 20, 50, 100, 200] },
+    { id: 'dunks', t: '덩크', icon: '💥', stat: 'dunks', tiers: [10, 40, 120, 300] },
+    { id: 'threes', t: '3점 슛', icon: '🎯', stat: 'threes', tiers: [10, 40, 120, 300] },
+    { id: 'blocks', t: '블록', icon: '✋', stat: 'blocks', tiers: [5, 25, 80, 200] },
+    { id: 'steals', t: '스틸', icon: '🧤', stat: 'steals', tiers: [10, 40, 120, 300] },
+    { id: 'perfect', t: '퍼펙트 슛', icon: '✨', stat: 'perfect', tiers: [20, 80, 250, 600] },
+    { id: 'superScore', t: '특수기 득점', icon: '☄️', stat: 'superScore', tiers: [3, 15, 50] },
+    { id: 'items', t: '아이템 사용', icon: '🎒', stat: 'items', tiers: [10, 50, 150] },
+    { id: 'stars', t: '도장 별', icon: '⭐', stat: 'starsTotal', tiers: [10, 30, 60, 90] },
+    { id: 'rankWins', t: '랭크전 승리', icon: '🏅', stat: 'rankWins', tiers: [5, 25, 80, 200] },
+    { id: 'comebacks', t: '역전승(5점 차)', icon: '🔥', stat: 'comebacks', tiers: [1, 5, 20] },
+    { id: 'attend', t: '출석', icon: '📅', stat: 'attendDays', tiers: [7, 30, 60] },
+    { id: 'goals', t: '경기 목표 달성', icon: '🎯', stat: 'goals', tiers: [20, 80, 200] },
+  ];
+  const missionReward = (n) => ({ coins: 30 * (n + 1), tokens: Math.max(1, n) });
+
+  // ── 출석(7일 주기, 매일 한 번) ─────────────────────────
+  const ATTEND = [
+    { coins: 40 }, { tokens: 1 }, { coins: 60 }, { xp: 100 }, { tokens: 2 }, { coins: 80 }, { coins: 120, tokens: 3 },
   ];
 
+  // ── 저장 ───────────────────────────────────────────
   function fresh() {
     return {
-      v: 1, xp: 0, level: 1, coins: 0, league: 0, champion: false, worldChamp: false, cleared: {}, matchNo: 0,
-      chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic', leagueDone: {},
+      v: 2, xp: 0, level: 1, coins: 0, tokens: 0, matchNo: 0,
+      stars: {}, wins: {}, chapterDone: {},                    // 도장: 별(0~3), 이긴 횟수, 관장 깬 지역
+      chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic',
+      items: { shoes: 1 }, item: 'shoes', cons: { xpBoost: 0, coinBoost: 0, drink: 0, shield: 0 },
       char: 'jun', superKind: 'meteor',
-      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0 },
-      ach: {},
+      rank: { tier: 0, div: 3, rp: 0, promo: false, best: 0, streak: 0, games: 0, n: 0, reached: { 0: true }, hist: [] },
+      daily: { date: '', picks: [], prog: {}, claimed: [], bonus: false },
+      missions: {},                                            // 미션 id → 받은 단계 수
+      attend: { last: '', days: 0 },
+      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0, items: 0, rankWins: 0, starsTotal: 0, attendDays: 0 },
+      goalSeed: 0,
     };
   }
   let D = null;
   function load() {
     if (D) return D;
-    try { const raw = localStorage.getItem(KEY); const o = raw ? JSON.parse(raw) : null; D = Object.assign(fresh(), o && typeof o === 'object' ? o : {}); } catch (e) { D = fresh(); }
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { /* 저장소 없음 */ }
+    try { const o = raw ? JSON.parse(raw) : null; D = Object.assign(fresh(), o && typeof o === 'object' ? o : {}); } catch (e) { D = fresh(); }
+    if (!raw) { const old = migrate(); if (old) D = old; }
     repair(D);
     return D;
   }
-  // 저장 값이 깨졌거나 예전 버전이면 고친다(이전 저장에 새로 생긴 해금도 소급)
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
+  function reset() { D = fresh(); repair(D); save(); return D; }
+
+  // 예전(v1) 커리어 → v2: 모은 것(선수·특수기·카드·유니폼·기록)은 그대로, 레벨은 같은 총 경험치로 새 곡선에 맞춰 다시 계산,
+  // 깨 둔 리그만큼 지도 지역을 별 1개로 열어 둠(별은 다시 모을 수 있음). 코인은 최대 1500까지만 옮김.
+  function migrate() {
+    let o = null;
+    try { const raw = localStorage.getItem(OLD_KEY); o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return null;
+    const d = fresh();
+    const oldNeed = (lv) => 100 + 50 * (lv - 1);
+    let total = Math.max(0, Number(o.xp) || 0);
+    for (let l = 1; l < Math.min(20, Math.max(1, Number(o.level) || 1)); l++) total += oldNeed(l);
+    while (d.level < MAX_LEVEL && total >= xpNeed(d.level)) { total -= xpNeed(d.level); d.level++; }
+    d.xp = Math.floor(total);
+    for (const k of ['chars', 'supers', 'perks', 'equipped', 'kits']) if (Array.isArray(o[k])) d[k] = o[k].slice();
+    for (const k of ['char', 'superKind', 'kit']) if (typeof o[k] === 'string') d[k] = o[k];
+    d.coins = Math.min(1500, Math.max(0, Number(o.coins) || 0));
+    if (o.stats && typeof o.stats === 'object') d.stats = Object.assign(d.stats, o.stats);
+    const chaptersDone = o.champion ? 4 : Math.max(0, Math.min(3, Number(o.league) || 0));
+    for (let ci = 0; ci < chaptersDone; ci++) { d.chapterDone[CHAPTERS[ci].id] = true; for (const st of CHAPTERS[ci].stages) { d.stars[st.id] = 1; d.wins[st.id] = 1; } }
+    d.tokens = 10; // 새 시스템 환영 토큰
+    d.migrated = true;
+    return d;
+  }
+  // 저장 값이 깨졌거나 예전 버전이면 고친다
   function repair(d) {
     const f = fresh();
     d.stats = Object.assign(f.stats, d.stats && typeof d.stats === 'object' ? d.stats : {});
     for (const k of Object.keys(d.stats)) if (!Number.isFinite(d.stats[k]) || d.stats[k] < 0) d.stats[k] = 0;
     for (const k of ['chars', 'supers', 'perks', 'equipped', 'kits']) if (!Array.isArray(d[k])) d[k] = f[k].slice();
-    for (const k of ['cleared', 'ach', 'leagueDone']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = {};
-    for (const k of ['xp', 'coins', 'matchNo']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0;
+    for (const k of ['stars', 'wins', 'chapterDone', 'missions', 'items', 'cons']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = f[k];
+    for (const k of ['xp', 'coins', 'tokens', 'matchNo', 'goalSeed']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0;
     d.level = Math.max(1, Math.min(MAX_LEVEL, Math.floor(d.level) || 1));
-    d.league = Math.max(0, Math.min(LEAGUES.length - 1, Math.floor(d.league) || 0));
+    if (!d.rank || typeof d.rank !== 'object') d.rank = f.rank;
+    d.rank = Object.assign({}, f.rank, d.rank);
+    d.rank.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(d.rank.tier) || 0));
+    d.rank.div = Math.max(1, Math.min(3, Math.floor(d.rank.div) || 3));
+    if (!Number.isFinite(d.rank.rp) || d.rank.rp < 0) d.rank.rp = 0;
+    if (!d.rank.reached || typeof d.rank.reached !== 'object') d.rank.reached = { 0: true };
+    if (!Array.isArray(d.rank.hist)) d.rank.hist = [];
+    if (!d.daily || typeof d.daily !== 'object') d.daily = f.daily;
+    d.daily = Object.assign({}, f.daily, d.daily);
+    if (!d.attend || typeof d.attend !== 'object') d.attend = f.attend;
+    for (const k of Object.keys(d.items)) if (!BB.ITEMS || !BB.ITEMS[k]) delete d.items[k]; else d.items[k] = Math.max(1, Math.min(3, d.items[k] | 0));
+    if (!d.items.shoes) d.items.shoes = 1;
+    if (d.item && !d.items[d.item]) d.item = '';
+    for (const k of Object.keys(f.cons)) d.cons[k] = Math.max(0, d.cons[k] | 0);
     if (d.kits.indexOf('classic') < 0) d.kits.unshift('classic');
     if (d.kits.indexOf(d.kit) < 0) d.kit = 'classic';
     if (d.chars.indexOf(d.char) < 0) d.char = d.chars[0] || 'jun';
     if (d.supers.indexOf(d.superKind) < 0) d.superKind = d.supers[0] || 'meteor';
-    d.equipped = d.equipped.filter((k, i, a) => d.perks.indexOf(k) >= 0 && a.indexOf(k) === i);
-    // 새 리그·특수기가 생기기 전의 저장: 이미 지난 단계의 보상을 준다
-    if (d.champion && d.league < CHAMP_LEAGUE + 1) d.league = CHAMP_LEAGUE + 1;
-    LEAGUES.forEach((L, li) => { if (li < d.league) d.leagueDone[L.id] = true; });
-    if (d.worldChamp) d.leagueDone[LEAGUES[LEAGUES.length - 1].id] = true;
-    LEAGUES.forEach((L, li) => { if (li < d.league && L.reward.unlockSuper && d.supers.indexOf(L.reward.unlockSuper) < 0) d.supers.push(L.reward.unlockSuper); });
+    d.equipped = d.equipped.filter((k, i, a) => d.perks.indexOf(k) >= 0 && a.indexOf(k) === i).slice(0, slots(d.level));
+    // 이미 지난 단계의 해금은 소급
+    CHAPTERS.forEach((ch) => { if (d.chapterDone[ch.id] && ch.reward.super && d.supers.indexOf(ch.reward.super) < 0) d.supers.push(ch.reward.super); });
     for (const [k, lv] of Object.entries(SUPER_UNLOCK_LEVEL)) if (d.level >= lv && d.supers.indexOf(k) < 0) d.supers.push(k);
+    d.stats.starsTotal = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
-  function reset() { D = fresh(); save(); return D; }
 
   const slots = (lv) => SLOT_LEVELS.filter((l) => lv >= l).length;
-  function allOpps() { const out = []; LEAGUES.forEach((L, li) => L.opps.forEach((o, oi) => out.push(Object.assign({ li, oi, league: L }, o)))); return out; }
-  function oppById(id) { return allOpps().find((o) => o.id === id); }
-  // 상대 상태: locked / next / cleared
-  function oppStatus(o) {
-    const d = load();
-    if (d.cleared[o.id]) return 'cleared';
-    if (o.li > d.league) return 'locked';
-    const L = LEAGUES[o.li];
-    for (let k = 0; k < o.oi; k++) if (!d.cleared[L.opps[k].id]) return 'locked';
-    return 'next';
-  }
 
-  // 결정적 난수(경기 번호 + 상대)로 목표 3개
-  function goalsFor(o) {
-    const d = load();
-    let h = 2166136261; for (const c of o.id + ':' + d.matchNo) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
-    const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; };
-    const sg = STYLE_GOALS[o.style] || [];
-    const out = [sg[Math.floor(rnd() * sg.length)]];
-    const pool = GENERAL_GOALS.filter((k) => out.indexOf(k) < 0);
-    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  // ── 날짜(기기 시계 기준, 한국 사용자용 로컬 날짜) ─────────
+  function today() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+  function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function seededPick(seedStr, arr, n) {
+    let h = hashStr(seedStr); const pool = arr.slice(), out = [];
+    while (out.length < n && pool.length) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; out.push(pool.splice((h >>> 0) % pool.length, 1)[0]); }
     return out;
   }
+  function dailyState() {
+    const d = load(), day = today();
+    if (d.daily.date !== day) d.daily = { date: day, picks: seededPick('daily:' + day, Object.keys(DAILY), 3), prog: {}, claimed: [], bonus: false };
+    return d.daily;
+  }
 
-  // 경기 설정(sim·AI에 넘길 값)
+  // ── 도장 상태 ─────────────────────────────────────
+  function chapterStars(ci) { const d = load(); return CHAPTERS[ci].stages.filter((s) => !s.boss).reduce((a, s) => a + (d.stars[s.id] | 0), 0); }
+  function chapterOpen(ci) { const d = load(); return ci === 0 || !!d.chapterDone[CHAPTERS[ci - 1].id]; }
+  // locked / open / boss-locked(별 부족) / cleared
+  function stageStatus(st) {
+    const d = load();
+    if (!chapterOpen(st.ci)) return 'locked';
+    if (d.wins[st.id]) return 'cleared';
+    const ch = CHAPTERS[st.ci];
+    if (st.boss) { if (!ch.stages.filter((s) => !s.boss).every((s) => d.wins[s.id])) return 'locked'; return chapterStars(st.ci) >= BOSS_STARS ? 'open' : 'needStars'; }
+    for (let k = 0; k < st.si; k++) if (!d.wins[ch.stages[k].id]) return 'locked';
+    return 'open';
+  }
+  function nextStage() { return ALL_STAGES.find((s) => stageStatus(s) === 'open') || null; }
+  function goalsFor(st) {
+    const d = load();
+    const sg = STYLE_GOALS[st.style] || [];
+    const pick = seededPick(st.id + ':' + d.matchNo + ':' + d.goalSeed, sg, 1);
+    const rest = seededPick('g' + st.id + ':' + d.matchNo + ':' + d.goalSeed, GENERAL_GOALS.filter((k) => pick.indexOf(k) < 0), 2);
+    return pick.concat(rest);
+  }
+
+  // ── 랭크 상대(랭크전 번호로 결정) ─────────────────────
+  const RANK_STYLES = ['shooter', 'slasher', 'lockdown', 'big', 'trickster'];
+  const RANK_CHARS = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna', 'sol', 'zion', 'mina', 'kai'];
+  const RANK_NAMES = ['코트의 늑대', '그림자 가드', '번개손', '골밑 탱크', '스텝 장인', '밤의 슈터', '철벽 수문장', '미스터 클러치', '덩크 머신', '스틸 헌터', '로켓 소년', '자석 소녀'];
+  function rankOpp() {
+    const d = load(), r = d.rank, T = TIERS[r.tier];
+    const h = (k) => hashStr(`rank:${r.n}:${k}`);
+    const style = RANK_STYLES[h('s') % RANK_STYLES.length];
+    let ch = RANK_CHARS[h('c') % RANK_CHARS.length]; if (ch === d.char) ch = RANK_CHARS[(RANK_CHARS.indexOf(ch) + 1) % RANK_CHARS.length];
+    const perkKeys = Object.keys(PERK_PRICE);
+    const perks = seededPick(`rank:${r.n}:p`, perkKeys, T.perks);
+    const supers = Object.keys(BB.SUPERS || { meteor: 1 });
+    const itemKeys = Object.keys(BB.ITEMS || {});
+    return { kind: 'rank', id: 'rank-' + r.n, char: ch, style, level: T.level, perks, super: r.tier >= 2 ? supers[h('u') % supers.length] : null,
+      item: T.item && itemKeys.length ? itemKeys[h('i') % itemKeys.length] : null, itemLv: r.tier >= 5 ? 3 : 2,
+      title: `${T.name} · ${RANK_NAMES[h('n') % RANK_NAMES.length]}`, arena: ['street', 'city', 'region', 'nation', 'champ', 'world', 'world'][r.tier] };
+  }
+
+  // ── 경기 설정(sim·AI에 넘길 값) ──────────────────────
   function matchSetup(o) {
     const d = load();
+    const isRank = o.kind === 'rank';
+    const myItem = d.item && d.items[d.item] ? { k: d.item, lv: d.items[d.item] } : null;
+    const oppItem = o.item ? { k: o.item, lv: o.itemLv || ITEM_LV_OPP(o.level) } : null;
     return {
       supers: [d.superKind, o.super || BB.AI_STYLES[o.style].superKind],
       perks: [d.equipped.slice(0, slots(d.level)), o.perks.slice()],
+      items: [myItem, oppItem],
       looks: [d.char, o.char !== d.char ? o.char : ['tae', 'jun', 'yuna', 'kofi'].find((k) => k !== d.char)],
       kits: [d.kit, o.kit && o.kit !== d.kit ? o.kit : null],
-      level: o.level, style: o.style, goals: goalsFor(o),
+      level: o.level, style: o.style, goals: isRank ? [] : goalsFor(o),
+      arena: isRank ? o.arena : CHAPTERS[o.ci].arena,
+      superStart: !isRank && d.cons.drink > 0 ? [0.5, 0] : null,
     };
   }
 
-  // 경기 기록(이벤트로 집계). me = 내 팀 번호
-  function newMatchStats() { return { perfect: 0, dunks: 0, threes: 0, blocks: 0, blocked: 0, steals: 0, stolen: 0, ankles: 0, superScore: 0, supers: 0, fakes: 0, points: 0, allowed: 0, my: 0, opp: 0, maxDeficit: 0, won: false }; }
+  // ── 경기 기록(이벤트로 집계). me = 내 팀 번호 ───────────
+  function newMatchStats() { return { perfect: 0, dunks: 0, threes: 0, blocks: 0, blocked: 0, steals: 0, stolen: 0, ankles: 0, superScore: 0, supers: 0, items: 0, fakes: 0, points: 0, allowed: 0, my: 0, opp: 0, maxDeficit: 0, won: false }; }
   function countEvents(m, events, me) {
     for (const e of events) {
       if (e.type === 'shot' && e.who === me && e.grade === 'perfect') m.perfect++;
@@ -200,76 +351,199 @@ window.BB = window.BB || {};
         m.maxDeficit = Math.max(m.maxDeficit, m.opp - m.my);
       } else if (e.type === 'block') { if (e.who === me) m.blocks++; else m.blocked++; }
       else if (e.type === 'super' && e.who === me) m.supers++;
+      else if (e.type === 'item' && e.who === me) m.items++;
       else if (e.type === 'steal') { if (e.who === me) m.steals++; else m.stolen++; }
       else if (e.type === 'ankle' && e.by === me) m.ankles++;
       else if (e.type === 'fake' && e.who === me) m.fakes++;
     }
   }
 
-  // 경기 결과 반영 → 보상 보고서
-  function finish(o, m, goalKeys) {
-    const d = load();
-    const rep = { lines: [], goals: [], xp: 0, coins: 0, levelUps: [], unlocks: [], achievements: [], promoted: null, firstWin: false };
-    const won = m.won;
-    const times = d.cleared[o.id] || 0;
-    // 이미 이긴 상대를 반복하면 기본 보상이 줄어든다(목표 보상은 그대로)
-    const repeatK = won && times >= 3 ? 0.3 : times >= 1 ? 0.5 : 1;
-    let xp = 0, coins = 0;
-    const add = (label, x, c) => { xp += x; coins += c; rep.lines.push({ label, xp: x, coins: c }); };
-    add('경기 완료', Math.round(40 * repeatK), Math.round(10 * repeatK));
-    if (won) add('승리', Math.round(45 * repeatK), Math.round(25 * repeatK));
-    const play = Math.min(45, m.perfect * 3 + m.dunks * 3 + m.threes * 4 + m.blocks * 4 + m.steals * 3);
-    if (play > 0) add('좋은 플레이', Math.round(play * repeatK), 0);
-    for (const k of goalKeys) {
-      const ok = GOALS[k].ok(m);
-      rep.goals.push({ key: k, t: GOALS[k].t, ok });
-      if (ok) { add('목표: ' + GOALS[k].t, 25, 15); d.stats.goals++; }
-    }
-    if (won && times === 0) { add('첫 승리 보너스', 30, 60); rep.firstWin = true; }
-    if (repeatK < 1) rep.lines.push({ label: `이미 이긴 상대라 기본 보상 ×${repeatK}`, xp: 0, coins: 0, note: true });
-    // 기록
-    const st = d.stats;
-    st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
-    st.points += m.points; st.allowed += m.allowed; st.perfect += m.perfect; st.dunks += m.dunks; st.threes += m.threes;
-    st.blocks += m.blocks; st.steals += m.steals; st.superScore += m.superScore;
-    if (won && m.maxDeficit >= 5) st.comebacks++;
-    d.matchNo++;
-    if (won) {
-      d.cleared[o.id] = times + 1;
-      if (d.chars.indexOf(o.char) < 0) { d.chars.push(o.char); rep.unlocks.push(`선수 해금: ${BB.CHAR_NAMES ? BB.CHAR_NAMES[o.char] : o.char}`); }
-      // 리그 승급
-      const L = LEAGUES[o.li];
-      // [버그 수정] 리그 우승 보상은 한 번만(마지막 리그는 승급할 곳이 없어 이길 때마다 다시 받던 문제)
-      if (!d.leagueDone[L.id] && L.opps.every((q) => d.cleared[q.id])) {
-        d.leagueDone[L.id] = true;
-        if (L.reward.coins) { coins += L.reward.coins; rep.lines.push({ label: `${L.name} 우승`, xp: 0, coins: L.reward.coins }); }
-        if (L.reward.unlockSuper && d.supers.indexOf(L.reward.unlockSuper) < 0) { d.supers.push(L.reward.unlockSuper); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[L.reward.unlockSuper].name}`); }
-        if (L.reward.unlockKit && d.kits.indexOf(L.reward.unlockKit) < 0) { d.kits.push(L.reward.unlockKit); rep.unlocks.push(`유니폼 해금: ${KIT_NAME(L.reward.unlockKit)}`); }
-        if (o.li === CHAMP_LEAGUE) d.champion = true;
-        if (o.li === LEAGUES.length - 1) d.worldChamp = true;
-        if (o.li === LEAGUES.length - 1) rep.promoted = '월드 챔피언!';
-        else if (o.li === d.league) { d.league++; rep.promoted = (o.li === CHAMP_LEAGUE ? '챔피언! → ' : '') + LEAGUES[d.league].name; }
-      }
-    }
-    // 경험치·레벨
-    d.coins += coins; rep.xp = xp; rep.coins = coins;
+  // 레벨업 처리(보상 포함)
+  function addXp(d, rep, xp) {
     d.xp += xp;
     while (d.level < MAX_LEVEL && d.xp >= xpNeed(d.level)) {
       d.xp -= xpNeed(d.level); d.level++;
-      d.coins += 25; rep.levelUps.push(d.level);
+      d.coins += 20; rep.levelUps.push(d.level);
+      if (d.level % 5 === 0) { d.tokens += 2; rep.unlocks.push(`Lv ${d.level} 달성 보너스: 토큰 +2`); }
       if (SLOT_LEVELS.indexOf(d.level) >= 0) rep.unlocks.push(`능력 카드 칸 +1 (총 ${slots(d.level)}칸)`);
+      if (d.level === RANK_LEVEL) rep.unlocks.push('랭크 리그 열림!');
       for (const [k, lv] of Object.entries(SUPER_UNLOCK_LEVEL)) if (lv === d.level && d.supers.indexOf(k) < 0) { d.supers.push(k); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[k].name}`); }
     }
     if (d.level >= MAX_LEVEL) d.xp = Math.min(d.xp, xpNeed(MAX_LEVEL));
-    // 도전 과제
-    for (const a of ACH) if (!d.ach[a.id] && a.c(st, d)) { d.ach[a.id] = true; d.coins += a.coins; rep.achievements.push(a); }
+  }
+  function dailyAdd(d, key, n) {
+    if (!n) return;
+    const ds = dailyState();
+    for (const k of ds.picks) if (DAILY[k].key === key) ds.prog[k] = Math.min(DAILY[k].n, (ds.prog[k] || 0) + n);
+  }
+
+  // ── 경기 결과 반영 → 보고서 ─────────────────────────
+  // o = 도장(stage) 또는 rankOpp(), m = 경기 기록, goalKeys = 목표
+  function finish(o, m, goalKeys) {
+    const d = load();
+    const isRank = o.kind === 'rank';
+    const rep = { kind: isRank ? 'rank' : 'stage', lines: [], goals: [], xp: 0, coins: 0, tokens: 0, levelUps: [], unlocks: [], stars: null, rank: null, daily: [], promoted: null, firstWin: false };
+    const won = m.won;
+    let xp = 0, coins = 0, tokens = 0;
+    const add = (label, x, c, t) => { xp += x; coins += c; tokens += t || 0; rep.lines.push({ label, xp: x, coins: c, tokens: t || 0 }); };
+    // 기본 보상(도장: 별을 다 모은 곳은 반복 보상이 크게 줆)
+    const prevStars = isRank ? 0 : d.stars[o.id] | 0;
+    const repeatK = isRank ? 1 : prevStars >= 3 ? 0.4 : d.wins[o.id] ? 0.7 : 1;
+    add('경기 완료', Math.round(25 * repeatK), Math.round(8 * repeatK));
+    if (won) add('승리', Math.round(25 * repeatK), Math.round(12 * repeatK));
+    const play = Math.min(25, m.perfect * 2 + m.dunks * 2 + m.threes * 3 + m.blocks * 3 + m.steals * 2);
+    if (play > 0) add('좋은 플레이', Math.round(play * repeatK), 0);
+    let goalsOk = 0;
+    for (const k of goalKeys || []) {
+      const ok = GOALS[k].ok(m);
+      rep.goals.push({ key: k, t: GOALS[k].t, ok });
+      if (ok) { goalsOk++; add('목표: ' + GOALS[k].t, 10, 5); d.stats.goals++; }
+    }
+    if (repeatK < 1) rep.lines.push({ label: prevStars >= 3 ? '별 3개를 다 모은 도장이라 기본 보상 ×0.4' : '이미 이긴 도장이라 기본 보상 ×0.7', xp: 0, coins: 0, note: true });
+
+    // 도장: 별 ★1 승리, ★2 승리+목표 2개, ★3 승리+목표 3개. 새로 얻은 별만 보상
+    if (!isRank) {
+      const got = won ? 1 + (goalsOk >= 2 ? 1 : 0) + (goalsOk >= 3 ? 1 : 0) : 0;
+      rep.stars = { got, prev: prevStars };
+      if (got > prevStars) {
+        const newStars = got - prevStars;
+        d.stars[o.id] = got; d.stats.starsTotal += newStars;
+        add(`새 별 ${'★'.repeat(newStars)}`, 15 * newStars, 15 * newStars, got === 3 ? 1 : 0);
+        dailyAdd(d, 'stars', newStars);
+      }
+      if (won) {
+        if (!d.wins[o.id]) { rep.firstWin = true; add('첫 승리 보너스', 30, 40); if (d.chars.indexOf(o.char) < 0) { d.chars.push(o.char); rep.unlocks.push(`선수 해금: ${BB.CHAR_NAMES ? BB.CHAR_NAMES[o.char] : o.char}`); } }
+        d.wins[o.id] = (d.wins[o.id] | 0) + 1;
+        const ch = CHAPTERS[o.ci];
+        if (o.boss && !d.chapterDone[ch.id]) {
+          d.chapterDone[ch.id] = true;
+          const R = ch.reward;
+          add(`${ch.name} 관장 격파!`, 80, R.coins, R.tokens);
+          if (R.super && d.supers.indexOf(R.super) < 0) { d.supers.push(R.super); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[R.super].name}`); }
+          if (R.kit && d.kits.indexOf(R.kit) < 0) { d.kits.push(R.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[R.kit].name : R.kit}`); }
+          rep.promoted = o.ci < CHAPTERS.length - 1 ? `새 지역 열림: ${CHAPTERS[o.ci + 1].name}` : '월드 투어 정복!';
+        }
+      }
+      if (d.cons.drink > 0) d.cons.drink--;
+    } else {
+      // 랭크: 점수 변화
+      const r = d.rank;
+      const before = rankInfo(r).label;
+      let delta = 0;
+      r.games++; r.n++;
+      if (won) {
+        r.streak = Math.max(0, r.streak) + 1;
+        delta = 20 + Math.min(15, (r.streak - 1) * 5) + (m.maxDeficit >= 5 ? 5 : 0);
+        d.stats.rankWins++; dailyAdd(d, 'rankWins', 1);
+      } else {
+        r.streak = Math.min(0, r.streak) - 1;
+        delta = r.tier === 0 ? -5 : -15;
+        if (d.cons.shield > 0) { d.cons.shield--; delta = 0; rep.unlocks.push('🔰 랭크 방패로 점수를 지켰어요'); }
+      }
+      let promoMsg = null;
+      if (r.promo) {
+        // 승급전: 이기면 다음 티어, 지면 70점으로
+        if (won) { r.tier++; r.div = 3; r.rp = 0; r.promo = false; promoMsg = `승급! ${TIERS[r.tier].icon} ${TIERS[r.tier].name}`; }
+        else { r.promo = false; r.rp = delta === 0 ? r.rp : 70; promoMsg = '승급전 실패 · 다시 도전하세요'; }
+      } else {
+        r.rp += delta;
+        const cap = r.tier === 5 ? 300 : r.tier === 6 ? Infinity : 100;
+        while (r.rp >= cap) {
+          if (r.tier <= 4 && r.div > 1) { r.rp -= 100; r.div--; promoMsg = `${TIERS[r.tier].name} ${['', 'I', 'II', 'III'][r.div]} 진입`; }
+          else if (r.tier < 6) { r.rp = cap; r.promo = true; promoMsg = `승급전! 다음 경기에서 이기면 ${TIERS[r.tier + 1].name}`; break; }
+          else break;
+        }
+        if (r.rp < 0) {
+          if (r.tier <= 4 && r.div < 3) { r.div++; r.rp += 100; promoMsg = `강등: ${TIERS[r.tier].name} ${['', 'I', 'II', 'III'][r.div]}`; }
+          else r.rp = 0; // 티어 바닥에서는 더 안 떨어짐
+        }
+      }
+      // 처음 도달한 티어 보상
+      if (!r.reached[r.tier]) {
+        r.reached[r.tier] = true;
+        const T = TIERS[r.tier];
+        add(`${T.icon} ${T.name} 첫 도달`, 100, T.reward.coins, T.reward.tokens);
+        if (T.reward.kit && d.kits.indexOf(T.reward.kit) < 0) { d.kits.push(T.reward.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[T.reward.kit].name : T.reward.kit}`); }
+      }
+      r.best = Math.max(r.best, r.tier * 10 + (4 - r.div));
+      r.hist.unshift({ w: won, s: `${m.points}:${m.allowed}`, d: delta });
+      if (r.hist.length > 8) r.hist.length = 8;
+      rep.rank = { before, after: rankInfo(r).label, delta, msg: promoMsg, rp: r.rp, promo: r.promo };
+    }
+    // 소모품: 부스터
+    if (d.cons.xpBoost > 0) { const b = Math.round(xp * 0.5); if (b) add('📘 XP 부스터', b, 0); d.cons.xpBoost--; }
+    if (d.cons.coinBoost > 0) { const b = Math.round(coins * 0.5); if (b) add('💰 코인 부스터', 0, b); d.cons.coinBoost--; }
+
+    // 기록·데일리
+    const st = d.stats;
+    st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
+    st.points += m.points; st.allowed += m.allowed; st.perfect += m.perfect; st.dunks += m.dunks; st.threes += m.threes;
+    st.blocks += m.blocks; st.steals += m.steals; st.superScore += m.superScore; st.items += m.items;
+    if (won && m.maxDeficit >= 5) st.comebacks++;
+    dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
+    for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
+    dailyAdd(d, 'goals', goalsOk);
+    const ds = dailyState();
+    rep.daily = ds.picks.map((k) => ({ t: DAILY[k].t, n: DAILY[k].n, p: ds.prog[k] || 0, done: (ds.prog[k] || 0) >= DAILY[k].n, claimed: ds.claimed.indexOf(k) >= 0 }));
+    d.matchNo++;
+
+    d.coins += coins; d.tokens += tokens; rep.xp = xp; rep.coins = coins; rep.tokens = tokens;
+    addXp(d, rep, xp);
     save();
     return rep;
   }
 
-  // 상점·장착
-  function buyChar(k) { const d = load(); if ((BB.CHAR_NAMES && !BB.CHAR_NAMES[k]) || d.chars.indexOf(k) >= 0 || d.coins < CHAR_PRICE) return false; d.coins -= CHAR_PRICE; d.chars.push(k); checkAch(); save(); return true; }
+  // ── 데일리·미션·출석 보상 받기 ────────────────────────
+  function claimDaily(k) {
+    const d = load(), ds = dailyState();
+    if (ds.picks.indexOf(k) < 0 || ds.claimed.indexOf(k) >= 0 || (ds.prog[k] || 0) < DAILY[k].n) return null;
+    ds.claimed.push(k);
+    const rep = { levelUps: [], unlocks: [] };
+    d.coins += DAILY_REWARD.coins; d.tokens += DAILY_REWARD.tokens; addXp(d, rep, DAILY_REWARD.xp);
+    save(); return rep;
+  }
+  function claimDailyBonus() {
+    const d = load(), ds = dailyState();
+    if (ds.bonus || ds.claimed.length < ds.picks.length) return false;
+    ds.bonus = true; d.coins += DAILY_BONUS.coins; d.tokens += DAILY_BONUS.tokens; save(); return true;
+  }
+  function missionState(ms) {
+    const d = load(), got = d.missions[ms.id] | 0, val = d.stats[ms.stat] | 0;
+    const target = ms.tiers[got];
+    return { got, val, target, done: got >= ms.tiers.length, ready: target != null && val >= target, reward: missionReward(got) };
+  }
+  function claimMission(id) {
+    const d = load(), ms = MISSIONS.find((x) => x.id === id); if (!ms) return false;
+    const s = missionState(ms); if (!s.ready) return false;
+    d.missions[id] = s.got + 1; d.coins += s.reward.coins; d.tokens += s.reward.tokens; save(); return true;
+  }
+  function attendState() {
+    const d = load(), day = today();
+    return { claimedToday: d.attend.last === day, days: d.attend.days, idx: d.attend.days % 7 };
+  }
+  function claimAttend() {
+    const d = load(), day = today();
+    if (d.attend.last === day) return null;
+    const R = ATTEND[d.attend.days % 7];
+    d.attend.last = day; d.attend.days++; d.stats.attendDays = d.attend.days;
+    const rep = { levelUps: [], unlocks: [] };
+    d.coins += R.coins || 0; d.tokens += R.tokens || 0; if (R.xp) addXp(d, rep, R.xp);
+    save(); return R;
+  }
+
+  // ── 상점·장착 ─────────────────────────────────────
+  function buyChar(k) { const d = load(); if ((BB.CHAR_NAMES && !BB.CHAR_NAMES[k]) || d.chars.indexOf(k) >= 0 || d.coins < CHAR_PRICE) return false; d.coins -= CHAR_PRICE; d.chars.push(k); save(); return true; }
   function buyPerk(k) { const d = load(); const pr = PERK_PRICE[k]; if (!pr || d.perks.indexOf(k) >= 0 || d.coins < pr) return false; d.coins -= pr; d.perks.push(k); save(); return true; }
+  function buyKit(k) { const d = load(); const pr = KIT_PRICE[k]; if (pr == null || d.kits.indexOf(k) >= 0 || d.coins < pr) return false; d.coins -= pr; d.kits.push(k); save(); return true; }
+  function buyItem(k) { const d = load(); const pr = ITEM_PRICE[k]; if (pr == null || d.items[k] || d.tokens < pr) return false; d.tokens -= pr; d.items[k] = 1; if (!d.item) d.item = k; save(); return true; }
+  function upgradeItem(k) { const d = load(); const lv = d.items[k] | 0; if (!lv || lv >= 3 || d.tokens < ITEM_UP[lv]) return false; d.tokens -= ITEM_UP[lv]; d.items[k] = lv + 1; save(); return true; }
+  function setItem(k) { const d = load(); if (k && !d.items[k]) return false; d.item = k || ''; save(); return true; }
+  function buyCons(k, stage) {
+    const d = load(), c = CONSUMABLES[k]; if (!c || d.coins < c.price) return false;
+    d.coins -= c.price;
+    if (k === 'reroll') d.goalSeed++; else d.cons[k] += c.uses;
+    save(); return true;
+  }
   function toggleEquip(k) {
     const d = load(); if (d.perks.indexOf(k) < 0) return false;
     const i = d.equipped.indexOf(k);
@@ -277,16 +551,15 @@ window.BB = window.BB || {};
     save(); return true;
   }
   function setChar(k) { const d = load(); if (d.chars.indexOf(k) < 0) return false; d.char = k; save(); return true; }
-  const KIT_NAME = (k) => (BB.KITS && BB.KITS[k] ? BB.KITS[k].name : k);
-  function buyKit(k) { const d = load(); const pr = KIT_PRICE[k]; if (pr == null || d.kits.indexOf(k) >= 0 || d.coins < pr) return false; d.coins -= pr; d.kits.push(k); checkAch(); save(); return true; }
-  function setKit(k) { const d = load(); if (d.kits.indexOf(k) < 0) return false; d.kit = k; save(); return true; }
   function setSuper(k) { const d = load(); if (d.supers.indexOf(k) < 0) return false; d.superKind = k; save(); return true; }
-  function checkAch() { const d = load(); for (const a of ACH) if (!d.ach[a.id] && a.c(d.stats, d)) { d.ach[a.id] = true; d.coins += a.coins; } }
+  function setKit(k) { const d = load(); if (d.kits.indexOf(k) < 0) return false; d.kit = k; save(); return true; }
 
   BB.Career = {
-    LEAGUES, GOALS, ACH, PERK_PRICE, KIT_PRICE, CHAR_PRICE, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, CHAMP_LEAGUE,
-    load, save, reset, xpNeed, slots, allOpps, oppById, oppStatus, goalsFor, matchSetup,
-    newMatchStats, countEvents, finish, buyChar, buyPerk, buyKit, setKit, toggleEquip, setChar, setSuper,
+    CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
+    PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
+    load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
+    newMatchStats, countEvents, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, attendState, claimAttend, today,
+    buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };
 })();

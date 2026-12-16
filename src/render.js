@@ -74,6 +74,16 @@ window.BB = window.BB || {};
     street: { name: '스트리트', main: '#2a2a2e', dark: '#141416', light: '#5a5a64', trim: '#ff5d8f', shoe: '#ff5d8f', sole: '#ffffff' },
     gold: { name: '골드', main: '#f0b429', dark: '#a8740a', light: '#ffe48a', trim: '#1c1230', shoe: '#ffffff', sole: '#f0b429' },
   });
+  // 경기장 테마: 도장(커리어 지역)마다 배경 색과 분위기가 바뀐다. 경기 규칙은 같음
+  const ARENAS = (BB.ARENAS = {
+    dusk: { name: '노을 체육관', led: '★ HOOP DUEL ★  후프 듀얼  ', wall: ['#1d2146', '#3a3f6e'], sky: ['#5b4b9a', '#d9718a', '#ffb36b'], city: 'rgba(40,30,80,0.85)', city2: 'rgba(30,24,60,0.95)', win: 'rgba(255,214,140,0.55)', stand: ['#1b1f3f', '#262c55'], seat: ['#2f4b9a', '#35529f'], fence: ['#20306b', '#141f4a'], floor: ['#b97b42', '#d9a15f', '#ebbb7c'], grain: '110,60,20', plank: true, light: '255,244,214' },
+    street: { name: '동네 코트', led: '★ 동네 코트 ★  오늘도 한 판!  ', wall: ['#6e3426', '#8f4532'], sky: ['#4fa8ff', '#9fd8ff', '#e8f7ff'], city: 'rgba(46,110,70,0.85)', city2: 'rgba(30,86,52,0.95)', win: 'rgba(255,255,255,0.2)', stand: ['#4a2a20', '#5a3326'], seat: ['#c05a3a', '#d06a48'], fence: ['#2f7a4a', '#22603a'], floor: ['#5a5f6b', '#6c717d', '#7d8290'], grain: '20,20,30', plank: false, light: '255,255,230', brick: true },
+    city: { name: '네온 시티', led: '★ CITY LEAGUE ★  시티 리그  ', wall: ['#0d0a24', '#1d1540'], sky: ['#0b0626', '#2a0f4f', '#6a1f6f'], city: 'rgba(10,8,30,0.95)', city2: 'rgba(6,4,20,0.98)', win: 'rgba(255,90,220,0.7)', stand: ['#120d2c', '#1c1540'], seat: ['#6a2bbf', '#7b3cd0'], fence: ['#2a0f4f', '#160830'], floor: ['#3b2b5a', '#4d3a70', '#5e4a85'], grain: '200,120,255', plank: true, light: '255,140,240' },
+    region: { name: '지역 체육관', led: '★ 지역 대회 ★  REGIONAL  ', wall: ['#a8946a', '#c9b48a'], sky: ['#bfe3ff', '#e6f4ff', '#ffffff'], city: 'rgba(110,140,160,0.6)', city2: 'rgba(90,120,140,0.7)', win: 'rgba(255,255,255,0.45)', stand: ['#7a5a30', '#8a6a3a'], seat: ['#2f8a5a', '#3aa06a'], fence: ['#2c5a8a', '#1e4570'], floor: ['#d9a45a', '#e8bb72', '#f3cd8c'], grain: '130,80,30', plank: true, light: '255,250,235' },
+    nation: { name: '돔 스타디움', led: '★ 전국 대회 ★  NATIONALS  ', wall: ['#0e2a4a', '#1d4a7a'], sky: ['#1b3a6a', '#3a6aa8', '#8ec0ff'], city: 'rgba(10,30,60,0.85)', city2: 'rgba(6,22,46,0.95)', win: 'rgba(160,220,255,0.6)', stand: ['#0c2240', '#13325a'], seat: ['#1f6fd0', '#2a80e0'], fence: ['#0f3a7a', '#0a2a5c'], floor: ['#8a5a32', '#a8723f', '#c48a50'], grain: '80,40,15', plank: true, light: '220,240,255' },
+    champ: { name: '챔피언 아레나', led: '★ CHAMPIONSHIP ★  챔피언십  ', wall: ['#2a0f14', '#4a1a22'], sky: ['#3a1020', '#8a2a2a', '#ffb347'], city: 'rgba(40,10,20,0.9)', city2: 'rgba(28,6,14,0.96)', win: 'rgba(255,200,90,0.75)', stand: ['#24090f', '#3a1018'], seat: ['#a8202a', '#c02a35'], fence: ['#5a1018', '#3a0a10'], floor: ['#6a3a1a', '#8a4e24', '#a8642e'], grain: '60,25,8', plank: true, light: '255,215,140' },
+    world: { name: '오로라 돔', led: '★ WORLD TOUR ★  월드 투어  ', wall: ['#041a24', '#0a2e3e'], sky: ['#020b1f', '#0b3b4f', '#2bd1a0'], city: 'rgba(2,12,24,0.95)', city2: 'rgba(1,8,16,0.98)', win: 'rgba(120,255,220,0.6)', stand: ['#03141c', '#082230'], seat: ['#0f8a8a', '#13a0a0'], fence: ['#0a3a4a', '#052530'], floor: ['#2a3a55', '#34486a', '#3e5680'], grain: '150,200,255', plank: true, light: '180,255,240', aurora: true },
+  });
   const kitColors = (team, kit) => (kit && KITS[kit] && KITS[kit].main ? Object.assign({}, TEAMS[team], KITS[kit]) : TEAMS[team]);
 
   // 7세그먼트 숫자
@@ -81,7 +91,7 @@ window.BB = window.BB || {};
 
   function makeRenderer(canvas) {
     let g = canvas.getContext('2d');
-    let K = 1, bg = null, lastNow = 0, time = 0, curKits = [null, null];
+    let K = 1, bg = null, lastNow = 0, time = 0, curKits = [null, null], AR = ARENAS.dusk;
     const fx = {
       banners: [], pops: [], parts: [], rings: [], shake: 0, flash: 0, flashColor: '#fff',
       frozen: [null, null], cheer: 0, fadeIn: 0, led: null, perfectBall: false, superBall: false,
@@ -145,26 +155,34 @@ window.BB = window.BB || {};
       const b = g;
       // 뒷벽: 해 질 녘 도시가 보이는 큰 유리창이 있는 실내 경기장
       let gr = b.createLinearGradient(0, 0, 0, 330);
-      gr.addColorStop(0, '#1d2146'); gr.addColorStop(1, '#3a3f6e');
+      gr.addColorStop(0, AR.wall[0]); gr.addColorStop(1, AR.wall[1]);
       b.fillStyle = gr; b.fillRect(0, 0, W, 340);
+      if (AR.brick) { // 벽돌 무늬(동네 코트)
+        b.strokeStyle = 'rgba(0,0,0,0.18)'; b.lineWidth = 1.5;
+        for (let y = 50, r0 = 0; y < 340; y += 16, r0++) { b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); for (let x = (r0 % 2) * 20; x < W; x += 40) { b.beginPath(); b.moveTo(x, y); b.lineTo(x, y + 16); b.stroke(); } }
+      }
       // 창
       const winTop = 70, winBot = 268;
       for (let i = 0; i < 4; i++) {
         const x0 = 170 + i * 240, x1 = x0 + 220;
         const sky = b.createLinearGradient(0, winTop, 0, winBot);
-        sky.addColorStop(0, '#5b4b9a'); sky.addColorStop(0.55, '#d9718a'); sky.addColorStop(1, '#ffb36b');
+        sky.addColorStop(0, AR.sky[0]); sky.addColorStop(0.55, AR.sky[1]); sky.addColorStop(1, AR.sky[2]);
         b.fillStyle = sky; b.fillRect(x0, winTop, x1 - x0, winBot - winTop);
+        if (AR.aurora) { // 오로라 띠
+          for (let k = 0; k < 3; k++) { b.strokeStyle = ['rgba(90,255,180,0.35)', 'rgba(120,200,255,0.28)', 'rgba(200,120,255,0.22)'][k]; b.lineWidth = 10 - k * 2; b.beginPath();
+            for (let x = x0; x <= x1; x += 10) b.lineTo(x, winTop + 30 + k * 16 + Math.sin((x + i * 90) / 40 + k) * 10); b.stroke(); }
+        }
         // 도시 실루엣
         const r = rng(91 + i);
-        b.fillStyle = 'rgba(40,30,80,0.85)';
+        b.fillStyle = AR.city;
         for (let x = x0; x < x1; x += 14 + r() * 16) {
           const bw = 12 + r() * 20, bh = 30 + r() * 90;
           b.fillRect(x, winBot - bh, bw, bh);
-          b.fillStyle = 'rgba(255,214,140,0.55)';
+          b.fillStyle = AR.win;
           for (let wy = winBot - bh + 6; wy < winBot - 6; wy += 9) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < 0.35) b.fillRect(wx, wy, 2, 3);
-          b.fillStyle = 'rgba(40,30,80,0.85)';
+          b.fillStyle = AR.city;
         }
-        b.fillStyle = 'rgba(30,24,60,0.95)';
+        b.fillStyle = AR.city2;
         for (let x = x0; x < x1; x += 10 + r() * 12) { const bh = 10 + r() * 35; b.fillRect(x, winBot - bh, 9 + r() * 12, bh); }
         // 창틀
         b.strokeStyle = '#151833'; b.lineWidth = 8; b.strokeRect(x0, winTop, x1 - x0, winBot - winTop);
@@ -183,7 +201,7 @@ window.BB = window.BB || {};
       for (let i = 0; i < 5; i++) {
         const x = 128 + i * 256;
         const lg = b.createLinearGradient(x, 46, x, 520);
-        lg.addColorStop(0, 'rgba(255,244,214,0.22)'); lg.addColorStop(1, 'rgba(255,244,214,0)');
+        lg.addColorStop(0, `rgba(${AR.light},0.22)`); lg.addColorStop(1, `rgba(${AR.light},0)`);
         b.fillStyle = lg; b.beginPath(); b.moveTo(x - 14, 46); b.lineTo(x + 14, 46); b.lineTo(x + 120, 520); b.lineTo(x - 120, 520); b.fill();
         b.fillStyle = '#fff6dc'; rrOn(b, x - 16, 44, 32, 8, 3); b.fill();
       }
@@ -196,34 +214,35 @@ window.BB = window.BB || {};
       }
       // 관중석 벽 + 좌석 줄
       gr = b.createLinearGradient(0, 300, 0, 500);
-      gr.addColorStop(0, '#1b1f3f'); gr.addColorStop(1, '#262c55');
+      gr.addColorStop(0, AR.stand[0]); gr.addColorStop(1, AR.stand[1]);
       b.fillStyle = gr; b.fillRect(0, 300, W, 200);
       b.fillStyle = 'rgba(255,255,255,0.05)'; b.fillRect(0, 300, W, 3);
       for (let row = 0; row < 4; row++) {
         const y = 344 + row * 40, sc = 0.82 + row * 0.07;
         b.fillStyle = '#151936'; b.fillRect(0, y + 8 * sc, W, 30 * sc);
-        b.fillStyle = row % 2 ? '#2f4b9a' : '#35529f';
+        b.fillStyle = row % 2 ? AR.seat[0] : AR.seat[1];
         for (let x = 4 + (row % 2) * 15 * sc; x < W; x += 30 * sc) { rrOn(b, x - 11 * sc, y + 2 * sc, 22 * sc, 14 * sc, 4); b.fill(); }
       }
       // 광고 펜스(패딩 벽) — 전광판 띠는 매 프레임 그림
       gr = b.createLinearGradient(0, 488, 0, 566);
-      gr.addColorStop(0, '#20306b'); gr.addColorStop(1, '#141f4a');
+      gr.addColorStop(0, AR.fence[0]); gr.addColorStop(1, AR.fence[1]);
       b.fillStyle = gr; b.fillRect(0, 488, W, 78);
       b.fillStyle = 'rgba(255,255,255,0.12)'; b.fillRect(0, 488, W, 3);
       for (let x = 0; x < W; x += 160) { b.fillStyle = 'rgba(0,0,0,0.25)'; b.fillRect(x, 488, 3, 78); }
       b.fillStyle = '#0b1230'; b.fillRect(0, 498, W, 44);
       // 바닥(나무)
       gr = b.createLinearGradient(0, 566, 0, H);
-      gr.addColorStop(0, '#b97b42'); gr.addColorStop(0.5, '#d9a15f'); gr.addColorStop(1, '#ebbb7c');
+      gr.addColorStop(0, AR.floor[0]); gr.addColorStop(0.5, AR.floor[1]); gr.addColorStop(1, AR.floor[2]);
       b.fillStyle = gr; b.fillRect(0, 566, W, H - 566);
       // 판자 결
       const r2 = rng(5);
       for (let y = 568, k = 0; y < H; k++) {
         const step = 5 + (y - 566) / 22;
-        b.strokeStyle = 'rgba(110,60,20,0.22)'; b.lineWidth = 1;
-        b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke();
-        b.strokeStyle = 'rgba(110,60,20,0.16)';
-        for (let x = r2() * 120; x < W; x += 90 + r2() * 120) { b.beginPath(); b.moveTo(x, y); b.lineTo(x, y + step); b.stroke(); }
+        b.strokeStyle = `rgba(${AR.grain},0.22)`; b.lineWidth = 1;
+        if (AR.plank) { b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); }
+        b.strokeStyle = `rgba(${AR.grain},0.16)`;
+        if (AR.plank) for (let x = r2() * 120; x < W; x += 90 + r2() * 120) { b.beginPath(); b.moveTo(x, y); b.lineTo(x, y + step); b.stroke(); }
+        else for (let k2 = 0; k2 < 10; k2++) { b.fillStyle = `rgba(${AR.grain},0.12)`; b.fillRect(r2() * W, y + r2() * step, 2, 1.5); } // 아스팔트 알갱이
         b.fillStyle = `rgba(${k % 2 ? '255,230,190' : '120,70,30'},0.05)`; b.fillRect(0, y, W, step);
         y += step;
       }
@@ -231,7 +250,7 @@ window.BB = window.BB || {};
       for (let i = 0; i < 5; i++) {
         const x = 128 + i * 256;
         const rg = b.createRadialGradient(x, 640, 4, x, 640, 150);
-        rg.addColorStop(0, 'rgba(255,248,226,0.28)'); rg.addColorStop(1, 'rgba(255,248,226,0)');
+        rg.addColorStop(0, `rgba(${AR.light},0.28)`); rg.addColorStop(1, `rgba(${AR.light},0)`);
         b.fillStyle = rg; b.save(); b.translate(x, 640); b.scale(1, 0.28); b.translate(-x, -640); b.beginPath(); b.arc(x, 640, 150, 0, TAU); b.fill(); b.restore();
       }
       // 코트 라인
@@ -336,7 +355,7 @@ window.BB = window.BB || {};
     function drawLED() {
       g.save(); rr(6, 500, W - 12, 40, 6); g.clip();
       g.fillStyle = '#081026'; g.fillRect(0, 500, W, 40);
-      let text = '★ HOOP DUEL ★  후프 듀얼  ', col = '#ffb020', speed = 60;
+      let text = AR.led, col = '#ffb020', speed = 60;
       if (fx.led && fx.led.t < 2.4) { text = fx.led.text; col = fx.led.color; speed = 220; }
       g.font = `26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
       const tw = g.measureText(text).width + 40;
@@ -1139,6 +1158,15 @@ window.BB = window.BB || {};
             fx.shake = Math.max(fx.shake, 6);
             break;
           }
+          case 'item': {
+            const IT = BB.ITEMS[e.kind] || {};
+            pop(p.x, p.y + 2.45, `${IT.icon || ''} ${IT.name || ''}`, '#9dffb0');
+            ring(sx(p.x), sy(p.y) - 70, '#7dff8a', 90, 5); A.itemT = 0; A.itemK = e.kind;
+            break;
+          }
+          case 'itemNo': pop(p.x, p.y + 2.3, '지고 있을 때만!', '#ffb84a'); break;
+          case 'guard': pop(p.x, p.y + 2.3, '🛡️ 막음!', '#bfe9ff'); ring(sx(p.x), sy(p.y) - 70, '#bfe9ff', 110, 7); break;
+          case 'slip': pop(p.x, p.y + 2.3, '미끌!', '#ffe14a'); sparks(sx(p.x), FLOOR, 14, ['#ffffff', '#ffe14a', '#9dffb0'], 220); fx.shake = Math.max(fx.shake, 5); break;
           case 'magnetMiss': pop(p.x, p.y + 2.3, '허공…', '#d7b0ff'); break;
           case 'putback': pop(p.x, p.y + 2.4, '풋백!', '#ffd23f'); fx.cheer = Math.max(fx.cheer, 0.8); break;
           case 'stepback': pop(p.x, p.y + 2.1, '스텝백!', '#7dd3ff'); break;
@@ -1305,6 +1333,18 @@ window.BB = window.BB || {};
       drawHead(0, -44, CHARS[look] || CHARS.band, { face: ready ? 'roar' : 'normal', tilt: 0 }, { x: 0, y: 0, facing: 1 }, { ball: { x: 0, y: 1.0 } }, team);
       g.restore();
     }
+    // 아이템 배지: 아이콘 + 충전 링(다 차면 빛남) + 키
+    function itemBadge(x, y, p, key) {
+      const IT = BB.ITEMS[p.item]; if (!IT) return;
+      const ready = p.itemM >= 1;
+      g.fillStyle = 'rgba(8,6,24,0.8)'; circle(x, y, 19); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 4; circle(x, y, 19); g.stroke();
+      g.strokeStyle = ready ? (Math.sin(time * 10) > 0 ? '#7dff8a' : '#ffffff') : '#5fd3ff';
+      if (ready) { g.shadowColor = '#7dff8a'; g.shadowBlur = 12; }
+      g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p.itemM)); g.stroke(); g.shadowBlur = 0;
+      g.globalAlpha = ready ? 1 : 0.55; g.font = `19px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(IT.icon, x, y + 1); g.globalAlpha = 1;
+      if (key && ready) { keycap(x - 11, y + 20, key); }
+    }
     function drawHUD(s, view) {
       const cx = W / 2, top = 8;
       // 점수판 몸체
@@ -1322,6 +1362,7 @@ window.BB = window.BB || {};
         const str = String(s.score[i]).padStart(2, ' ');
         seg(str, bx + 14, top + 22, 42, '#ffc93c');
         emblem(cx + side * 210, top + 44, i, s.players[i].superM, s.players[i].superM >= 1, view.looks[i]);
+        if (s.players[i].item) itemBadge(cx + side * 290, top + 36, s.players[i], view.itemKeys && view.itemKeys[i]);
       }
       // 시계
       g.fillStyle = '#05060f'; rr(cx - 50, top + 14, 100, 40, 8); g.fill();
@@ -1367,7 +1408,7 @@ window.BB = window.BB || {};
             keycap(x + 3, y + 3, k);
             g.fillStyle = '#e8ecff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, x + kw + 9, y + 12.5);
             // 쿨타임: 남은 만큼 칩을 어둡게 덮음
-            const cdk = label === '대시' ? 'dash' : label === '스틸' ? 'steal' : null;
+            const cdk = label === '대시' ? 'dash' : label === '스틸' ? 'steal' : label === '아이템' ? 'item' : null;
             const cd = cdk && view.cdIdx != null ? cooldownOf(s.players[view.cdIdx], cdk) : 0;
             if (cd > 0) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.save(); rr(x, y, w, 24, 12); g.clip(); g.fillRect(x + w * (1 - cd), y, w * cd, 24); g.restore(); }
             x += w + 5;
@@ -1393,6 +1434,7 @@ window.BB = window.BB || {};
     // 쿨타임 남은 비율(0 = 사용 가능)
     function cooldownOf(p, k) {
       const has = (q) => p.perks && p.perks.indexOf(q) >= 0;
+      if (k === 'item') return p.item ? clamp(1 - p.itemM, 0, 1) : 0;
       if (k === 'dash') { const mx = Math.round(C.dashCooldown * (has('quickstep') ? 0.45 : 1) / C.dt); return mx ? clamp(p.dashCD / mx, 0, 1) : 0; }
       const mx = Math.round(C.stealCooldown * (has('pickpocket') ? 0.6 : 1) / C.dt); return mx ? clamp(p.stealCD / mx, 0, 1) : 0;
     }
@@ -1422,6 +1464,12 @@ window.BB = window.BB || {};
       drawBallShadow(s.ball);
       const poses = [0, 1].map((i) => poseOf(s.players[i], i, s, view.looks[i]));
       for (let i = 0; i < 2; i++) drawShadowOf(s.players[i], i, view);
+      for (const t of s.traps || []) { // 미끄럼 왁스
+        const x = sx(t.x), a = Math.min(1, t.t / 30), T2 = TEAMS[s.players[t.owner].team];
+        g.fillStyle = hexA(T2.light, 0.45 * a); g.beginPath(); g.ellipse(x, FLOOR + 6, 30, 8, 0, 0, TAU); g.fill();
+        g.strokeStyle = `rgba(255,255,255,${0.7 * a})`; g.lineWidth = 2; g.stroke();
+        g.fillStyle = `rgba(255,255,255,${0.9 * a})`; starPath(x - 10 + Math.sin(time * 4) * 6, FLOOR + 3, 4, 4, 0.4); g.fill();
+      }
       // 공이 림 근처면 림 앞부분·그물 뒤에 그린다
       const b = s.ball;
       const nearRim = b.holder < 0 && [0, 1].some((h) => Math.abs(b.x - rimXOf(h)) < C.rimR + 0.2 && b.y < C.rimY + 0.15 && b.y > C.rimY - 0.7);
@@ -1435,6 +1483,13 @@ window.BB = window.BB || {};
           g.strokeStyle = 'rgba(120,255,180,0.75)'; g.lineWidth = 4;
           for (let k = 0; k < 3; k++) { const yy = sy(p.y) - 30 - k * 45, a0 = time * 18 + k; g.beginPath(); g.ellipse(sx(p.x), yy, 52 - k * 6, 12, 0, a0, a0 + Math.PI * 1.3); g.stroke(); }
         }
+        // 아이템 효과 표시
+        if (p.guardT > 0) { g.strokeStyle = `rgba(190,235,255,${0.5 + Math.sin(time * 8) * 0.2})`; g.lineWidth = 3; g.fillStyle = 'rgba(160,220,255,0.12)'; g.beginPath(); g.ellipse(sx(p.x), sy(p.y) - 78, 62, 96, 0, 0, TAU); g.fill(); g.stroke(); }
+        if (p.spdT > 0 && Math.random() < 0.7) part({ type: 'line', x: sx(p.x) - (p.facing || 1) * 30, y: sy(p.y) - 10 - Math.random() * 60, vx: -(p.facing || 1) * 260, vy: 0, life: 0.16, size: 14 + Math.random() * 16, color: 'rgba(255,200,120,' });
+        if (p.springT > 0) { g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); for (let k = 0; k <= 12; k++) g.lineTo(sx(p.x) + (k % 2 ? 10 : -10), sy(p.y) + 4 - k * 2); g.stroke(); }
+        if (p.scopeT > 0 || p.scopeOn) { const rx0 = sx(p.x) + (p.facing || 1) * 40, ry0 = sy(p.y) - 150; g.strokeStyle = '#ff5a5a'; g.lineWidth = 2; circle(rx0, ry0, 12); g.stroke(); g.beginPath(); g.moveTo(rx0 - 18, ry0); g.lineTo(rx0 + 18, ry0); g.moveTo(rx0, ry0 - 18); g.lineTo(rx0, ry0 + 18); g.stroke(); }
+        if (p.gloveT > 0 && Math.random() < 0.4) sparks(sx(p.x) + (p.facing || 1) * 34, sy(p.y) - 50, 1, ['#9dffb0', '#ffffff'], 80);
+        if (p.hopeT > 0 && Math.random() < 0.25) part({ type: 'star', x: sx(p.x) + (Math.random() - 0.5) * 60, y: sy(p.y) - 170, vx: (Math.random() - 0.5) * 40, vy: -60, life: 0.8, size: 6, color: '#ffd23f' });
         if (p.fireT > 0) { // 불꽃 손: 몸에 은은한 불빛
           const fg2 = g.createRadialGradient(sx(p.x), sy(p.y) - 80, 10, sx(p.x), sy(p.y) - 80, 110); fg2.addColorStop(0, 'rgba(255,140,40,0.28)'); fg2.addColorStop(1, 'rgba(255,60,0,0)');
           g.fillStyle = fg2; circle(sx(p.x), sy(p.y) - 80, 110); g.fill();
@@ -1617,7 +1672,8 @@ window.BB = window.BB || {};
     return {
       draw, drawIdle, drawPortrait, onEvents,
       reset: () => { fx.banners = []; fx.pops = []; fx.parts = []; fx.rings = []; fx.frozen = [null, null]; fx.trail = []; fx.anim = [newAnim(), newAnim()]; fx.perfectBall = false; fx.superBall = false; fx.fadeIn = 0; fx.led = null; fx.bolts = []; fx.magnetT = null; fx.flash = 0; fx.shake = 0; fx.camFlash = []; },
-      rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, KITS, _fx: fx,
+      rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, KITS, ARENAS, _fx: fx,
+      setArena: (k) => { const n = ARENAS[k] || ARENAS.dusk; if (n !== AR) { AR = n; bg = null; } },
     };
   }
 

@@ -73,10 +73,30 @@ window.BB = window.BB || {};
   // 누르는 순간에만 반응하는 버튼(↑·X·↓·Z·대시)을 계속 누르고 있으면 두 번째부터는 아무 일도 안 일어난다.
   // [버그 수정] 골밑 뒤에서 ↑를 계속 누른 채 멈춰 연장전이 끝나지 않던 문제 → 같은 버튼을 연달아 누르면 한 번 뗀다
   //   (슛 게이지를 모으거나 덩크 중일 때는 계속 눌러야 하므로 그대로 둔다)
-  const EDGE = BTN.UP | BTN.ACT | BTN.DOWN | BTN.SUP | BTN.DASH;
+  const EDGE = BTN.UP | BTN.ACT | BTN.DOWN | BTN.SUP | BTN.DASH | BTN.ITEM;
+  // 아이템을 쓸 만한 상황인지(아이템마다 노리는 순간이 다르다)
+  function wantItem(ai, s) {
+    const i = ai.team, me = s.players[i], op = s.players[1 - i], b = s.ball;
+    if (!me.item || me.itemM < 1 || s.phase !== 'play') return false;
+    if (rnd(ai) > 0.04 * (ai.st.superUse || 1)) return false; // 바로 쓰지 않고 조금 기다렸다가
+    const rx = BB.Sim.rimX(BB.Sim.targetHoop(me.team)), dist = Math.abs(rx - me.x), gap = Math.abs(op.x - me.x);
+    const mine = b.holder === i, theirs = b.holder === 1 - i;
+    switch (me.item) {
+      case 'shoes': return (mine && dist > 3) || (b.holder < 0 && Math.abs(b.x - me.x) > 2.5);
+      case 'scope': return mine && dist > 2.4 && dist < 7 && !me.charging;
+      case 'glove': return theirs && gap < 1.3;
+      case 'pad': return op.superM >= 1 || (mine && gap < 1.2);
+      case 'spring': return (mine && dist < C.dunkRange + 0.6) || (theirs && op.charging && gap < 1.5);
+      case 'battery': return me.superM < 0.6;
+      case 'wax': return theirs && gap > 0.9 && gap < 2.2 && Math.sign(me.x - op.x) === Math.sign(op.vx || 0);
+      case 'megaphone': return s.score[me.team] < s.score[op.team] && mine;
+    }
+    return false;
+  }
   function think(ai, s) {
     const me = s.players[ai.team];
     let out = thinkRaw(ai, s);
+    if (wantItem(ai, s)) out |= BTN.ITEM;
     if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & EDGE);
     ai.mem.last = out;
     return out;
