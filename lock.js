@@ -1,3 +1,6 @@
+// [2026-12-16 변경] 이제 모두에게 열려 있고, '내 컴퓨터 표시'(?selflock=1218)가 남은 브라우저만 LOCK_UNTIL까지 잠가요.
+// 아래 줄은 예전 lock.js가 켜 둔 화면을 풀기 위한 것(예전 파일은 이 파일에서 OPEN_AT 시각을 읽어 가요. 지난 시각이라 바로 열림):
+//   OPEN_AT = Date.parse('2026-12-01T00:00:00+09:00')
 // 시험 기간 운영 중단 잠금 (반딧불 시 lock.js와 같은 방식).
 // 모든 페이지의 <head> 맨 앞에서 불러요. 여는 시각 전이면 게임을 아예 불러오지 않고
 // "운영 중단 공고"만 보여 주고, 여는 시각이 되면 저절로 새로 고쳐서 게임이 열려요.
@@ -9,7 +12,8 @@
 (function () {
   'use strict';
 
-  var OPEN_AT = Date.parse('2026-12-18T13:00:00+09:00'); // 다시 여는 시각 (한국 시간)
+  var LOCK_UNTIL = Date.parse('2026-12-18T13:00:00+09:00'); // 내 컴퓨터를 다시 여는 시각 (한국 시간, 금요일 오후 1시)
+  var OPEN_AT = LOCK_UNTIL;
   var NOTICE_DATE = '2026년 12월 9일';                    // 공고 날짜
   var RELOAD_ALL = 1; // 이 숫자를 올려서 배포하면, 켜 둔 게임 화면이 모두 1분쯤 안에 저절로 새로 고쳐져요 (급한 수정을 바로 퍼뜨릴 때)
   var CHECK_MS = 60 * 1000;                               // 서버를 다시 확인하는 간격
@@ -24,7 +28,7 @@
   if (isDev && !testParam) return;
 
   var SKEW_KEY = 'hd_lock_skew';
-  var REMOTE_KEY = 'hd_lock_remote';     // "내가 가진 OPEN_AT:서버에서 읽은 OPEN_AT"
+  var REMOTE_KEY = 'hd_lock_remote2';    // "내가 가진 LOCK_UNTIL:서버에서 읽은 LOCK_UNTIL"(예전 hd_lock_remote는 안 씀)
   var SEEN_KEY = 'hd_lock_reload_seen';  // 이미 따라서 새로 고친 RELOAD_ALL 숫자
   var LOOP_KEY = 'hd_lock_reload_at';    // 마지막으로 스스로 새로 고친 때 (이 탭만)
   var PASS_KEY = 'hd_lock_pass';         // 이스터에그로 연 기록. 이 창(탭)에만 남고(sessionStorage), 값 = "여는 시각:끝나는 시각"
@@ -73,7 +77,9 @@
   function selfLocked() { return !!load(SELF_KEY); }
   function passed() { return !selfLocked() && now() < passUntil(); }
   function inMatch() { var A = window.BB && window.BB.App; return !!(A && A.screen === 'match'); }
-  var locked = now() < openAt && !passed();
+  // 잠그는 건 내 컴퓨터 표시가 남은 브라우저뿐(다른 사람은 이스터에그 없이 바로 플레이)
+  function mustLock() { return now() < openAt && selfLocked(); }
+  var locked = mustLock();
   var reloading = false;
   var checking = false;
   var lastCheck = 0;
@@ -168,8 +174,8 @@
     paper.appendChild(el('h1', '', '시험 기간 운영 중단 안내'));
     paper.appendChild(el('p', 'el-sub', '🏀 후프 듀얼 (Hoop Duel)'));
     paper.appendChild(el('p', 'el-body',
-      '안녕하세요, 후프 듀얼 플레이어 여러분. 운영자의 시험 기간 동안 후프 듀얼의 운영을 잠시 중단합니다. ' +
-      '이 기간에는 누구도 플레이할 수 없으며, 아래 시각이 되면 자동으로 다시 열립니다.'));
+      '이 컴퓨터는 운영자의 시험 기간 동안 후프 듀얼을 열 수 없도록 잠가 두었어요. ' +
+      '아래 시각이 되면 자동으로 다시 열립니다. 시험 끝나고 만나요!'));
 
     var dl = el('dl');
     function row(k, v) {
@@ -181,7 +187,7 @@
       return dd;
     }
     var period = row('중단 기간', openText() + '까지 (한국 시간)');
-    row('중단 대상', '커리어, 빠른 경기, 온라인 대전, 2인 한 키보드 등 게임 전체');
+    row('잠금 대상', '이 컴퓨터(차단 표시가 남은 브라우저)만 · 다른 사람은 그대로 플레이 가능');
     row('저장 기록', '커리어 레벨·코인·해금·이름은 그대로 남아 있으며, 다시 열리면 이어서 할 수 있습니다.');
     paper.appendChild(dl);
 
@@ -197,8 +203,7 @@
     sign.appendChild(el('b', '', '후프 듀얼 운영자'));
     paper.appendChild(sign);
     wrap.appendChild(paper);
-    junk(wrap, paper);
-    document.body.appendChild(wrap);
+    document.body.appendChild(wrap); // (내 컴퓨터는 이스터에그가 꺼져 있어서 잡동사니는 놓지 않아요)
 
     function tick() {
       var ms = openAt - now();
@@ -311,7 +316,7 @@
       return res.ok ? res.text() : '';
     }).then(function (text) {
       checking = false;
-      var m = /OPEN_AT\s*=\s*Date\.parse\(\s*['"]([^'"]+)['"]/.exec(text);
+      var m = /LOCK_UNTIL\s*=\s*Date\.parse\(\s*['"]([^'"]+)['"]/.exec(text);
       var remote = m ? Date.parse(m[1]) : NaN;
       if (!isNaN(remote)) {
         openAt = remote;
@@ -319,7 +324,7 @@
       }
       var r = /RELOAD_ALL\s*=\s*(\d+)/.exec(text);
       var wanted = r ? Number(r[1]) : 0;
-      var shouldLock = now() < openAt && !passed();
+      var shouldLock = mustLock();
       if (shouldLock !== locked) { if (shouldLock && inMatch()) return; selfReload(shouldLock); return; }
       if (wanted > reloadSeen) {
         reloadSeen = wanted;
@@ -337,7 +342,7 @@
   window.addEventListener('pageshow', soon);
   window.addEventListener('online', soon);
 
-  if (!locked) { if (passed() && now() < openAt) watchPass(); return; } // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
+  if (!locked) return; // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요 // 열려 있으면 게임은 그대로 켜지고, 위의 확인만 뒤에서 계속 돌아요
 
   // 이스터에그로 연 창: 왼쪽 아래 남은 시간 표시, 시간이 끝나면 잠금(경기 중이면 그 경기가 끝난 뒤)
   function watchPass() {
