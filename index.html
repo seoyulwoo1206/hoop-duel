@@ -86,6 +86,15 @@
   .namerow input:focus { outline:none; border-color:var(--gold); }
   .card.home { width:min(760px,92%); }
   .homebtns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 8px; }
+  button.hb.train { grid-column:span 2; background:linear-gradient(180deg,#2f8a5a,#1d5e3c); padding:10px 14px; } button.hb.train b { font-size:22px; }
+  .lessons { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; text-align:left; }
+  button.lesson { padding:10px 12px; text-align:left; position:relative; } button.lesson b { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:19px; display:block; }
+  button.lesson small { display:block; font-weight:400; font-size:12.5px; opacity:0.85; margin-top:3px; line-height:1.35; }
+  button.lesson .st { position:absolute; right:10px; top:9px; font-size:12px; font-weight:900; color:var(--gold); } button.lesson.done { border-color:#7dff8a; } button.lesson.done .st { color:#7dff8a; }
+  #trainHud { position:absolute; left:50%; top:16.5%; transform:translateX(-50%); width:min(720px,70%); text-align:center; pointer-events:none; z-index:5; background:rgba(10,10,34,0.72); border:2px solid rgba(201,207,245,0.6); border-radius:16px; padding:6px 14px 8px; }
+  #trainHud .th-name { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:20px; color:var(--gold); }
+  #trainHud .th-how { font-size:14px; font-weight:700; margin-top:2px; } #trainHud .th-prog { margin-top:4px; font-size:18px; letter-spacing:4px; }
+  #trainHud .th-msg { min-height:20px; font-weight:900; font-size:15px; color:#ffb84a; } #trainHud .th-msg.ok { color:#7dff8a; font-size:18px; }
   button.hb { padding:16px 14px; text-align:left; }
   button.hb b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:26px; }
   button.hb small { display:block; font-weight:400; font-size:13px; opacity:0.85; margin-top:4px; }
@@ -237,6 +246,7 @@
         <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
         <button id="goOnline" class="hb alt"><b>온라인 대전</b><small>방 코드로 친구와 각자 컴퓨터에서</small></button>
         <button id="btnLocal2" class="hb"><b>2인 한 키보드</b><small>한 컴퓨터에서 둘이</small></button>
+        <button id="goTrain" class="hb train"><b>🎓 기술 배우기</b><small id="trainSub">대시·초록 슛·덩크·페이크·크로스오버·스틸·블록·특수기를 하나씩 연습</small></button>
       </div>
       <table class="keys">
         <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
@@ -341,6 +351,26 @@
     </div>
   </div>
 
+  <!-- 기술 배우기 -->
+  <div id="train" class="overlay hidden">
+    <div class="card wide">
+      <div class="topline"><button class="back" data-go="menu">← 처음으로</button><h2>🎓 기술 배우기</h2><span class="dim" id="trainInfo"></span></div>
+      <div class="lessons" id="lessonList"></div>
+    </div>
+  </div>
+  <div id="trainEnd" class="overlay hidden">
+    <div class="card result">
+      <div class="big" id="trainEndTitle">완료!</div>
+      <div id="trainEndDetail"></div>
+      <div class="row" style="margin-top:14px">
+        <button id="btnTrainNext" class="primary">다음 기술 (Enter)</button>
+        <button id="btnTrainAgain">한 번 더</button>
+        <button id="btnTrainList">목록 (Esc)</button>
+      </div>
+    </div>
+  </div>
+  <div id="trainHud" class="hidden"><div class="th-name" id="thName"></div><div class="th-how" id="thHow"></div><div class="th-prog" id="thProg"></div><div class="th-msg" id="thMsg"></div></div>
+
   <div id="pause" class="overlay hidden">
     <div class="card">
       <div class="big">일시정지</div>
@@ -376,18 +406,19 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=9"></script>
-<script src="src/sim.js?v=9"></script>
-<script src="src/ai.js?v=9"></script>
-<script src="src/career.js?v=9"></script>
-<script src="src/netcode.js?v=9"></script>
-<script src="src/online.js?v=9"></script>
-<script src="src/input.js?v=9"></script>
-<script src="src/audio.js?v=9"></script>
-<script src="src/render.js?v=9"></script>
-<script src="src/screens.js?v=9"></script>
-<script src="src/careerui.js?v=9"></script>
-<script src="src/dev.js?v=9"></script>
-<script src="src/main.js?v=9"></script>
+<script src="src/config.js?v=10"></script>
+<script src="src/sim.js?v=10"></script>
+<script src="src/ai.js?v=10"></script>
+<script src="src/career.js?v=10"></script>
+<script src="src/netcode.js?v=10"></script>
+<script src="src/online.js?v=10"></script>
+<script src="src/input.js?v=10"></script>
+<script src="src/audio.js?v=10"></script>
+<script src="src/render.js?v=10"></script>
+<script src="src/train.js?v=10"></script>
+<script src="src/screens.js?v=10"></script>
+<script src="src/careerui.js?v=10"></script>
+<script src="src/dev.js?v=10"></script>
+<script src="src/main.js?v=10"></script>
 </body>
 </html>
