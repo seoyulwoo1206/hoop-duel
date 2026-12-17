@@ -216,6 +216,7 @@
   .cbody button.mini { padding:5px 10px; font-size:12px; }
   .gear { display:grid; grid-template-columns: 1.1fr 1fr; gap:14px; }
   .rstars { text-align:center; } .newstar { color:var(--gold); font-weight:900; }
+  .rs-line { margin-top:2px; font-size:15px; } .rs-sum { display:flex; justify-content:space-between; gap:12px; margin:6px auto 4px; max-width:440px; padding:5px 12px; border-radius:10px; background:rgba(255,210,63,0.1); border:1px solid rgba(255,210,63,0.35); font-size:13px; }
   .rrank { text-align:center; font-size:16px; margin:4px 0; } .rrank .up { color:#7dff8a; font-weight:900; } .rrank .down { color:#ff8a8a; font-weight:900; }
   .rdaily { margin-top:6px; font-size:11px; display:flex; flex-wrap:wrap; gap:4px; } .rdaily span { background:#1a1d48; padding:2px 6px; border-radius:6px; } .rdaily .ok { color:#7dff8a; }
   /* 온라인 */
@@ -391,6 +392,7 @@
       <div id="resultScore">0 : 0</div>
       <div id="resultDetail"></div>
       <div class="row" style="margin-top:14px" id="resultBtns">
+        <button id="btnNextStage" class="primary hidden">다음 도장 (Enter)</button>
         <button id="btnAgain" class="primary">다시 하기 (Enter)</button>
         <button id="btnHL" class="alt hidden">명장면</button>
         <button id="btnHLFull" class="alt hidden">풀 하이라이트</button>
@@ -409,19 +411,19 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=15"></script>
-<script src="src/sim.js?v=15"></script>
-<script src="src/ai.js?v=15"></script>
-<script src="src/career.js?v=15"></script>
-<script src="src/netcode.js?v=15"></script>
-<script src="src/online.js?v=15"></script>
-<script src="src/input.js?v=15"></script>
-<script src="src/audio.js?v=15"></script>
-<script src="src/render.js?v=15"></script>
-<script src="src/train.js?v=15"></script>
-<script src="src/screens.js?v=15"></script>
-<script src="src/careerui.js?v=15"></script>
-<script src="src/dev.js?v=15"></script>
-<script src="src/main.js?v=15"></script>
+<script src="src/config.js?v=16"></script>
+<script src="src/sim.js?v=16"></script>
+<script src="src/ai.js?v=16"></script>
+<script src="src/career.js?v=16"></script>
+<script src="src/netcode.js?v=16"></script>
+<script src="src/online.js?v=16"></script>
+<script src="src/input.js?v=16"></script>
+<script src="src/audio.js?v=16"></script>
+<script src="src/render.js?v=16"></script>
+<script src="src/train.js?v=16"></script>
+<script src="src/screens.js?v=16"></script>
+<script src="src/careerui.js?v=16"></script>
+<script src="src/dev.js?v=16"></script>
+<script src="src/main.js?v=16"></script>
 </body>
 </html>

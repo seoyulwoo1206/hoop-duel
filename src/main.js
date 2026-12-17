@@ -273,8 +273,13 @@ window.BB = window.BB || {};
       app.report = CR.finish(app.careerOpp, m, app.careerGoals);
       $('resultTitle').textContent = win === 0 ? '승리!' : '패배';
       detail.innerHTML = BB.Screens.careerResultHTML(app.report);
-      btns.again.textContent = '커리어로 (Enter)'; btns.menu.textContent = app.careerOpp.kind === 'rank' ? '다음 랭크전' : '다시 도전';
+      app.nextPlay = app.careerOpp.kind === 'rank' ? null : CR.nextPlay(app.careerOpp.id);
+      const nb = $('btnNextStage'); nb.classList.toggle('hidden', !app.nextPlay);
+      if (app.nextPlay) nb.textContent = `▶ ${app.nextPlay.why}: ${app.nextPlay.stage.title} (Enter)`;
+      btns.again.textContent = app.nextPlay ? '커리어로 (Esc)' : '커리어로 (Enter)'; btns.again.classList.toggle('primary', !app.nextPlay);
+      btns.menu.textContent = app.careerOpp.kind === 'rank' ? '다음 랭크전' : '다시 도전';
     } else if (app.mode === 'online') {
+      $('btnNextStage').classList.add('hidden');
       const me = app.cfg.me;
       $('resultTitle').textContent = win === me ? '승리!' : '패배';
       detail.innerHTML = `<div class="dim" style="text-align:center">상대: ${app.online.peer ? esc(app.online.peer.name) : ''} · 재대전은 둘 다 누르면 시작해요</div>`;
@@ -282,6 +287,7 @@ window.BB = window.BB || {};
       // (재대전 표시는 beginOnline에서만 초기화: 상대의 '재대전'이 결과 화면보다 먼저 와도 잃지 않게)
       if (app.online.peerAgain) detail.innerHTML += '<div style="text-align:center;color:#ffd23f">상대가 재대전을 원해요!</div>';
     } else {
+      $('btnNextStage').classList.add('hidden'); btns.again.classList.add('primary');
       $('resultTitle').textContent = app.mode === 'local2' ? `${win === 0 ? '1P' : '2P'} 승리!` : (win === 0 ? '승리!' : '패배');
       btns.again.textContent = '다시 하기 (Enter)'; btns.menu.textContent = '나가기 (Esc)';
     }
@@ -340,6 +346,7 @@ window.BB = window.BB || {};
   $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') careerStart(app.careerOpp.kind === 'rank' ? app.careerOpp : CR.stageById(app.careerOpp.id)); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
+  $('btnNextStage').addEventListener('click', () => { if (app.nextPlay) careerStart(app.nextPlay.stage); });
   $('btnMenu2').addEventListener('click', resultOther);
   $('btnHL').addEventListener('click', () => playHighlights('best'));
   $('btnHLFull').addEventListener('click', () => playHighlights('full'));
@@ -466,7 +473,7 @@ window.BB = window.BB || {};
     if (e.code === 'F2') { e.preventDefault(); app.debug = !app.debug; }
     if (e.code === 'F3') { e.preventDefault(); $('tuning').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { BB.Audio.toggle(); $('btnSound').classList.toggle('off', BB.Audio.muted); }
-    if (e.code === 'Enter' && app.screen === 'result' && app.mode !== 'online') resultAgain();
+    if (e.code === 'Enter' && app.screen === 'result' && app.mode !== 'online') { if (app.mode === 'career' && app.nextPlay) careerStart(app.nextPlay.stage); else resultAgain(); }
     if (app.screen === 'demo') { if (e.code === 'Enter' || e.code === 'Space') { endDemo(); e.preventDefault(); } else if (e.code === 'KeyR') demoRestart(); else if (e.code === 'Escape') go('train'); return; }
     if (app.screen === 'match' && app.mode === 'train' && e.code === 'KeyR' && !app.paused) startDemo();
     if (app.screen === 'trainEnd') { if (e.code === 'Enter') trainNext(); else if (e.code === 'Escape') go('train'); }
