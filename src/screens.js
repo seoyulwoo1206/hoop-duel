@@ -17,7 +17,7 @@ window.BB = window.BB || {};
   const SUPER_UNLOCK_TEXT = { rainbow: 'Lv 8 달성', thunder: '동네 코트 관장', freeze: '네온 시티 관장', tornado: '지역 대회 관장', magnet: 'Lv 18 달성', fire: '챔피언십 관장' };
   let R = null;
 
-  function portraits(root) { (root || document).querySelectorAll('canvas[data-look]').forEach((cv) => R.drawPortrait(cv, cv.dataset.look, +cv.dataset.team)); }
+  function portraits(root) { (root || document).querySelectorAll('canvas[data-look]').forEach((cv) => R.drawPortrait(cv, cv.dataset.look, +cv.dataset.team, cv.dataset.kit || null, cv.dataset.face || null)); }
 
   // 선수 고르기 버튼들. opts: { all, selected, onPick, onBuy, coins }
   function charPicker(box, opts) {

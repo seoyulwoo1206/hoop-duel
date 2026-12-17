@@ -59,6 +59,8 @@ window.BB = window.BB || {};
     kai:  { name: '카이', skin: '#e0ad7e', shade: '#c08a5c', hair: '#4a2a18', hairHi: '#8a5a38', style: 'long', band: '#3bd1ff', beard: 'stubble', brow: '#4a2a18', eye: '#4a6a3a', nose: 'long', face: 'long', h: 1.02, w: 0.98, num: '8' },
     yuna: { name: '유나', skin: '#f6d2b0', shade: '#dcae88', hair: '#2a1a14', hairHi: '#6a4434', style: 'ponytail', lashes: true, band: '#ff5d8f', brow: '#2a1a14', eye: '#3b2414', nose: 'small', face: 'round', h: 0.96, w: 0.9, num: '9' },
   };
+  // 스토리 전용(경기에는 안 나옴): 동네 농구 교실 오 코치
+  CHARS.coach = { name: '오 코치', skin: '#e6b487', shade: '#c48f62', hair: '#8e8e8e', hairHi: '#c4c4c4', style: 'short', band: '#ff7a1a', beard: 'stubble', brow: '#6e6e6e', eye: '#3b2414', nose: 'round', face: 'square', h: 1, w: 1.04, num: '' };
   // 예전 이름 호환
   CHARS.band = CHARS.jun; CHARS.goggles = CHARS.max; CHARS.mohawk = CHARS.dre; CHARS.band2 = CHARS.kofi;
   const ROSTER = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna', 'sol', 'zion', 'mina', 'kai'];
@@ -78,6 +80,8 @@ window.BB = window.BB || {};
   const ARENAS = (BB.ARENAS = {
     dusk: { name: '노을 체육관', led: '★ HOOP DUEL ★  후프 듀얼  ', wall: ['#1d2146', '#3a3f6e'], sky: ['#5b4b9a', '#d9718a', '#ffb36b'], city: 'rgba(40,30,80,0.85)', city2: 'rgba(30,24,60,0.95)', win: 'rgba(255,214,140,0.55)', stand: ['#1b1f3f', '#262c55'], seat: ['#2f4b9a', '#35529f'], fence: ['#20306b', '#141f4a'], floor: ['#b97b42', '#d9a15f', '#ebbb7c'], grain: '110,60,20', plank: true, light: '255,244,214' },
     street: { name: '동네 코트', led: '★ 동네 코트 ★  오늘도 한 판!  ', wall: ['#6e3426', '#8f4532'], sky: ['#4fa8ff', '#9fd8ff', '#e8f7ff'], city: 'rgba(46,110,70,0.85)', city2: 'rgba(30,86,52,0.95)', win: 'rgba(255,255,255,0.2)', stand: ['#4a2a20', '#5a3326'], seat: ['#c05a3a', '#d06a48'], fence: ['#2f7a4a', '#22603a'], floor: ['#5a5f6b', '#6c717d', '#7d8290'], grain: '20,20,30', plank: false, light: '255,255,230', brick: true },
+    school: { name: '학교 체육관', led: '★ 교내 리그 ★  SCHOOL LEAGUE  ', wall: ['#2f4f7a', '#46689a'], sky: ['#8fc8ff', '#cfe8ff', '#f4fbff'], city: 'rgba(60,90,130,0.55)', city2: 'rgba(44,70,108,0.7)', win: 'rgba(255,255,255,0.55)', stand: ['#5a4632', '#6e5640'], seat: ['#d0a050', '#e0b260'], fence: ['#2f5f9a', '#22487a'], floor: ['#c98a48', '#dca262', '#efc084'], grain: '120,70,25', plank: true, light: '255,252,240' },
+    beach: { name: '해변 코트', led: '★ BEACH CUP ★  해변 컵  ', wall: ['#0f6a8a', '#1a88a8'], sky: ['#2a8fe0', '#8fd8ff', '#ffe2a8'], city: 'rgba(20,110,150,0.75)', city2: 'rgba(12,86,120,0.85)', win: 'rgba(255,250,210,0.5)', stand: ['#c8a46a', '#d8b47a'], seat: ['#ff7a5a', '#ff9070'], fence: ['#1a9ab0', '#0f7a8e'], floor: ['#2f86b8', '#3a98ca', '#4aa8d8'], grain: '10,40,70', plank: false, light: '255,250,225' },
     city: { name: '네온 시티', led: '★ CITY LEAGUE ★  시티 리그  ', wall: ['#0d0a24', '#1d1540'], sky: ['#0b0626', '#2a0f4f', '#6a1f6f'], city: 'rgba(10,8,30,0.95)', city2: 'rgba(6,4,20,0.98)', win: 'rgba(255,90,220,0.7)', stand: ['#120d2c', '#1c1540'], seat: ['#6a2bbf', '#7b3cd0'], fence: ['#2a0f4f', '#160830'], floor: ['#3b2b5a', '#4d3a70', '#5e4a85'], grain: '200,120,255', plank: true, light: '255,140,240' },
     region: { name: '지역 체육관', led: '★ 지역 대회 ★  REGIONAL  ', wall: ['#a8946a', '#c9b48a'], sky: ['#bfe3ff', '#e6f4ff', '#ffffff'], city: 'rgba(110,140,160,0.6)', city2: 'rgba(90,120,140,0.7)', win: 'rgba(255,255,255,0.45)', stand: ['#7a5a30', '#8a6a3a'], seat: ['#2f8a5a', '#3aa06a'], fence: ['#2c5a8a', '#1e4570'], floor: ['#d9a45a', '#e8bb72', '#f3cd8c'], grain: '130,80,30', plank: true, light: '255,250,235' },
     nation: { name: '돔 스타디움', led: '★ 전국 대회 ★  NATIONALS  ', wall: ['#0e2a4a', '#1d4a7a'], sky: ['#1b3a6a', '#3a6aa8', '#8ec0ff'], city: 'rgba(10,30,60,0.85)', city2: 'rgba(6,22,46,0.95)', win: 'rgba(160,220,255,0.6)', stand: ['#0c2240', '#13325a'], seat: ['#1f6fd0', '#2a80e0'], fence: ['#0f3a7a', '#0a2a5c'], floor: ['#8a5a32', '#a8723f', '#c48a50'], grain: '80,40,15', plank: true, light: '220,240,255' },
@@ -1935,7 +1939,7 @@ window.BB = window.BB || {};
     }
 
     // 메뉴 카드용 초상화
-    function drawPortrait(cv, look, team, kit) {
+    function drawPortrait(cv, look, team, kit, face) {
       const prev = g; g = cv.getContext('2d');
       const w = cv.width, h = cv.height;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
@@ -1948,7 +1952,7 @@ window.BB = window.BB || {};
       g.fillStyle = jg; g.fill(); g.strokeStyle = OUT; g.lineWidth = 3; g.stroke();
       g.strokeStyle = T.trim; g.lineWidth = 4; g.beginPath(); g.moveTo(-14, -55); g.lineTo(2, -36); g.lineTo(16, -55); g.stroke();
       g.save(); g.scale(1.25, 1.25);
-      drawHead(0, -70, CHARS[look] || CHARS.band, { face: 'smirk', tilt: 0 }, { x: 0, y: 0, facing: 1 }, { ball: { x: 0.25, y: 1.2 } }, 0);
+      drawHead(0, -70, CHARS[look] || CHARS.band, { face: face || 'smirk', tilt: 0 }, { x: 0, y: 0, facing: 1 }, { ball: { x: 0.25, y: 1.2 } }, 0);
       g.restore();
       g = prev;
     }

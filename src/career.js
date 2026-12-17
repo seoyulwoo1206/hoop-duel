@@ -11,66 +11,102 @@ window.BB = window.BB || {};
 (function () {
   const KEY = 'hd_career_v2', OLD_KEY = 'hd_career_v1';
 
-  // ── 도장 지도: 지역(챕터) 6곳 × 도장 5곳(마지막은 관장) ──────────────
+  // ── 도장 지도: 지역(장) 8곳 × 도장 7곳(마지막은 관장) ──────────────
   // 관장에게 도전하려면 그 지역에서 별을 BOSS_STARS개 모아야 한다. 관장을 이기면 다음 지역이 열린다.
-  const BOSS_STARS = 7;
+  const BOSS_STARS = 10;
+  // [사용자 피드백 2026-12-17] "커리어 좀 더 많이 + 스토리 형식" → 지역 8곳 × 도장 7곳(마지막은 관장), 장마다 이야기(story.js)
+  //  도장 id는 저장과 이어지도록 n(예전 번호)을 그대로 쓴다. 새로 넣은 도장은 6·7번, 새 지역은 1~7번(관장 7번).
   const CHAPTERS = [
-    { id: 'street', name: '동네 코트', arena: 'street', icon: '🏘️', desc: '길거리 농구의 시작. 놀이터와 골목의 고수들.',
+    { id: 'street', name: '동네 코트', arena: 'street', icon: '🏘️', desc: '7번 코트에서 시작하는 길거리 농구. 놀이터와 골목의 고수들.',
       reward: { coins: 120, tokens: 3, super: 'thunder' },
       stages: [
-        { char: 'tae', style: 'slasher', level: 'rookie', title: '놀이터 꼬마' },
-        { char: 'yuna', style: 'shooter', level: 'rookie', title: '줄넘기 저격수' },
-        { char: 'jun', style: 'lockdown', level: 'easy', title: '골목 수비수' },
-        { char: 'leo', style: 'trickster', level: 'easy', title: '편의점 앞 마술사' },
-        { char: 'kofi', style: 'lockdown', level: 'easy', perks: ['pickpocket'], title: '동네 관장 코피', boss: true },
+        { n: 1, char: 'tae', style: 'slasher', level: 'rookie', title: '놀이터 꼬마' },
+        { n: 2, char: 'yuna', style: 'shooter', level: 'rookie', title: '줄넘기 저격수' },
+        { n: 3, char: 'ray', style: 'lockdown', level: 'easy', title: '골목 수비수' },
+        { n: 4, char: 'leo', style: 'trickster', level: 'easy', title: '편의점 앞 마술사' },
+        { n: 6, char: 'max', style: 'shooter', level: 'easy', title: '이사 온 슈터' },
+        { n: 7, char: 'dre', style: 'slasher', level: 'easy', perks: ['quickstep'], title: '배달 덩커' },
+        { n: 5, char: 'kofi', style: 'lockdown', level: 'easy', perks: ['pickpocket'], title: '동네 관장 코피', boss: true },
+      ] },
+    { id: 'school', name: '학교 체육관', arena: 'school', icon: '🏫', desc: '교내 리그. 기본기 탄탄한 농구부와 각 동아리 에이스들.',
+      reward: { coins: 140, tokens: 3, perk: 'quickstep' },
+      stages: [
+        { n: 1, char: 'tae', style: 'big', level: 'easy', perks: ['rebound'], title: '농구부 막내' },
+        { n: 2, char: 'yuna', style: 'shooter', level: 'easy', perks: ['clutch'], title: '방송부 저격수' },
+        { n: 3, char: 'kai', style: 'slasher', level: 'easy', title: '육상부 에이스' },
+        { n: 4, char: 'mina', style: 'trickster', level: 'normal', title: '댄스부 마술사' },
+        { n: 5, char: 'max', style: 'shooter', level: 'normal', perks: ['fake'], title: '전학생 슈터' },
+        { n: 6, char: 'ray', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '농구부 부주장' },
+        { n: 7, char: 'sol', style: 'big', level: 'normal', perks: ['putback', 'wall'], item: 'pad', title: '농구부 주장 솔', boss: true },
       ] },
     { id: 'city', name: '네온 시티', arena: 'city', icon: '🏙️', desc: '밤거리 리그. 능력 카드를 쓰는 상대가 나온다.',
       reward: { coins: 160, tokens: 4, super: 'freeze' },
       stages: [
-        { char: 'max', style: 'shooter', level: 'easy', perks: ['clutch'], title: '네온 슈터' },
-        { char: 'dre', style: 'slasher', level: 'normal', title: '지하철 덩커' },
-        { char: 'mina', style: 'trickster', level: 'normal', perks: ['ankle'], title: '골목 마술사' },
-        { char: 'ray', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '손이 빠른 녀석' },
-        { char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], item: 'shoes', title: '시티 관장 드레', boss: true },
+        { n: 1, char: 'max', style: 'shooter', level: 'easy', perks: ['clutch'], title: '네온 슈터' },
+        { n: 2, char: 'dre', style: 'slasher', level: 'normal', title: '지하철 덩커' },
+        { n: 3, char: 'mina', style: 'trickster', level: 'normal', perks: ['ankle'], title: '골목 마술사' },
+        { n: 4, char: 'ray', style: 'lockdown', level: 'normal', perks: ['pickpocket'], title: '손이 빠른 녀석' },
+        { n: 6, char: 'leo', style: 'slasher', level: 'normal', perks: ['quickstep'], item: 'shoes', title: '오토바이 배달왕' },
+        { n: 7, char: 'zion', style: 'trickster', level: 'normal', perks: ['stepback'], title: '후드 쓴 녀석' },
+        { n: 5, char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], item: 'shoes', title: '시티 관장 드레', boss: true },
       ] },
-    { id: 'region', name: '지역 대회', arena: 'region', icon: '🏫', desc: '체육관 토너먼트. 상대가 아이템을 쓰기 시작한다.',
+    { id: 'region', name: '지역 대회', arena: 'region', icon: '🏆', desc: '체육관 토너먼트. 상대가 아이템을 쓰기 시작한다.',
       reward: { coins: 200, tokens: 5, super: 'tornado' },
       stages: [
-        { char: 'sol', style: 'big', level: 'normal', perks: ['putback'], title: '골밑 신입' },
-        { char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
-        { char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], item: 'glove', title: '4강 · 골밑 장벽' },
-        { char: 'zion', style: 'trickster', level: 'hard', perks: ['stepback'], title: '결승 · 스텝백 장인' },
-        { char: 'leo', style: 'slasher', level: 'hard', perks: ['dunker', 'ankle'], item: 'spring', title: '지역 관장 레오', boss: true },
+        { n: 6, char: 'yuna', style: 'shooter', level: 'normal', perks: ['battery'], title: '예선 · 3점 대회 우승자' },
+        { n: 7, char: 'kai', style: 'slasher', level: 'hard', perks: ['quickstep'], title: '예선 결승 · 질주 본능' },
+        { n: 1, char: 'sol', style: 'big', level: 'normal', perks: ['putback'], title: '16강 · 골밑 신입' },
+        { n: 2, char: 'max', style: 'shooter', level: 'hard', perks: ['fake'], title: '8강 · 페이크 슈터' },
+        { n: 3, char: 'kofi', style: 'lockdown', level: 'hard', perks: ['wall', 'rebound'], item: 'glove', title: '4강 · 골밑 장벽' },
+        { n: 4, char: 'zion', style: 'trickster', level: 'hard', perks: ['stepback'], title: '결승 · 스텝백 장인' },
+        { n: 5, char: 'leo', style: 'slasher', level: 'hard', perks: ['dunker', 'ankle'], item: 'spring', title: '지역 관장 레오', boss: true },
+      ] },
+    { id: 'beach', name: '해변 컵', arena: 'beach', icon: '🏖️', desc: '파도 옆 모래 코트. 아이템 싸움이 치열하다.',
+      reward: { coins: 230, tokens: 5, perk: 'ankle' },
+      stages: [
+        { n: 1, char: 'ray', style: 'lockdown', level: 'hard', perks: ['pickpocket'], item: 'glove', title: '라이프가드' },
+        { n: 2, char: 'yuna', style: 'shooter', level: 'hard', perks: ['clutch'], item: 'scope', title: '노을 저격수' },
+        { n: 3, char: 'dre', style: 'slasher', level: 'hard', perks: ['dunker'], item: 'spring', title: '모래밭 덩커' },
+        { n: 4, char: 'mina', style: 'trickster', level: 'hard', perks: ['ankle'], item: 'wax', title: '파도 스텝' },
+        { n: 5, char: 'sol', style: 'big', level: 'hard', perks: ['putback', 'rebound'], item: 'pad', title: '구조대 센터' },
+        { n: 6, char: 'max', style: 'shooter', level: 'hard', perks: ['fake', 'clutch'], item: 'scope', title: '선글라스 슈터' },
+        { n: 7, char: 'kai', style: 'slasher', level: 'pro', perks: ['quickstep', 'tough'], item: 'shoes', super: 'thunder', title: '해변의 왕 카이', boss: true },
       ] },
     { id: 'nation', name: '전국 대회', arena: 'nation', icon: '🏟️', desc: '돔 스타디움. 카드·아이템 조합이 본격적이다.',
       reward: { coins: 260, tokens: 6, kit: 'royal' },
       stages: [
-        { char: 'kai', style: 'slasher', level: 'hard', perks: ['tough', 'quickstep'], item: 'shoes', title: '서핑 스피드스터' },
-        { char: 'yuna', style: 'shooter', level: 'hard', perks: ['clutch', 'battery'], item: 'scope', title: '클러치 퀸' },
-        { char: 'sol', style: 'big', level: 'hard', perks: ['putback', 'wall'], item: 'pad', title: '철벽 센터' },
-        { char: 'ray', style: 'lockdown', level: 'hard', perks: ['pickpocket', 'wall'], item: 'wax', title: '수비의 신' },
-        { char: 'mina', style: 'trickster', level: 'pro', perks: ['stepback', 'ankle'], item: 'megaphone', super: 'magnet', title: '전국 관장 미나', boss: true },
+        { n: 1, char: 'kai', style: 'slasher', level: 'hard', perks: ['tough', 'quickstep'], item: 'shoes', title: '서핑 스피드스터' },
+        { n: 2, char: 'yuna', style: 'shooter', level: 'hard', perks: ['clutch', 'battery'], item: 'scope', title: '클러치 퀸' },
+        { n: 3, char: 'sol', style: 'big', level: 'hard', perks: ['putback', 'wall'], item: 'pad', title: '철벽 센터' },
+        { n: 4, char: 'ray', style: 'lockdown', level: 'hard', perks: ['pickpocket', 'wall'], item: 'wax', title: '수비의 신' },
+        { n: 6, char: 'leo', style: 'slasher', level: 'pro', perks: ['dunker', 'ankle'], item: 'spring', title: '지역 대표 레오' },
+        { n: 7, char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], item: 'scope', title: 'AXIS 에이스 시온' },
+        { n: 5, char: 'mina', style: 'trickster', level: 'pro', perks: ['stepback', 'ankle'], item: 'megaphone', super: 'magnet', title: '전국 관장 미나', boss: true },
       ] },
-    { id: 'champ', name: '챔피언십', arena: 'champ', icon: '🏆', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
+    { id: 'champ', name: '챔피언십', arena: 'champ', icon: '🥇', desc: '최고의 무대. 프로급 상대들, 마지막은 전설.',
       reward: { coins: 400, tokens: 8, super: 'fire' },
       stages: [
-        { char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'quickstep'], item: 'spring', title: '덩크왕' },
-        { char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], item: 'scope', super: 'fire', title: '불꽃 마술사' },
-        { char: 'kofi', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'tough'], item: 'glove', title: '스틸 머신' },
-        { char: 'max', style: 'shooter', level: 'pro', perks: ['clutch', 'fake'], item: 'scope', title: '장거리 포' },
-        { char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], item: 'battery', title: '전설의 7번 준호', boss: true },
+        { n: 1, char: 'dre', style: 'slasher', level: 'pro', perks: ['dunker', 'quickstep'], item: 'spring', title: '덩크왕' },
+        { n: 2, char: 'zion', style: 'trickster', level: 'pro', perks: ['stepback', 'fake'], item: 'scope', super: 'fire', title: '불꽃 마술사' },
+        { n: 3, char: 'kofi', style: 'lockdown', level: 'pro', perks: ['pickpocket', 'tough'], item: 'glove', title: '스틸 머신' },
+        { n: 4, char: 'max', style: 'shooter', level: 'pro', perks: ['clutch', 'fake'], item: 'scope', title: '장거리 포' },
+        { n: 6, char: 'sol', style: 'big', level: 'pro', perks: ['putback', 'wall', 'rebound'], item: 'pad', title: '골밑의 산' },
+        { n: 7, char: 'yuna', style: 'shooter', level: 'pro', perks: ['clutch', 'battery'], item: 'scope', title: '무결점 슈터' },
+        { n: 5, char: 'jun', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], item: 'battery', title: '전설의 7번 준호', boss: true },
       ] },
     { id: 'world', name: '월드 투어', arena: 'world', icon: '🌍', desc: '챔피언의 다음 무대. 전설급 상대들이 모든 것을 쓴다.',
       reward: { coins: 600, tokens: 12, kit: 'gold' },
       stages: [
-        { char: 'kai', style: 'slasher', level: 'legend', perks: ['tough', 'quickstep'], super: 'tornado', item: 'shoes', kit: 'mint', title: '월드 스피드스터' },
-        { char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], item: 'pad', kit: 'lava', title: '월드 센터' },
-        { char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], super: 'magnet', item: 'wax', kit: 'royal', title: '자석 마술사' },
-        { char: 'leo', style: 'slasher', level: 'legend', perks: ['dunker', 'ankle', 'tough'], item: 'spring', kit: 'street', title: '발목 사냥꾼' },
-        { char: 'zion', style: 'shooter', level: 'genius', perks: ['clutch', 'fake', 'tough'], super: 'fire', item: 'scope', kit: 'night', title: '월드 챔피언 시온(학습형)', boss: true },
+        { n: 1, char: 'kai', style: 'slasher', level: 'legend', perks: ['tough', 'quickstep'], super: 'tornado', item: 'shoes', kit: 'mint', title: '월드 스피드스터' },
+        { n: 2, char: 'sol', style: 'big', level: 'legend', perks: ['putback', 'rebound', 'wall'], item: 'pad', kit: 'lava', title: '월드 센터' },
+        { n: 3, char: 'mina', style: 'trickster', level: 'legend', perks: ['stepback', 'ankle', 'battery'], super: 'magnet', item: 'wax', kit: 'royal', title: '자석 마술사' },
+        { n: 4, char: 'leo', style: 'slasher', level: 'legend', perks: ['dunker', 'ankle', 'tough'], item: 'spring', kit: 'street', title: '발목 사냥꾼' },
+        { n: 6, char: 'dre', style: 'slasher', level: 'legend', perks: ['dunker', 'tough', 'quickstep'], item: 'spring', kit: 'lava', title: '하늘을 나는 드레' },
+        { n: 7, char: 'max', style: 'shooter', level: 'legend', perks: ['clutch', 'fake', 'battery'], item: 'scope', kit: 'night', title: '월드 3점왕 맥스' },
+        { n: 5, char: 'zion', style: 'shooter', level: 'genius', perks: ['clutch', 'fake', 'tough'], super: 'fire', item: 'scope', kit: 'night', title: '월드 챔피언 시온(학습형)', boss: true },
       ] },
   ];
-  CHAPTERS.forEach((ch, ci) => ch.stages.forEach((st, si) => Object.assign(st, { id: `${ch.id}-${si + 1}`, ci, si, perks: st.perks || [] })));
+  CHAPTERS.forEach((ch, ci) => ch.stages.forEach((st, si) => Object.assign(st, { id: `${ch.id}-${st.n}`, ci, si, perks: st.perks || [] })));
   const ALL_STAGES = [].concat(...CHAPTERS.map((c) => c.stages));
   const stageById = (id) => ALL_STAGES.find((s) => s.id === id);
   const ITEM_LV_OPP = (lv) => ({ rookie: 1, easy: 1, normal: 1, hard: 2, pro: 2, legend: 3, genius: 3 }[lv] || 1);
@@ -192,7 +228,7 @@ window.BB = window.BB || {};
     { id: 'perfect', t: '퍼펙트 슛', icon: '✨', stat: 'perfect', tiers: [20, 80, 250, 600] },
     { id: 'superScore', t: '특수기 득점', icon: '☄️', stat: 'superScore', tiers: [3, 15, 50] },
     { id: 'items', t: '아이템 사용', icon: '🎒', stat: 'items', tiers: [10, 50, 150] },
-    { id: 'stars', t: '도장 별', icon: '⭐', stat: 'starsTotal', tiers: [10, 30, 60, 90] },
+    { id: 'stars', t: '도장 별', icon: '⭐', stat: 'starsTotal', tiers: [10, 30, 60, 100, 168] },
     { id: 'rankWins', t: '랭크전 승리', icon: '🏅', stat: 'rankWins', tiers: [5, 25, 80, 200] },
     { id: 'comebacks', t: '역전승(5점 차)', icon: '🔥', stat: 'comebacks', tiers: [1, 5, 20] },
     { id: 'attend', t: '출석', icon: '📅', stat: 'attendDays', tiers: [7, 30, 60] },
@@ -219,6 +255,7 @@ window.BB = window.BB || {};
       attend: { last: '', days: 0 },
       stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0, items: 0, rankWins: 0, starsTotal: 0, attendDays: 0 },
       goalSeed: 0,
+      story: { seen: {} }, opened: {},                          // 본 이야기 장면, (예전 저장) 이미 열려 있던 지역
     };
   }
   let D = null;
@@ -251,18 +288,26 @@ window.BB = window.BB || {};
     d.coins = Math.min(1500, Math.max(0, Number(o.coins) || 0));
     if (o.stats && typeof o.stats === 'object') d.stats = Object.assign(d.stats, o.stats);
     const chaptersDone = o.champion ? 4 : Math.max(0, Math.min(3, Number(o.league) || 0));
-    for (let ci = 0; ci < chaptersDone; ci++) { d.chapterDone[CHAPTERS[ci].id] = true; for (const st of CHAPTERS[ci].stages) { d.stars[st.id] = 1; d.wins[st.id] = 1; } }
+    for (let ci = 0; ci < chaptersDone; ci++) { const ch = CHAPTERS.find((c) => c.id === OLD_ORDER[ci]); d.chapterDone[ch.id] = true; for (const st of ch.stages) { d.stars[st.id] = 1; d.wins[st.id] = 1; } }
     d.tokens = 10; // 새 시스템 환영 토큰
     d.migrated = true;
     return d;
   }
+  // 지역이 6곳(이 순서)이던 때의 저장: 그때 열려 있던 지역은 새 지역(학교·해변)을 안 깨도 계속 열어 둔다
+  const OLD_ORDER = ['street', 'city', 'region', 'nation', 'champ', 'world'];
   // 저장 값이 깨졌거나 예전 버전이면 고친다
   function repair(d) {
     const f = fresh();
+    if (!d.story || typeof d.story !== 'object' || !d.story.seen || typeof d.story.seen !== 'object') d.story = { seen: {} };
+    if (!d.opened || typeof d.opened !== 'object' || Array.isArray(d.opened)) d.opened = {};
     d.stats = Object.assign(f.stats, d.stats && typeof d.stats === 'object' ? d.stats : {});
     for (const k of Object.keys(d.stats)) if (!Number.isFinite(d.stats[k]) || d.stats[k] < 0) d.stats[k] = 0;
     for (const k of ['chars', 'supers', 'perks', 'equipped', 'kits']) if (!Array.isArray(d[k])) d[k] = f[k].slice();
     for (const k of ['stars', 'wins', 'chapterDone', 'missions', 'items', 'cons']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = f[k];
+    if (!(d.cv >= 3)) { // 콘텐츠 버전 3(지역 8곳) 전에 만든 저장
+      for (let i = 1; i < OLD_ORDER.length; i++) if (d.chapterDone[OLD_ORDER[i - 1]]) d.opened[OLD_ORDER[i]] = true;
+      d.cv = 3;
+    }
     for (const k of ['xp', 'coins', 'tokens', 'matchNo', 'goalSeed']) if (!Number.isFinite(d[k]) || d[k] < 0) d[k] = 0;
     d.level = Math.max(1, Math.min(MAX_LEVEL, Math.floor(d.level) || 1));
     if (!d.rank || typeof d.rank !== 'object') d.rank = f.rank;
@@ -308,7 +353,7 @@ window.BB = window.BB || {};
 
   // ── 도장 상태 ─────────────────────────────────────
   function chapterStars(ci) { const d = load(); return CHAPTERS[ci].stages.filter((s) => !s.boss).reduce((a, s) => a + (d.stars[s.id] | 0), 0); }
-  function chapterOpen(ci) { const d = load(); return ci === 0 || !!d.chapterDone[CHAPTERS[ci - 1].id]; }
+  function chapterOpen(ci) { const d = load(); return ci === 0 || !!d.chapterDone[CHAPTERS[ci - 1].id] || !!d.opened[CHAPTERS[ci].id]; }
   // locked / open / boss-locked(별 부족) / cleared
   function stageStatus(st) {
     const d = load();
@@ -464,6 +509,7 @@ window.BB = window.BB || {};
           const R = ch.reward;
           add(`${ch.name} 관장 격파!`, 80, R.coins, R.tokens);
           if (R.super && d.supers.indexOf(R.super) < 0) { d.supers.push(R.super); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[R.super].name}`); }
+          if (R.perk) { if (d.perks.indexOf(R.perk) < 0) { d.perks.push(R.perk); rep.unlocks.push(`능력 카드 획득: ${BB.PERKS ? BB.PERKS[R.perk].name : R.perk}`); } else { d.coins += 150; rep.unlocks.push('이미 가진 능력 카드라 코인 +150'); } }
           if (R.kit && d.kits.indexOf(R.kit) < 0) { d.kits.push(R.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[R.kit].name : R.kit}`); }
           rep.promoted = o.ci < CHAPTERS.length - 1 ? `새 지역 열림: ${CHAPTERS[o.ci + 1].name}` : '월드 투어 정복!';
         }

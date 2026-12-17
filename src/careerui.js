@@ -7,11 +7,13 @@ window.BB = window.BB || {};
   const cv = { tab: 'map', sel: null, msg: '', scroll: null };
   let H = null; // { startStage(stage), startRank() }
 
-  // 지역 지도 배치(지역 하나 = 가로 560px 칸)
-  const RW = 560, RH = 400;
-  const NODES = [[70, 300], [175, 175], [295, 285], [400, 150], [492, 262]];
+  // 지역 지도 배치(지역 하나 = 가로 720px 칸, 도장 7곳)
+  const RW = 720, RH = 400, DX = RW / 560;
+  const NODES = [[62, 300], [158, 178], [256, 292], [352, 160], [450, 286], [548, 168], [646, 270]];
   const DECOR = {
     street: [['🏠', 30, 70, 44], ['🌳', 470, 60, 40], ['🛝', 250, 60, 36], ['🌳', 140, 360, 30], ['🐈', 380, 360, 24]],
+    school: [['🏫', 40, 60, 44], ['🔔', 470, 64, 34], ['📚', 240, 64, 32], ['🎒', 140, 366, 26], ['✏️', 390, 362, 26]],
+    beach: [['🏖️', 40, 60, 44], ['🌴', 470, 54, 42], ['🌊', 240, 64, 36], ['🦀', 140, 366, 26], ['🍉', 390, 362, 26]],
     city: [['🏙️', 40, 60, 46], ['🌃', 450, 70, 42], ['🚇', 240, 70, 34], ['🎧', 120, 370, 26], ['🛵', 380, 360, 28]],
     region: [['🏫', 40, 60, 44], ['🌲', 470, 70, 38], ['🚌', 230, 70, 34], ['📣', 140, 370, 26], ['🏅', 390, 360, 26]],
     nation: [['🏟️', 40, 60, 46], ['🎌', 460, 70, 36], ['🚄', 230, 70, 36], ['📸', 130, 370, 26], ['🎺', 390, 362, 26]],
@@ -51,7 +53,7 @@ window.BB = window.BB || {};
       B.insertAdjacentHTML('beforeend', `<div class="newseason">🎉 <b>커리어가 새로 바뀌었어요!</b> 도장깨기 지도·별·랭크 리그·데일리 미션·출석·아이템이 생겼어요. 모은 선수·특수기·카드·유니폼은 그대로, 레벨은 새 기준으로 다시 계산했고 깨 둔 리그만큼 지도가 열려 있어요. 환영 토큰 10개를 드렸어요. <button class="mini" id="btnSeen">확인</button></div>`);
       $('btnSeen').addEventListener('click', () => { d.seenV2 = true; CR.save(); careerRender(); });
     }
-    ({ map: renderMap, rank: renderRank, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
+    ({ map: renderMap, story: renderStory, rank: renderRank, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
     if (cv.tab === 'map' && $('cmap')) {
       const m = $('cmap');
       const want = keepScroll != null ? keepScroll : cv.scroll != null ? cv.scroll : Math.max(0, ((CR.stageById(cv.sel) || {}).ci || 0) * RW - 40);
@@ -74,8 +76,8 @@ window.BB = window.BB || {};
       const A = BB.ARENAS[ch.arena] || BB.ARENAS.dusk, open = CR.chapterOpen(ci), done = !!d.chapterDone[ch.id];
       const stars = CR.chapterStars(ci);
       html += `<div class="region ${open ? '' : 'rlock'}" style="left:${ci * RW}px;width:${RW}px;height:${RH}px;background:linear-gradient(180deg,${A.sky[0]} 0%,${A.sky[1]} 38%,${A.sky[2]} 55%,${A.floor[0]} 56%,${A.floor[1]} 100%)">`;
-      for (const [e, x, y, sz] of DECOR[ch.id] || []) html += `<span class="deco" style="left:${x}px;top:${y}px;font-size:${sz}px">${e}</span>`;
-      html += `<div class="rhead"><b>${ch.icon} ${esc(ch.name)}</b><span>${done ? '✔ 관장 격파' : `별 ${stars}/${CR.BOSS_STARS} → 관장`}</span></div>`;
+      for (const [e, x, y, sz] of DECOR[ch.id] || []) html += `<span class="deco" style="left:${Math.round(x * DX)}px;top:${y}px;font-size:${sz}px">${e}</span>`;
+      html += `<div class="rhead"><b>${ci + 1}장 ${ch.icon} ${esc(ch.name)}</b><span>${done ? '✔ 관장 격파' : `별 ${stars}/${CR.BOSS_STARS} → 관장`}</span></div>`;
       // 길
       const pts = NODES.map(([x, y]) => [x, y]);
       let dpath = `M ${pts[0][0]} ${pts[0][1]}`;
@@ -83,7 +85,8 @@ window.BB = window.BB || {};
       const reached = ch.stages.filter((s) => d.wins[s.id]).length;
       html += `<svg class="rpath" width="${RW}" height="${RH}"><path d="${dpath}" class="road"/><path d="${dpath}" class="roadline"/>`;
       if (reached) { let dp = `M ${pts[0][0]} ${pts[0][1]}`; for (let k = 1; k < Math.min(pts.length, reached + 1); k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; dp += ` Q ${(x0 + x1) / 2} ${y0 < y1 ? y1 + 40 : y0 + 40} ${x1} ${y1}`; } html += `<path d="${dp}" class="roaddone"/>`; }
-      if (ci < CR.CHAPTERS.length - 1) html += `<path d="M ${pts[4][0]} ${pts[4][1]} Q ${RW - 20} ${pts[4][1] + 60} ${RW + 70} ${NODES[0][1]}" class="roadline" />`;
+      const last = pts[pts.length - 1];
+      if (ci < CR.CHAPTERS.length - 1) html += `<path d="M ${last[0]} ${last[1]} Q ${RW - 20} ${last[1] + 60} ${RW + 62} ${NODES[0][1]}" class="roadline" />`;
       html += `</svg>`;
       ch.stages.forEach((st, si) => {
         const stt = CR.stageStatus(st), [x, y] = NODES[si], n = d.stars[st.id] | 0;
@@ -103,7 +106,7 @@ window.BB = window.BB || {};
   function renderSide(P, d, R) {
     const CR = BB.Career, st = CR.stageById(cv.sel), ch = CR.CHAPTERS[st.ci], stt = CR.stageStatus(st);
     const n = d.stars[st.id] | 0;
-    let h = `<div class="sidehead">${ch.icon} ${esc(ch.name)} · ${st.boss ? '👑 관장' : `도장 ${st.si + 1}`}</div>`;
+    let h = `<div class="sidehead">${st.ci + 1}장 ${ch.icon} ${esc(ch.name)} · ${st.boss ? '👑 관장' : `도장 ${st.si + 1}`}</div>`;
     h += `<canvas class="sideport" width="320" height="150" data-look="${stt === 'locked' ? 'jun' : st.char}" data-team="1"></canvas>`;
     if (stt === 'locked') {
       h += `<div class="sidetitle">??? </div><div class="dim">${CR.chapterOpen(st.ci) ? '앞 도장을 먼저 이겨야 해요' : `${esc(CR.CHAPTERS[st.ci - 1].name)} 관장을 이기면 열려요`}</div>`;
@@ -119,7 +122,7 @@ window.BB = window.BB || {};
       const goals = CR.goalsFor(st);
       h += `<h3>이번 경기 목표 <span class="dim">(달성마다 +10 XP · 져도 받음)</span></h3>${goals.map((k) => `<div class="goal todo">${esc(CR.GOALS[k].t)}</div>`).join('')}
         <div class="row tight"><button class="mini" id="btnReroll">🔄 목표 다시 뽑기 · ${CR.CONSUMABLES.reroll.price}c</button></div>`;
-      if (st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}</div>`; }
+      if (st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
     }
     const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
     const eq = d.equipped.slice(0, CR.slots(d.level));
@@ -130,6 +133,23 @@ window.BB = window.BB || {};
     P.innerHTML = h;
     const bs = $('btnCStart'); if (bs) bs.addEventListener('click', () => H.startStage(st));
     const br = $('btnReroll'); if (br) br.addEventListener('click', () => say(CR.buyCons('reroll') ? '목표를 다시 뽑았어요' : '코인이 부족해요'));
+  }
+
+  // ── 스토리(장면 다시 보기) ─────────────────────────────
+  function renderStory(B, d) {
+    const CR = BB.Career, list = BB.Story.chapterList();
+    const done = list.filter((x) => x.done).length;
+    let h = `<div class="storyhead">📖 <b>7번 코트의 약속</b> — 철거될 위기의 동네 코트를 지키려고, 동네에서 월드 투어까지 올라가는 이야기예요.
+      장이 시작할 때, 관장을 이긴 뒤, 도장마다 처음 도전할 때 대화 장면이 나와요. 본 장면은 여기서 다시 볼 수 있어요. <span class="dim">(${done}/${list.length}장 완료)</span></div><div class="storylist">`;
+    for (const x of list) {
+      const ch = x.ch, st = ch.stages, won = st.filter((s) => d.wins[s.id]).length;
+      h += `<div class="schap ${x.open ? '' : 'lock'}"><h4>${x.ci + 1}장 ${ch.icon} ${esc(ch.name)}</h4><div class="dim">${x.open ? esc(ch.desc) : '🔒 앞 장의 관장을 이기면 열려요'}</div>
+        ${x.open ? `<div class="dim small">도장 ${won}/${st.length}${x.done ? ' · ✔ 관장 격파' : ''}</div>` : ''}
+        <div class="row"><button class="mini" data-scene="in:${ch.id}" ${x.open ? '' : 'disabled'}>▶ ${x.ci === 0 ? '프롤로그' : '시작 이야기'}</button>
+        <button class="mini" data-scene="out:${ch.id}" ${x.done ? '' : 'disabled'}>${ch.id === 'world' ? '🏁 엔딩' : '▶ 마무리 이야기'}</button></div></div>`;
+    }
+    B.innerHTML = h + '</div>';
+    B.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => H.playScene([b.dataset.scene])));
   }
 
   // ── 랭크 리그 ─────────────────────────────────────
