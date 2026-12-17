@@ -241,6 +241,30 @@
   #resultDetail { text-align:left; font-size:13px; max-height:300px; overflow:auto; margin-top:8px; }
   .rline { display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.06); } .rline.note { opacity:0.6; }
   .unlock { color:#7dff8a; font-weight:900; } .lvup { color:var(--gold); font-weight:900; }
+  /* 스토리 장면 */
+  #story { background:#123; backdrop-filter:none; flex-direction:column; justify-content:flex-end; align-items:stretch; overflow:hidden; }
+  #story::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0) 45%, rgba(6,6,22,0.55) 100%); pointer-events:none; }
+  .st-top { position:absolute; top:14px; left:18px; right:18px; display:flex; justify-content:space-between; align-items:center; gap:10px; z-index:2; }
+  #stChap { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:clamp(15px,1.8vw,22px); color:#fff; background:rgba(10,10,30,0.6); padding:6px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.25); text-shadow:0 2px 0 rgba(0,0,0,0.4); }
+  #stChap.pop { animation:stPop .5s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes stPop { from { transform:translateY(-10px) scale(.92); opacity:0; } to { transform:none; opacity:1; } }
+  .st-cast { position:absolute; left:0; right:0; bottom:150px; display:flex; justify-content:space-between; padding:0 4%; pointer-events:none; }
+  .st-cast canvas { width:min(30vw,330px); height:auto; pointer-events:auto; cursor:pointer; filter:brightness(.55) saturate(.7); transform:scale(.92); transform-origin:bottom center; transition:filter .2s, transform .2s; }
+  .st-cast canvas.talk { filter:none; transform:scale(1.02); }
+  #stR { transform:scaleX(-1) scale(.92); } #stR.talk { transform:scaleX(-1) scale(1.02); } #stR.gone { visibility:hidden; }
+  #stBox { position:relative; z-index:2; margin:0 4% 22px; min-height:116px; padding:16px 22px 26px; border-radius:16px; background:rgba(10,12,34,0.92); border:2px solid rgba(255,255,255,0.22); cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.45); }
+  #stBox.right { border-color:rgba(95,240,224,0.5); } #stBox:not(.right):not(.nar) { border-color:rgba(255,160,70,0.6); }
+  #stBox.nar { background:rgba(6,6,20,0.85); font-style:italic; text-align:center; }
+  #stName { position:absolute; top:-16px; left:18px; font-weight:800; font-size:15px; padding:3px 14px; border-radius:10px; background:#ff7a1a; color:#fff; }
+  #stBox.right #stName { left:auto; right:18px; background:#17b3a3; }
+  #stText { font-size:clamp(16px,1.7vw,21px); line-height:1.55; color:#fff; white-space:pre-wrap; }
+  .st-foot { position:absolute; right:16px; bottom:6px; font-size:12px; color:rgba(255,255,255,0.55); } #stBox.right .st-foot { right:auto; left:16px; }
+  .saybox { display:flex; align-items:center; gap:10px; max-width:460px; margin:0 auto 8px; padding:6px 12px 6px 6px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); }
+  .saybox canvas { width:66px; height:55px; transform:scaleX(-1); flex:none; } .saytxt { font-size:14px; line-height:1.4; } .saytxt b { display:block; font-size:12px; color:#5ff0e0; }
+  .storylist { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+  .schap { padding:12px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); } .schap.lock { opacity:.45; }
+  .schap h4 { margin:0 0 4px; font-size:16px; } .schap .row { margin-top:8px; gap:6px; justify-content:flex-start; }
+  .storyhead { margin:0 0 10px; padding:10px 14px; border-radius:12px; background:linear-gradient(90deg, rgba(255,122,26,0.18), rgba(23,179,163,0.12)); border:1px solid rgba(255,255,255,0.15); line-height:1.5; }
 </style>
 </head>
 <body>
@@ -322,6 +346,7 @@
       </div>
       <div class="tabs ctabs">
         <button class="tab on" data-ctab="map">🗺️ 도장깨기</button>
+        <button class="tab" data-ctab="story">📖 스토리</button>
         <button class="tab" data-ctab="rank">🏅 랭크 리그</button>
         <button class="tab" data-ctab="mission">📅 미션</button>
         <button class="tab" data-ctab="attend">✅ 출석</button>
@@ -399,6 +424,12 @@
     </div>
   </div>
 
+  <div id="story" class="overlay hidden">
+    <div class="st-top"><span id="stChap"></span><button class="mini" id="stSkip">건너뛰기 (Esc)</button></div>
+    <div class="st-cast"><canvas id="stL" width="330" height="290"></canvas><canvas id="stR" width="330" height="290"></canvas></div>
+    <div id="stBox"><div id="stName"></div><div id="stText"></div><div class="st-foot"><span id="stPage"></span> · 클릭 · Enter ▶</div></div>
+  </div>
+
   <div id="result" class="overlay hidden">
     <div class="card result">
       <div id="resultTitle" class="big">승리!</div>
@@ -424,19 +455,20 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=19"></script>
-<script src="src/sim.js?v=19"></script>
-<script src="src/ai.js?v=19"></script>
-<script src="src/career.js?v=19"></script>
-<script src="src/netcode.js?v=19"></script>
-<script src="src/online.js?v=19"></script>
-<script src="src/input.js?v=19"></script>
-<script src="src/audio.js?v=19"></script>
-<script src="src/render.js?v=19"></script>
-<script src="src/train.js?v=19"></script>
-<script src="src/screens.js?v=19"></script>
-<script src="src/careerui.js?v=19"></script>
-<script src="src/dev.js?v=19"></script>
+<script src="src/config.js?v=20"></script>
+<script src="src/sim.js?v=20"></script>
+<script src="src/ai.js?v=20"></script>
+<script src="src/career.js?v=20"></script>
+<script src="src/netcode.js?v=20"></script>
+<script src="src/online.js?v=20"></script>
+<script src="src/input.js?v=20"></script>
+<script src="src/audio.js?v=20"></script>
+<script src="src/render.js?v=20"></script>
+<script src="src/train.js?v=20"></script>
+<script src="src/screens.js?v=20"></script>
+<script src="src/careerui.js?v=20"></script>
+<script src="src/story.js?v=20"></script>
+<script src="src/dev.js?v=20"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -447,6 +479,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=19"></script>
+<script src="src/main.js?v=20"></script>
 </body>
 </html>
