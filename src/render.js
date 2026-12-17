@@ -1534,6 +1534,23 @@ window.BB = window.BB || {};
       g.globalAlpha = ready ? 1 : 0.55; g.font = `19px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(IT.icon, x, y + 1); g.globalAlpha = 1;
       if (key && ready) { keycap(x - 11, y + 20, key); }
     }
+    // 아이템 안내 말풍선: 경기 시작 후 8초 동안, 그리고 아이템이 처음 찰 때 4초 동안 "무슨 아이템인지·무엇을 하는지"
+    function itemTip(x, y, p, key, s, idx, alignRight) {
+      const IT = BB.ITEMS[p.item]; if (!IT || !key) return;
+      const A = fx.anim[idx];
+      const ready = p.itemM >= 1;
+      if (ready && !A.itemWasReady) A.itemTipT = 4; A.itemWasReady = ready;
+      const early = s.phase === 'countdown' || (s.tick < 60 * 10 && !s.score[0] && !s.score[1]);
+      if (!(early || (A.itemTipT || 0) > 0)) return;
+      const t1 = `${IT.icon} ${IT.name} (${IT.type})`, t2 = IT.desc, t3 = ready ? `지금 ${key} 키로 사용!` : `원이 다 차면 ${key} 키로 사용`;
+      g.font = `bold 12px ${FONT_UI}`; const w = Math.max(g.measureText(t2).width, 150) + 20;
+      const bx = alignRight ? x - w + 20 : x - 20, by = y + 66; // 이름표 아래
+      g.fillStyle = 'rgba(8,8,28,0.88)'; rr(bx, by, w, 58, 9); g.fill(); g.strokeStyle = ready ? '#7dff8a' : 'rgba(201,207,245,0.6)'; g.lineWidth = 2; rr(bx, by, w, 58, 9); g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffd23f'; g.font = `14px ${FONT}`; g.fillText(t1, bx + 10, by + 13);
+      g.fillStyle = '#ffffff'; g.font = `12px ${FONT_UI}`; g.fillText(t2, bx + 10, by + 30);
+      g.fillStyle = ready ? '#7dff8a' : 'rgba(255,255,255,0.7)'; g.font = `bold 12px ${FONT_UI}`; g.fillText(t3, bx + 10, by + 46);
+    }
     function drawHUD(s, view) {
       const cx = W / 2, top = 8;
       // 점수판 몸체
@@ -1552,6 +1569,7 @@ window.BB = window.BB || {};
         seg(str, bx + 14, top + 22, 42, '#ffc93c');
         emblem(cx + side * 210, top + 44, i, s.players[i].superM, s.players[i].superM >= 1, view.looks[i]);
         if (s.players[i].item) itemBadge(cx + side * 290, top + 36, s.players[i], view.itemKeys && view.itemKeys[i]);
+        if (s.players[i].item && !view.myKeys && !view.replay && !view.demo) itemTip(cx + side * 290, top + 36, s.players[i], view.itemKeys && view.itemKeys[i], s, i, i === 1);
       }
       // 시계
       g.fillStyle = '#05060f'; rr(cx - 50, top + 14, 100, 40, 8); g.fill();
