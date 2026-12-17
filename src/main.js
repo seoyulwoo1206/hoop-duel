@@ -92,7 +92,7 @@ window.BB = window.BB || {};
   }
   function careerStart(o) {
     const set = CR.matchSetup(o);
-    app.careerOpp = o; app.careerGoals = set.goals;
+    app.careerOpp = o; app.careerGoals = set.goals; app.goalSeen = {};
     startMatch({ mode: 'career', style: o.style, level: o.level, supers: set.supers, perks: set.perks, looks: set.looks, kits: set.kits, items: set.items, arena: set.arena, superStart: set.superStart,
       names: [myName(), o.title] });
   }
@@ -228,6 +228,12 @@ window.BB = window.BB || {};
       const s = curState();
       const confirmed = app.mode !== 'online' || app.net.S.remConfirmed >= app.net.S.frame - 1;
       if (s && s.phase === 'over' && s.phaseT > 1.6 && confirmed) showResult();
+      if (app.mode === 'career' && app.careerGoals && app.careerGoals.length && app.mstats) {
+        const gl = CR.goalsLive(app.careerGoals, app.mstats, app.state), now = performance.now();
+        app.goalSeen = app.goalSeen || {};
+        for (const g of gl) { if (g.state === 'done' && !app.goalSeen[g.key]) app.goalSeen[g.key] = now; g.flash = g.state === 'done' ? Math.max(0, 1 - (now - app.goalSeen[g.key]) / 1600) : 0; }
+        app.view.goals = gl;
+      }
       if (app.train) { app.view.myKeys = keyLogView(app.myKeys, app.state.tick); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
     }
     const s = curState();

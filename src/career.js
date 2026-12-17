@@ -118,6 +118,30 @@ window.BB = window.BB || {};
     item2: { t: '아이템 2번 쓰기', ok: (m) => m.items >= 2 },
     margin6: { t: '6점 차 이상으로 이기기', ok: (m) => m.won && m.points - m.allowed >= 6 },
   };
+  // [사용자 피드백] "커리어 경기 중에 목표를 했는지 옆에 떠야 할 듯" → 경기 중 진행 상황
+  //  state: 'done' 달성 / 'keep' 지키는 중(끝까지 지키면 달성) / 'ing' 진행 중 / 'fail' 실패
+  const COUNT_GOALS = { perfect3: ['perfect', 3], dunk2: ['dunks', 2], three2: ['threes', 2], block2: ['blocks', 2], steal2: ['steals', 2], ankle1: ['ankles', 1],
+    superScore: ['superScore', 1], fake2: ['fakes', 2], super2: ['supers', 2], item2: ['items', 2], score16: ['my', 16] };
+  function goalLive(k, m, over, won) {
+    const G = GOALS[k]; if (!G) return null;
+    const out = { key: k, t: G.t, state: 'ing', prog: '' };
+    if (COUNT_GOALS[k]) { const [f, n] = COUNT_GOALS[k], v = m[f] | 0; out.prog = `${Math.min(v, n)}/${n}`; out.state = v >= n ? 'done' : over ? 'fail' : 'ing'; return out; }
+    if (k === 'hold10') { out.prog = `내준 점수 ${m.opp}/10`; out.state = m.opp > 10 ? 'fail' : over ? 'done' : 'keep'; return out; }
+    if (k === 'nosteal') { out.prog = m.stolen ? `${m.stolen}번 뺏김` : '지키는 중'; out.state = m.stolen ? 'fail' : over ? 'done' : 'keep'; return out; }
+    if (k === 'noBlocked') { out.prog = m.blocked ? `${m.blocked}번 막힘` : '지키는 중'; out.state = m.blocked ? 'fail' : over ? 'done' : 'keep'; return out; }
+    if (k === 'comeback') {
+      if (m.maxDeficit < 5) { out.prog = `최대 ${m.maxDeficit}점 뒤짐(5점 이상 뒤진 뒤 역전)`; out.state = over ? 'fail' : 'ing'; }
+      else { out.prog = m.my > m.opp ? '역전 중! 이기면 달성' : '이제 역전하기'; out.state = over ? (won ? 'done' : 'fail') : m.my > m.opp ? 'keep' : 'ing'; }
+      return out;
+    }
+    if (k === 'margin6') { const d = m.my - m.opp; out.prog = `지금 ${d > 0 ? '+' : ''}${d}점 / +6`; out.state = over ? (won && d >= 6 ? 'done' : 'fail') : d >= 6 ? 'keep' : 'ing'; return out; }
+    out.state = G.ok(Object.assign({}, m, { points: m.my, allowed: m.opp, won })) ? 'done' : 'ing';
+    return out;
+  }
+  function goalsLive(keys, m, s) {
+    const over = s.phase === 'over', won = over && s.winner === 0;
+    return (keys || []).map((k) => goalLive(k, m, over, won)).filter(Boolean);
+  }
   const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'], big: ['three2', 'fake2', 'noBlocked'], trickster: ['nosteal', 'hold10', 'block2'] };
   const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'item2', 'margin6'];
 
@@ -558,7 +582,7 @@ window.BB = window.BB || {};
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };

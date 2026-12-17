@@ -1738,6 +1738,7 @@ window.BB = window.BB || {};
       if (frz > 0 && s.freezeBy >= 0) drawCutIn(s, view, frz);
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
+      if (view.goals && view.goals.length && !view.replay) drawGoals(view.goals);
       if (view.demo) drawDemoBars(view.demo);
       else if (view.myKeys) { // 연습 중: 내가 누른 키
         const n = view.myKeys.length, w = 112 + Math.max(1, n) * 48;
@@ -1847,6 +1848,35 @@ window.BB = window.BB || {};
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
       g.fillStyle = dm.pass === 1 ? '#7dff8a' : '#ffd23f'; g.fillRect(0, H - 4, W * clamp(dm.prog, 0, 1), 4);
       if (dm.outro) { g.fillStyle = 'rgba(8,6,20,0.45)'; g.fillRect(0, 30, W, H - 100); comicText('이제 직접 해 보세요!', W / 2, H / 2 - 20, 64, '#ffffff', '#7dff8a', -0.03, 1); }
+    }
+    // 커리어 경기 목표 진행판(오른쪽 위): 이기고 목표 2개 = ★★, 3개 = ★★★
+    function drawGoals(goals) {
+      const w = 270, x = W - w - 12, y = 76, rowH = 34, h = 30 + goals.length * rowH + 6;
+      const done = goals.filter((q) => q.state === 'done' || q.state === 'keep').length;
+      g.fillStyle = 'rgba(8,8,28,0.74)'; rr(x, y, w, h, 12); g.fill();
+      g.strokeStyle = 'rgba(201,207,245,0.45)'; g.lineWidth = 1.5; rr(x, y, w, h, 12); g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffd23f'; g.font = `15px ${FONT}`; g.fillText('⭐ 별 목표', x + 12, y + 16);
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `bold 11px ${FONT_UI}`; g.textAlign = 'right';
+      g.fillText(`이기고 2개 ★★ · 3개 ★★★   (${goals.filter((q) => q.state === 'done').length}/${goals.length})`, x + w - 10, y + 16);
+      goals.forEach((q, i) => {
+        const ry = y + 30 + i * rowH;
+        if (q.flash > 0) { g.fillStyle = `rgba(125,255,138,${0.35 * q.flash})`; rr(x + 5, ry, w - 10, rowH - 4, 8); g.fill(); }
+        const col = q.state === 'done' ? '#7dff8a' : q.state === 'fail' ? '#ff6b6b' : q.state === 'keep' ? '#ffd23f' : '#c9cff5';
+        // 상태 아이콘: ✓ 달성 / ✕ 실패 / ◎ 지키는 중 / ○ 진행 중
+        const cx0 = x + 20, cy0 = ry + 14;
+        g.strokeStyle = col; g.lineWidth = 2.5; g.fillStyle = q.state === 'done' ? col : 'transparent';
+        g.beginPath(); g.arc(cx0, cy0, 8, 0, TAU); if (q.state === 'done') g.fill(); g.stroke();
+        g.strokeStyle = q.state === 'done' ? '#0b2a12' : col; g.lineWidth = 2.5; g.beginPath();
+        if (q.state === 'done') { g.moveTo(cx0 - 4, cy0); g.lineTo(cx0 - 1, cy0 + 3.5); g.lineTo(cx0 + 4.5, cy0 - 3.5); }
+        else if (q.state === 'fail') { g.moveTo(cx0 - 3.5, cy0 - 3.5); g.lineTo(cx0 + 3.5, cy0 + 3.5); g.moveTo(cx0 + 3.5, cy0 - 3.5); g.lineTo(cx0 - 3.5, cy0 + 3.5); }
+        else if (q.state === 'keep') { g.arc(cx0, cy0, 3.5, 0, TAU); }
+        g.stroke();
+        g.textAlign = 'left'; g.fillStyle = q.state === 'fail' ? 'rgba(255,255,255,0.45)' : '#ffffff'; g.font = `bold 13px ${FONT_UI}`;
+        g.fillText(q.t, x + 36, ry + 8);
+        g.fillStyle = col; g.font = `bold 11px ${FONT_UI}`;
+        g.fillText(q.state === 'done' ? '달성!' : q.state === 'fail' ? '실패 · ' + q.prog : q.prog, x + 36, ry + 22);
+      });
     }
     function vignette() {
       const vg = g.createRadialGradient(W / 2, H * 0.55, H * 0.45, W / 2, H * 0.55, H * 1.0);
