@@ -55,6 +55,11 @@ window.BB = window.BB || {};
       bot: 'shooter', place: (s) => { setPos(s, 5.6, 1, 1); s.players[1].x = 6.2; s.players[1].facing = -1; },
       count: (e) => e.type === 'block' && e.who === 0,
       fail: (e) => e.type === 'shot' && e.who === 1 ? '놓쳤어요. 상대가 뛰는 순간 같이 뛰기' : null },
+    { id: 'item', icon: '🎒', name: '아이템', goal: 2,
+      how: '이름표 옆 작은 원이 다 차서 초록으로 깜빡이면 C',
+      tip: '아이템은 경기 중 한 번 쓰고 다시 충전하는 기술이에요. 빠른 경기에서 고른 아이템으로 연습해요(없으면 로켓 운동화).',
+      bot: 'away', place: (s) => { setPos(s, 4.5, 1, 0); s.players[0].itemM = 1; },
+      count: (e) => e.type === 'item' && e.who === 0 },
     { id: 'super', icon: '⭐', name: '특수기', goal: 1,
       how: '특수기 게이지(이름표 옆 원)가 가득 차면 Z',
       tip: '경기에서는 득점·블록·스틸로 게이지가 차요. 공이 있어야 쓰는 특수기와 없어도 쓰는 특수기가 있어요.',
@@ -120,7 +125,7 @@ window.BB = window.BB || {};
     // 상대는 공을 줍지 않음(연습 상대가 공을 가져가는 레슨 제외)
     if (L.bot === 'away' || L.bot === 'biter' || L.bot === 'shadow' || L.bot === 'reacher') b.lock[1] = Math.max(b.lock[1], 5);
   }
-  function needsReplace(L) { return L.id === 'shot' || L.id === 'dunk' || L.id === 'fake' || L.id === 'block' || L.id === 'steal' || L.id === 'xover' || L.id === 'evade'; }
+  function needsReplace(L) { return L.id === 'item' || L.id === 'shot' || L.id === 'dunk' || L.id === 'fake' || L.id === 'block' || L.id === 'steal' || L.id === 'xover' || L.id === 'evade'; }
 
   function finish(T) {
     const d = load(), first = !d[T.L.id];
@@ -189,6 +194,7 @@ window.BB = window.BB || {};
     evade: [['crossover', 0, '손이 오기 직전에 방향을 꺾어요(대시도 OK)'], ['ankle', -1, '헛손질한 수비가 휘청!']],
     steal: [['reach', 0, '공이 있는 쪽 정면에서 X'], ['steal', 0, '스틸 성공!']],
     block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프! ("지금 블록!" 표시)'], ['block', 0, '블록!']],
+    item: [['item', 0, '원이 초록이면 C! 효과는 아이템마다 달라요']],
     super: [['super', 0, '게이지가 가득 차면 Z!']],
   };
   function demoInput(D, s, T) {
@@ -211,6 +217,7 @@ window.BB = window.BB || {};
       case 'steal': { const tx = bot.x - 0.62; if (Math.abs(me.x - tx) > 0.12) return me.x < tx ? B.R : B.L; return bot.onGround && Math.abs(bot.vx) < 0.2 && !bot.xoverT && me.stealCD === 0 && k % 6 === 0 ? B.ACT : 0; }
       case 'block': { const tx = bot.x - 0.62; if (bot.onGround && Math.abs(me.x - tx) > 0.1) return me.x < tx ? B.R : B.L; return !bot.onGround && bot.vy > 5.0 && me.onGround ? B.UP : 0; }
       case 'super': return since > 35 ? B.SUP : 0;
+      case 'item': return since > 35 && since < 40 ? B.ITEM : 0;
     }
     return 0;
   }

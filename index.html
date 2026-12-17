@@ -63,6 +63,9 @@
   button.ch.on { border-color:var(--gold); box-shadow:0 3px 0 var(--ink), 0 0 14px rgba(255,210,63,0.5); }
   .sprow { display:grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap:5px; }
   .kitrow { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .itemhelp { margin:6px auto 0; max-width:560px; font-size:12.5px; line-height:1.5; text-align:left; background:rgba(10,12,40,0.6); border:1px solid #343a85; border-radius:10px; padding:6px 10px; }
+  .itemhelp kbd { background:#e8ecff; color:#1c1230; border-radius:4px; padding:0 5px; font-weight:900; }
+  .itemhelp .ih-sel { margin-top:4px; } .itemhelp .ih-type { color:var(--gold); font-size:11px; border:1px solid var(--gold); border-radius:6px; padding:0 4px; }
   button.kit { padding:5px 10px 5px 6px; font-size:12px; border-radius:10px; background:#1d2150; border:2px solid #343a85; display:flex; align-items:center; gap:6px; }
   button.kit i { width:22px; height:22px; border-radius:6px; border:2px solid var(--ink); background:linear-gradient(135deg, var(--a) 0 55%, var(--b) 55% 100%); }
   button.kit.on { border-color:var(--gold); box-shadow:0 0 10px rgba(255,210,63,0.45); }
@@ -246,7 +249,7 @@
         <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
         <button id="goOnline" class="hb alt"><b>온라인 대전</b><small>방 코드로 친구와 각자 컴퓨터에서</small></button>
         <button id="btnLocal2" class="hb"><b>2인 한 키보드</b><small>한 컴퓨터에서 둘이</small></button>
-        <button id="goTrain" class="hb train"><b>🎓 기술 배우기</b><small id="trainSub">대시·초록 슛·덩크·페이크·크로스오버·스틸·블록·특수기를 하나씩 연습</small></button>
+        <button id="goTrain" class="hb train"><b>🎓 기술 배우기</b><small id="trainSub">대시·초록 슛·덩크·페이크·크로스오버·스틸·블록·아이템·특수기를 하나씩 연습</small></button>
       </div>
       <table class="keys">
         <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
@@ -406,19 +409,19 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=12"></script>
-<script src="src/sim.js?v=12"></script>
-<script src="src/ai.js?v=12"></script>
-<script src="src/career.js?v=12"></script>
-<script src="src/netcode.js?v=12"></script>
-<script src="src/online.js?v=12"></script>
-<script src="src/input.js?v=12"></script>
-<script src="src/audio.js?v=12"></script>
-<script src="src/render.js?v=12"></script>
-<script src="src/train.js?v=12"></script>
-<script src="src/screens.js?v=12"></script>
-<script src="src/careerui.js?v=12"></script>
-<script src="src/dev.js?v=12"></script>
-<script src="src/main.js?v=12"></script>
+<script src="src/config.js?v=13"></script>
+<script src="src/sim.js?v=13"></script>
+<script src="src/ai.js?v=13"></script>
+<script src="src/career.js?v=13"></script>
+<script src="src/netcode.js?v=13"></script>
+<script src="src/online.js?v=13"></script>
+<script src="src/input.js?v=13"></script>
+<script src="src/audio.js?v=13"></script>
+<script src="src/render.js?v=13"></script>
+<script src="src/train.js?v=13"></script>
+<script src="src/screens.js?v=13"></script>
+<script src="src/careerui.js?v=13"></script>
+<script src="src/dev.js?v=13"></script>
+<script src="src/main.js?v=13"></script>
 </body>
 </html>

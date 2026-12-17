@@ -103,7 +103,8 @@ window.BB = window.BB || {};
     const mine = d.chars.indexOf(store('hd_char')) >= 0 ? store('hd_char') : d.char;
     const sup = d.supers.indexOf(store('hd_super')) >= 0 ? store('hd_super') : d.superKind;
     app.lesson = id;
-    startMatch({ mode: 'train', lesson: id, seed: 12345, supers: [sup, 'meteor'], looks: [mine, mine === 'kofi' ? 'jun' : 'kofi'], kits: [quickKit(), null], arena: 'street',
+    const trainItem = id === 'item' ? { k: app.qItem !== 'none' && app.qItem !== 'megaphone' && BB.ITEMS[app.qItem] ? app.qItem : 'shoes', lv: 3 } : null; // 메가폰은 지고 있을 때만 써져서 연습에는 로켓 운동화
+    startMatch({ mode: 'train', lesson: id, seed: 12345, supers: [sup, 'meteor'], items: [trainItem, null], looks: [mine, mine === 'kofi' ? 'jun' : 'kofi'], kits: [quickKit(), null], arena: 'street',
       names: [myName(), '연습 상대'] });
     if (!noDemo) startDemo();
   }
@@ -173,7 +174,8 @@ window.BB = window.BB || {};
     $('thHow').textContent = T.L.how;
     if (app.demo) { $('thProg').textContent = '▶ 시범 영상 → 슬로모션 → 연습 시작'; const m = $('thMsg'); m.textContent = 'Enter·Space: 바로 시작 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
-    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : T.L.tip; m.classList.toggle('ok', T.okT > 0);
+    const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
+    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : T.L.tip; m.classList.toggle('ok', T.okT > 0);
   }
   function trainEnd() {
     if (app.screen !== 'match') return;
@@ -491,6 +493,12 @@ window.BB = window.BB || {};
   function itemPicker(box, sel, onPick) {
     box.innerHTML = `<button class="kit ${sel === 'none' ? 'on' : ''}" data-it="none">없음</button>` + ITEM_KEYS.map((k) => `<button class="kit ${sel === k ? 'on' : ''}" data-it="${k}" title="${esc(BB.ITEMS[k].desc)}">${BB.ITEMS[k].icon} ${esc(BB.ITEMS[k].name)}</button>`).join('');
     box.querySelectorAll('[data-it]').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.it)));
+    // [사용자 피드백] "아이템이 뭔지 모르겠음" → 고른 아이템의 역할·효과를 바로 아래에 글로 보여 줌
+    let help = box.nextElementSibling;
+    if (!help || !help.classList.contains('itemhelp')) { help = document.createElement('div'); help.className = 'itemhelp'; box.after(help); }
+    const I = BB.ITEMS[sel];
+    help.innerHTML = '<b>아이템이란?</b> 경기 중 <kbd>C</kbd>로 쓰는 한 번짜리 기술이에요. 내 이름표 옆 원이 다 차서 초록으로 깜빡이면 쓸 수 있고, 쓰고 나면 다시 차요. 지고 있으면 더 빨리 차요(3점 차 ×1.4, 6점 차 ×1.8).' +
+      (I ? `<div class="ih-sel">${I.icon} <b>${esc(I.name)}</b> <span class="ih-type">${esc(I.type)}</span> — ${esc(I.desc)} <span class="dim">(다시 차는 데 ${I.rc[2]}초)</span></div>` : '<div class="ih-sel dim">아이템 없이 경기해요.</div>');
   }
   // ── 커리어 화면 ───────────────────────────────────
   function renderCareer() { BB.Screens.careerRender({ startStage: careerStart, startRank: rankStart }); }
