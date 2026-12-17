@@ -54,7 +54,7 @@ window.BB = window.BB || {};
       debug: app.debug, names: cfg.names, looks: cfg.looks, kits: fixKits(cfg.kits),
       superKeys: cfg.mode === 'local2' ? ['V', 'K'] : cfg.mode === 'online' ? (me === 0 ? ['Z', ''] : ['', 'Z']) : ['Z', ''],
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
-      keys: soloLike ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크']]] : null,
+      keys: soloLike && cfg.mode !== 'train' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크']]] : null,
       itemKeys: cfg.mode === 'local2' ? ['C', 'J'] : cfg.mode === 'online' ? (me === 0 ? ['C', ''] : ['', 'C']) : ['C', ''],
       paused: false, net: null,
       cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
@@ -63,7 +63,7 @@ window.BB = window.BB || {};
     app.screen = 'match'; app.paused = false; app.acc = 0; app.report = null;
     showOnly(null);
     $('trainHud').classList.toggle('hidden', cfg.mode !== 'train');
-    $('hint').textContent = cfg.mode === 'train' ? '연습 중에는 시간이 흐르지 않아요 · R 시범 다시 보기 · Esc 일시정지(다시 시작·나가기)' : cfg.mode === 'local2'
+    $('hint').textContent = cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 창을 내리거나 다른 탭으로 가면 상대 화면이 멈춰요 · Esc 나가기'
       : '↓ 펌프 페이크 / 블록 점프 · Esc 일시정지 · F2 판정 표시 · F3 조작감 조절 · M 소리';
@@ -112,7 +112,6 @@ window.BB = window.BB || {};
   function startDemo() {
     const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
     if (!P) return; // 시범을 못 만들면 바로 연습
-    if (app.view.keys) { app.keysSave = app.view.keys; app.view.keys = null; } // 위 띠와 겹치는 키 안내는 잠깐 숨김
     app.demo = { P, pass: 1, outro: 0 };
     demoRewind();
     app.screen = 'demo'; BB.Input.clear();
@@ -124,6 +123,7 @@ window.BB = window.BB || {};
   }
   // 누른 키 기록: 새로 누른 순간마다 한 칸씩 쌓고 1.5초(90틱) 뒤 사라짐(누르고 있는 키는 남음), 최대 5칸
   const KEY_BITS = [BB.BTN.L, BB.BTN.R, BB.BTN.UP, BB.BTN.DOWN, BB.BTN.ACT, BB.BTN.SUP, BB.BTN.DASH, BB.BTN.ITEM];
+  const KEY_LABEL = { [BB.BTN.L]: '←', [BB.BTN.R]: '→', [BB.BTN.UP]: '↑', [BB.BTN.DOWN]: '↓', [BB.BTN.ACT]: 'X', [BB.BTN.SUP]: 'Z', [BB.BTN.DASH]: 'Shift', [BB.BTN.ITEM]: 'C' };
   function newKeyLog() { return { last: 0, cur: 0, list: [] }; }
   function lastOf(L, bit) { for (let k = L.list.length - 1; k >= 0; k--) if (L.list[k].bit === bit) return L.list[k]; return null; }
   function keyLogPush(L, bits, now) {
@@ -135,7 +135,7 @@ window.BB = window.BB || {};
   function demoRestart() { if (!app.demo) return; app.demo.pass = 1; app.demo.outro = 0; demoRewind(); }
   function endDemo() {
     if (!app.demo) return;
-    app.demo = null; app.view.demo = null; if (app.keysSave) app.view.keys = app.keysSave; app.screen = 'match'; app.acc = 0; app.trainShown = '';
+    app.demo = null; app.view.demo = null; app.view.coach = null; app.screen = 'match'; app.acc = 0; app.trainShown = '';
     R.reset(); BB.Input.clear();
   }
   function demoFrame(dt) {
@@ -157,7 +157,9 @@ window.BB = window.BB || {};
     }
     let cap = '잘 보세요!';
     for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
-    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, presses: keyLogView(D.klog, D.f), prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
+    const pk = keyLogView(D.klog, D.f).filter((p) => p.held || p.age < 0.35);
+    app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true } : null;
+    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, presses: null, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), L = BB.Train.LESSONS;
@@ -175,7 +177,7 @@ window.BB = window.BB || {};
     if (app.demo) { $('thProg').textContent = '▶ 시범 영상 → 슬로모션 → 연습 시작'; const m = $('thMsg'); m.textContent = 'Enter·Space: 바로 시작 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
-    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : T.L.tip; m.classList.toggle('ok', T.okT > 0);
+    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0);
   }
   function trainEnd() {
     if (app.screen !== 'match') return;
@@ -234,7 +236,7 @@ window.BB = window.BB || {};
         for (const g of gl) { if (g.state === 'done' && !app.goalSeen[g.key]) app.goalSeen[g.key] = now; g.flash = g.state === 'done' ? Math.max(0, 1 - (now - app.goalSeen[g.key]) / 1600) : 0; }
         app.view.goals = gl;
       }
-      if (app.train) { app.view.myKeys = keyLogView(app.myKeys, app.state.tick); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
+      if (app.train) { app.view.coach = BB.Train.coach(app.train, app.state); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
     }
     const s = curState();
     if (s && app.view) { app.view.debug = app.debug; app.view.paused = app.paused; R.draw(s, app.view); }
