@@ -1739,6 +1739,12 @@ window.BB = window.BB || {};
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
       if (view.demo) drawDemoBars(view.demo);
+      else if (view.myKeys) { // 연습 중: 내가 누른 키
+        const n = view.myKeys.length, w = 112 + Math.max(1, n) * 48;
+        g.fillStyle = 'rgba(8,8,28,0.72)'; rr(10, H - 62, w, 54, 12); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = `14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('내가 누른 키', 20, H - 36);
+        drawKeyStrip(112, H - 56, view.myKeys);
+      }
       // 득점 후 화면 전환(어두워졌다 밝아짐)
       let fade = 0;
       if (s.phase === 'scored' && !(s.clock <= 0 || s.overtime)) fade = clamp((s.phaseT - (C.scoreDelay - 0.3)) / 0.3, 0, 1);
@@ -1805,7 +1811,25 @@ window.BB = window.BB || {};
       g.fillStyle = '#ffd23f'; g.fillRect(0, H - 4, W * clamp(rp.prog, 0, 1), 4);
     }
     // 기술 배우기 시범: 위·아래 띠, 자막, 누르는 키, 슬로모션 표시
-    const KEYNAME = [[BB.BTN.L, '←'], [BB.BTN.R, '→'], [BB.BTN.UP, '↑'], [BB.BTN.DOWN, '↓'], [BB.BTN.ACT, 'X'], [BB.BTN.SUP, 'Z'], [BB.BTN.DASH, 'Shift']];
+    // 키 이름(큰 글자)과 같은 일을 하는 다른 키(작은 글자: WASD 쪽)
+    const KEYNAME = [[BB.BTN.L, '←', 'A'], [BB.BTN.R, '→', 'D'], [BB.BTN.UP, '↑', 'W'], [BB.BTN.DOWN, '↓', 'S'], [BB.BTN.ACT, 'X', 'J'], [BB.BTN.SUP, 'Z', 'K'], [BB.BTN.DASH, 'Shift', ''], [BB.BTN.ITEM, 'C', '']];
+    // 누른 순서대로 키캡을 늘어놓음: 지금 누르고 있는 키는 밝게(눌린 모양), 뗀 키는 점점 흐려짐. 같은 키를 두 번 누르면 두 개가 따로 보임
+    function drawKeyStrip(x, y, presses) {
+      let kx = x;
+      if (!presses.length) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('—', kx + 4, y + 17); return; }
+      for (const p of presses) {
+        const K = KEYNAME.find((k) => k[0] === p.bit); if (!K) continue;
+        const w = K[1].length > 1 ? 58 : 40, down = p.held ? 3 : 0;
+        g.globalAlpha = p.held ? 1 : Math.max(0.25, 1 - p.age * 0.8);
+        g.fillStyle = '#0a0c22'; rr(kx, y + 4, w, 34, 7); g.fill();
+        g.fillStyle = p.held ? '#ffd23f' : '#c9b98a'; rr(kx, y + down, w, 34 - down, 7); g.fill();
+        if (p.held) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; rr(kx, y + down, w, 34 - down, 7); g.stroke(); }
+        g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = `${K[1].length > 1 ? 15 : 20}px ${FONT}`; g.fillText(K[1], kx + w / 2, y + 13 + down);
+        if (K[2]) { g.font = `bold 9px ${FONT_UI}`; g.fillStyle = 'rgba(28,18,48,0.7)'; g.fillText('또는 ' + K[2], kx + w / 2, y + 27 + down * 0.5); }
+        g.globalAlpha = 1; kx += w + 6;
+      }
+    }
     function drawDemoBars(dm) {
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
       g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
@@ -1816,16 +1840,7 @@ window.BB = window.BB || {};
       g.fillText('Enter·Space: 바로 시작   R: 처음부터   Esc: 목록', W - 150, 16);
       // 누르는 키
       g.textAlign = 'left'; g.font = `14px ${FONT}`; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText('누르는 키', 20, H - 36);
-      let kx = 100;
-      const ks = KEYNAME.filter(([bit]) => dm.keys & bit);
-      if (!ks.length) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillText('—', kx, H - 36); }
-      for (const [, name] of ks) {
-        const w = Math.max(40, name.length * 13 + 18);
-        g.fillStyle = '#0a0c22'; rr(kx, H - 54 + 4, w, 34, 7); g.fill();
-        g.fillStyle = '#ffd23f'; rr(kx, H - 54, w, 34, 7); g.fill();
-        g.fillStyle = '#1c1230'; g.font = `20px ${FONT}`; g.textAlign = 'center'; g.fillText(name, kx + w / 2, H - 37);
-        g.textAlign = 'left'; g.font = `14px ${FONT}`; kx += w + 8;
-      }
+      drawKeyStrip(96, H - 56, dm.presses || []);
       // 자막
       g.font = `28px ${FONT}`; const lw = g.measureText(dm.caption).width, room = W - 560;
       comicText(dm.caption, W / 2 + 90, H - 35, lw > room ? Math.max(14, 28 * room / lw) : 28, '#ffffff', dm.slow ? '#ffd23f' : '#7dd3ff', 0, 1);

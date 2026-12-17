@@ -45,7 +45,7 @@ window.BB = window.BB || {};
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
-    app.demo = null;
+    app.demo = null; app.myKeys = newKeyLog();
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -112,15 +112,25 @@ window.BB = window.BB || {};
     const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
     if (!P) return; // 시범을 못 만들면 바로 연습
     if (app.view.keys) { app.keysSave = app.view.keys; app.view.keys = null; } // 위 띠와 겹치는 키 안내는 잠깐 숨김
-    app.demo = { P, pass: 1, outro: 0, kshow: 0, kT: 0 };
+    app.demo = { P, pass: 1, outro: 0 };
     demoRewind();
     app.screen = 'demo'; BB.Input.clear();
   }
   function demoRewind() {
     const D = app.demo, x = BB.Train.demoState(D.P);
-    D.s = x.s; D.T = x.T; D.f = D.P.start; D.frac = 0; D.prev = JSON.parse(JSON.stringify(D.s));
+    D.s = x.s; D.T = x.T; D.f = D.P.start; D.frac = 0; D.klog = newKeyLog(); D.prev = JSON.parse(JSON.stringify(D.s));
     R.reset();
   }
+  // 누른 키 기록: 새로 누른 순간마다 한 칸씩 쌓고 1.5초(90틱) 뒤 사라짐(누르고 있는 키는 남음), 최대 5칸
+  const KEY_BITS = [BB.BTN.L, BB.BTN.R, BB.BTN.UP, BB.BTN.DOWN, BB.BTN.ACT, BB.BTN.SUP, BB.BTN.DASH, BB.BTN.ITEM];
+  function newKeyLog() { return { last: 0, cur: 0, list: [] }; }
+  function lastOf(L, bit) { for (let k = L.list.length - 1; k >= 0; k--) if (L.list[k].bit === bit) return L.list[k]; return null; }
+  function keyLogPush(L, bits, now) {
+    const edge = bits & ~L.last; L.last = bits; L.cur = bits;
+    for (const b of KEY_BITS) if (edge & b) L.list.push({ bit: b, f: now });
+    L.list = L.list.filter((p) => now - p.f < 90 || ((bits & p.bit) && p === lastOf(L, p.bit))).slice(-5);
+  }
+  function keyLogView(L, now) { return L.list.map((p) => ({ bit: p.bit, age: Math.min(1, (now - p.f) / 90), held: !!(L.cur & p.bit) && p === lastOf(L, p.bit) })); }
   function demoRestart() { if (!app.demo) return; app.demo.pass = 1; app.demo.outro = 0; demoRewind(); }
   function endDemo() {
     if (!app.demo) return;
@@ -140,13 +150,13 @@ window.BB = window.BB || {};
         D.prev = JSON.parse(JSON.stringify(D.s));
         const ins = P.inputs[D.f];
         BB.Sim.step(D.s, ins); R.onEvents(D.s, D.s.events); BB.Audio.onEvents(D.s.events); BB.Train.update(D.T, D.s);
-        if (ins[0]) { D.kshow = ins[0]; D.kT = 20; } else if (D.kT > 0 && --D.kT === 0) D.kshow = 0;
+        keyLogPush(D.klog, ins[0], D.f);
         D.f++;
       }
     }
     let cap = '잘 보세요!';
     for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
-    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, keys: D.kshow, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
+    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, presses: keyLogView(D.klog, D.f), prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), L = BB.Train.LESSONS;
@@ -203,6 +213,7 @@ window.BB = window.BB || {};
         if (app.mode === 'online') onlineTick();
         else {
           const ins = inputs(); app.rec.inputs.push([ins[0] | 0, ins[1] | 0]);
+          if (app.train) keyLogPush(app.myKeys, ins[0] | 0, app.state.tick);
           BB.Sim.step(app.state, ins);
           R.onEvents(app.state, app.state.events);
           BB.Audio.onEvents(app.state.events);
@@ -215,7 +226,7 @@ window.BB = window.BB || {};
       const s = curState();
       const confirmed = app.mode !== 'online' || app.net.S.remConfirmed >= app.net.S.frame - 1;
       if (s && s.phase === 'over' && s.phaseT > 1.6 && confirmed) showResult();
-      if (app.train) { trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
+      if (app.train) { app.view.myKeys = keyLogView(app.myKeys, app.state.tick); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
     }
     const s = curState();
     if (s && app.view) { app.view.debug = app.debug; app.view.paused = app.paused; R.draw(s, app.view); }
