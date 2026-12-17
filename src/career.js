@@ -320,6 +320,26 @@ window.BB = window.BB || {};
     return 'open';
   }
   function nextStage() { return ALL_STAGES.find((s) => stageStatus(s) === 'open') || null; }
+  // [사용자 피드백] 결과 화면에서 별을 얼마나 모았는지 + 다음 도장으로 바로
+  function starSummary(ci) {
+    const d = load(), ch = CHAPTERS[ci], normal = ch.stages.filter((s) => !s.boss);
+    const total = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
+    return { name: ch.name, icon: ch.icon, got: chapterStars(ci), max: normal.length * 3, need: BOSS_STARS, bossDone: !!d.wins[ch.stages[ch.stages.length - 1].id],
+      total, totalMax: ALL_STAGES.length * 3 };
+  }
+  // 방금 한 도장 다음에 할 곳: 새로 열린 도장 → (관장에 별이 모자라면) 별 3개를 못 받은 도장 다시 하기
+  function nextPlay(curId) {
+    const cur = stageById(curId); if (!cur) return null;
+    const open = nextStage();
+    if (open && open.id !== curId) return { stage: open, why: open.boss ? '관장 도전' : open.ci !== cur.ci ? '새 지역' : '다음 도장' };
+    if (open && open.id === curId) return null; // 아직 못 이긴 도장: '다시 도전'으로
+    const ch = CHAPTERS[cur.ci], boss = ch.stages[ch.stages.length - 1];
+    if (stageStatus(boss) === 'needStars') {
+      const d = load(), redo = ch.stages.filter((s) => !s.boss && s.id !== curId && (d.stars[s.id] | 0) < 3).sort((a, b) => (d.stars[a.id] | 0) - (d.stars[b.id] | 0))[0];
+      if (redo) return { stage: redo, why: `별 모으기(관장까지 ${BOSS_STARS - chapterStars(cur.ci)}개 더)` };
+    }
+    return null;
+  }
   function goalsFor(st) {
     const d = load();
     const sg = STYLE_GOALS[st.style] || [];
@@ -428,7 +448,7 @@ window.BB = window.BB || {};
     // 도장: 별 ★1 승리, ★2 승리+목표 2개, ★3 승리+목표 3개. 새로 얻은 별만 보상
     if (!isRank) {
       const got = won ? 1 + (goalsOk >= 2 ? 1 : 0) + (goalsOk >= 3 ? 1 : 0) : 0;
-      rep.stars = { got, prev: prevStars };
+      rep.stars = { got, prev: prevStars, ci: o.ci };
       if (got > prevStars) {
         const newStars = got - prevStars;
         d.stars[o.id] = got; d.stats.starsTotal += newStars;
@@ -513,6 +533,7 @@ window.BB = window.BB || {};
 
     d.coins += coins; d.tokens += tokens; rep.xp = xp; rep.coins = coins; rep.tokens = tokens;
     addXp(d, rep, xp);
+    if (rep.stars) rep.stars.sum = starSummary(rep.stars.ci); // 별 요약(지역·전체)
     save();
     return rep;
   }
@@ -581,7 +602,7 @@ window.BB = window.BB || {};
   BB.Career = {
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
-    load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
+    load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
     newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용

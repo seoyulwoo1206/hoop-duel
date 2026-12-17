@@ -270,7 +270,11 @@ window.BB = window.BB || {};
   // ── 커리어 경기 결과 ──────────────────────────────
   function careerResultHTML(rep) {
     let h = '';
-    if (rep.stars) h += `<div class="rstars">${starsHTML(rep.stars.got, 34)}${rep.stars.got > rep.stars.prev ? '<div class="newstar">새 별!</div>' : ''}</div>`;
+    if (rep.stars) {
+      const best = Math.max(rep.stars.got, rep.stars.prev), S = rep.stars.sum;
+      h += `<div class="rstars">${starsHTML(rep.stars.got, 38)}<div class="rs-line">이번 경기 별 <b>${rep.stars.got}개</b>${rep.stars.got > rep.stars.prev ? ' <span class="newstar">새 별 +' + (rep.stars.got - rep.stars.prev) + '!</span>' : best > rep.stars.got ? ` <span class="dim">(이 도장 최고 ${best}개)</span>` : ''}</div>` +
+        (S ? `<div class="rs-sum"><span>${S.icon} ${esc(S.name)} <b>⭐ ${S.got}/${S.max}</b>${S.bossDone ? ' · 관장 격파' : S.got >= S.need ? ' · 관장 도전 가능!' : ` · 관장까지 ${S.need - S.got}개 더`}</span><span>전체 <b>⭐ ${S.total}/${S.totalMax}</b></span></div>` : '') + '</div>';
+    }
     if (rep.rank) h += `<div class="rrank">${esc(rep.rank.before)} → <b>${esc(rep.rank.after)}</b> <span class="${rep.rank.delta >= 0 ? 'up' : 'down'}">${rep.rank.delta > 0 ? '+' : ''}${rep.rank.delta}점</span>${rep.rank.msg ? `<div class="lvup">${esc(rep.rank.msg)}</div>` : ''}</div>`;
     if (rep.goals.length) h += `<h3 style="margin:4px 0">경기 목표</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');
     h += `<h3 style="margin:8px 0 4px">보상</h3>` + rep.lines.map((l) => `<div class="rline ${l.note ? 'note' : ''}"><span>${esc(l.label)}</span><span>${l.note ? '' : `+${l.xp} XP · +${l.coins}c${l.tokens ? ` · +${l.tokens}🎟` : ''}`}</span></div>`).join('');
