@@ -50,7 +50,7 @@ window.BB = window.BB || {};
       count: (e) => e.type === 'steal' && e.who === 0,
       fail: (e) => e.type === 'reach' && e.who === 0 ? '헛손질! 공 쪽에서, 상대가 꺾지 않을 때' : null },
     { id: 'block', icon: '✋', name: '블록', goal: 2,
-      how: '상대가 슛하려고 뛰는 순간 같이 ↑(또는 ↓). 머리 위 "지금 블록!"이 뜨면 바로!',
+      how: '상대가 슛하려고 뛰는 순간 같이 ↑. 말풍선이 "지금 점프!"로 바뀌면 바로!',
       tip: '너무 일찍 뛰면 내려올 때 쏘고, 늦으면 공이 손 위로 지나가요. 상대 바로 앞에 붙어 있어야 해요.',
       bot: 'shooter', place: (s) => { setPos(s, 5.6, 1, 1); s.players[1].x = 6.2; s.players[1].facing = -1; },
       count: (e) => e.type === 'block' && e.who === 0,
@@ -193,7 +193,7 @@ window.BB = window.BB || {};
     xover: [['crossover', 0, '수비를 달고 달리다가 반대 방향키로 꺾기!'], ['broke', 1, '같이 뛰던 수비가 휘청!']],
     evade: [['crossover', 0, '손이 오기 직전에 방향을 꺾어요(대시도 OK)'], ['ankle', -1, '헛손질한 수비가 휘청!']],
     steal: [['reach', 0, '공이 있는 쪽 정면에서 X'], ['steal', 0, '스틸 성공!']],
-    block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프! ("지금 블록!" 표시)'], ['block', 0, '블록!']],
+    block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프!'], ['block', 0, '블록!']],
     item: [['item', 0, '원이 초록이면 C! 효과는 아이템마다 달라요']],
     super: [['super', 0, '게이지가 가득 차면 Z!']],
   };
@@ -254,5 +254,58 @@ window.BB = window.BB || {};
     return { s, T };
   }
 
-  BB.Train = { LESSONS, begin, update, bot, load, REWARD, prepareDemo, demoState };
+  // [사용자 피드백] "키 표시가 혼란스럽고 어떻게 하는지 모르겠다" → 상황에 맞춰 '지금 누를 키' 하나만 알려 줌
+  //  k: 키 이름들, t: 짧은 설명, now: 지금이 바로 누를 때(반짝임)
+  function coach(T, s) {
+    if (!T || T.done || s.phase !== 'play') return null;
+    const me = s.players[0], bot = s.players[1], b = s.ball, has = b.holder === 0, rim = BB.Sim.rimX(1);
+    const near = Math.abs(bot.x - me.x);
+    const shotTip = () => {
+      // 보고 손을 떼기까지 걸리는 시간(약 0.12초)만큼 미리 '지금!'을 띄움
+      const pred = me.marker + 0.12 / C.gaugeFill, d = Math.abs(pred - C.greenCenter);
+      return d < (me.greenHalf || C.perfectHalf) ? { k: ['↑'], t: '지금 손 떼기!', now: true, up: true } : { k: ['↑'], t: '누른 채로… 게이지가 초록에 닿으면 떼기', hold: true };
+    };
+    switch (T.L.id) {
+      case 'dash': return me.dashCD > 0 ? { k: [], t: '대시 충전 중… 잠깐만' } : { k: ['→', '→'], t: '같은 방향키를 빠르게 두 번', now: true };
+      case 'shot': if (!has) return { k: [], t: '공이 다시 올 때까지 기다리기' }; return me.charging ? shotTip() : { k: ['↑'], t: '꾹 누르기 (뛰어오르며 게이지가 차요)', now: true };
+      case 'dunk': if (!has) return { k: [], t: '잠깐 기다리기' }; return rim - me.x > C.dunkRange - 0.1 ? { k: ['→'], t: '골대 쪽으로 달리기' } : { k: ['↑'], t: '지금 덩크!', now: true };
+      case 'fake':
+        if (!has) return { k: [], t: '잠깐 기다리기' };
+        if (me.charging) return shotTip();
+        if (T.fakeAt >= 0 && s.tick - T.fakeAt < 100 && !bot.onGround) return { k: ['↑'], t: '수비가 떴다! 지금 슛', now: true };
+        if (me.act === 'fake' || (T.fakeAt >= 0 && s.tick - T.fakeAt < 40)) return { k: [], t: '수비가 뛰는지 보기…' };
+        return { k: ['↓'], t: '슛하는 척(페이크)', now: true };
+      case 'xover': {
+        if (!has) return { k: [], t: '잠깐 기다리기' };
+        if (me.xoverCD > 0) return { k: ['←', '→'], t: '다시 한쪽으로 달리기' };
+        const run = Math.sign(me.vx), follow = Math.sign(bot.vx) === run && Math.abs(bot.vx) > C.runSpeed * 0.55 && near < C.ankleBreakRange;
+        if (Math.abs(me.vx) < 1) return { k: ['←'], t: '한쪽으로 쭉 달리기 (수비가 따라와요)' };
+        if (follow) return { k: [run > 0 ? '←' : '→'], t: '지금 반대로 꺾기!', now: true };
+        return { k: [run > 0 ? '→' : '←'], t: '계속 달려서 수비가 따라오게' };
+      }
+      case 'evade': {
+        if (!has) return { k: [], t: '잠깐 기다리기' };
+        const soon = bot.stealCD === 0 && near < C.stealRange + 0.2 && T.botT % 50 >= 36;
+        return soon ? { k: [me.facing > 0 ? '←' : '→'], t: '손이 온다! 지금 꺾기', now: true } : { k: ['←', '→'], t: '공 들고 움직이며 수비 손 보기' };
+      }
+      case 'steal': {
+        if (b.holder !== 1) return { k: [], t: '잠깐 기다리기' };
+        const spot = bot.x - 0.6;
+        if (Math.abs(me.x - spot) > 0.3) return { k: [me.x < spot ? '→' : '←'], t: '상대 바로 앞까지 가기' };
+        if (me.stealCD > 0) return { k: [], t: '손 다시 뻗을 준비 중…' };
+        if (bot.xoverT > 0 || Math.abs(bot.vx) > 0.5) return { k: [], t: '상대가 움직이는 중… 멈추면 X' };
+        return { k: ['X'], t: '지금 스틸!', now: true };
+      }
+      case 'block': {
+        if (b.holder !== 1) return { k: [], t: '잠깐 기다리기' };
+        if (!bot.onGround && bot.vy > 2 && me.onGround) return { k: ['↑'], t: '지금 점프!', now: true };
+        if (near > 0.75 && bot.onGround) return { k: [me.x < bot.x ? '→' : '←'], t: '상대 바로 앞에 붙기' };
+        return { k: ['↑'], t: '상대가 뛰는 순간 같이 ↑ (기다리기)' };
+      }
+      case 'item': return me.itemM >= 1 ? { k: ['C'], t: '아이템 쓰기!', now: true } : { k: [], t: '아이템 충전 중…' };
+      case 'super': return me.superM >= 1 ? { k: ['Z'], t: '특수기 쓰기!', now: true } : { k: [], t: '게이지 충전 중…' };
+    }
+    return null;
+  }
+  BB.Train = { LESSONS, begin, update, bot, load, REWARD, prepareDemo, demoState, coach };
 })();
