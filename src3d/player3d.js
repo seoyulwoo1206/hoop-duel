@@ -1,0 +1,481 @@
+// 3D 선수 그리기(시험판). 빌드: npm run build3d → src/player3d.bundle.js
+// [사용자 피드백 2026-12-19] "캐릭터를 입체적으로(진짜 3D)" → three.js로 선수·공만 3D로 그린다.
+//  - 동작은 2D와 똑같은 관절 계산(render.js joints)을 그대로 따라간다. 3D 모델 파일 없이 코드로 만든 독자 디자인.
+//  - 선수 한 명 둘레의 작은 상자만 렌더링해서 2D 화면 속 같은 자리에 붙인다(배경·골대·이펙트·HUD는 2D 그대로).
+//  - 좌표: 3D x = 화면 x(논리 픽셀), 3D y = -화면 y, z = 화면 앞쪽(+)
+import {
+  WebGLRenderer, Scene, OrthographicCamera, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SphereGeometry, CylinderGeometry,
+  CapsuleGeometry, BoxGeometry, TorusGeometry, ConeGeometry, LatheGeometry, PlaneGeometry, IcosahedronGeometry, Vector2, Vector3, Matrix4, Quaternion,
+  DirectionalLight, HemisphereLight, AmbientLight, Color, CanvasTexture, PMREMGenerator, NeutralToneMapping, SRGBColorSpace, PCFSoftShadowMap, DoubleSide,
+} from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+window.BB = window.BB || {};
+const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
+let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, cvs = null, curK = 0;
+const figs = {}; // 모양 키 → 3D 선수
+const UP = new Vector3(0, 1, 0), tmpV = new Vector3(), tmpQ = new Quaternion(), tmpM = new Matrix4();
+
+function init() {
+  cvs = document.createElement('canvas');
+  try { renderer = new WebGLRenderer({ canvas: cvs, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; return false; }
+  renderer.setPixelRatio(1);
+  renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 0.92;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
+  scene = new Scene();
+  const pm = new PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.28;
+  cam = new OrthographicCamera(-150, 150, 165, -165, 1, 3000); cam.position.set(0, 0, 1000);
+  hemi = new HemisphereLight(0xdfe8ff, 0x3a2a20, 0.4); scene.add(hemi);
+  scene.add(new AmbientLight(0xffffff, 0.12));
+  key = new DirectionalLight(0xfff4e6, 1.9); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.6; key.shadow.radius = 3;
+  Object.assign(key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -190, near: 1, far: 2000 });
+  scene.add(key); scene.add(key.target);
+  rim = new DirectionalLight(0xffffff, 1.6); scene.add(rim); scene.add(rim.target);
+  return true;
+}
+
+// ── 재료 ────────────────────────────────────────────
+const mat = (color, o) => new MeshStandardMaterial(Object.assign({ color: new Color(color) }, o || {}));
+function skinMat(c, bald) { return new MeshPhysicalMaterial({ color: new Color(c), roughness: bald ? 0.38 : 0.52, metalness: 0, sheen: 0.25, sheenColor: new Color('#ffd6c2'), sheenRoughness: 0.6, clearcoat: bald ? 0.35 : 0.08, clearcoatRoughness: 0.5 }); }
+function fabric(c) { return new MeshPhysicalMaterial({ color: new Color(c), roughness: 0.62, sheen: 0.8, sheenColor: new Color('#ffffff'), sheenRoughness: 0.45 }); }
+
+// ── 도형 ────────────────────────────────────────────
+const GEO = {
+  sphere: new SphereGeometry(1, 28, 20),
+  lowSphere: new SphereGeometry(1, 12, 9),
+  // 가는 쪽(위)/굵은 쪽(아래) 비율이 다른 원기둥들: 아래(-Y)가 굵은 쪽
+  taper85: new CylinderGeometry(0.85, 1, 1, 20, 1, true),
+  taper75: new CylinderGeometry(0.75, 1, 1, 20, 1, true),
+  taper70: new CylinderGeometry(0.7, 1, 1, 20, 1, true),
+  shorts: new CylinderGeometry(0.88, 1, 1, 22, 1, false),
+  cyl: new CylinderGeometry(1, 1, 1, 20, 1, false),
+  shoe: new CapsuleGeometry(1, 1.6, 8, 16),
+  box: new BoxGeometry(1, 1, 1),
+  cone: new ConeGeometry(1, 1, 10),
+  torus: new TorusGeometry(1, 0.09, 10, 36),
+  afro: (() => { const gm = new IcosahedronGeometry(1, 3), p = gm.attributes.position; for (let i = 0; i < p.count; i++) { tmpV.fromBufferAttribute(p, i); const n = 1 + 0.06 * Math.sin(tmpV.x * 11) * Math.sin(tmpV.y * 13) * Math.sin(tmpV.z * 9); tmpV.multiplyScalar(n); p.setXYZ(i, tmpV.x, tmpV.y, tmpV.z); } gm.computeVertexNormals(); return gm; })(),
+  // 몸통: 엉덩이(0) → 허리 → 가슴 → 어깨 → 목(1)
+  torso: new LatheGeometry([[0, 0], [11.4, 0], [11.8, 0.12], [10.8, 0.3], [13.2, 0.52], [14.6, 0.72], [14.8, 0.84], [12.5, 0.95], [7, 1], [0, 1.01]].map(([r, y]) => new Vector2(r / 14.6, y)), 28),
+  cap: (th) => new SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, th),
+  beard: new SphereGeometry(1, 24, 12, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.64, Math.PI * 0.27), // 얼굴 앞·아래쪽 띠(턱수염)
+};
+GEO.cap50 = GEO.cap(Math.PI * 0.5); GEO.cap42 = GEO.cap(Math.PI * 0.42); GEO.cap56 = GEO.cap(Math.PI * 0.56);
+function mesh(geo, m, shadow) { const x = new Mesh(geo, m); x.castShadow = shadow !== false; x.receiveShadow = true; return x; }
+
+// 두 점 사이를 잇는 원기둥(굵은 쪽 a → 가는 쪽 b), r = 굵은 쪽 반지름
+function span(m, a, b, r) {
+  tmpV.subVectors(b, a); const len = tmpV.length() || 0.001;
+  m.position.copy(a).addScaledVector(tmpV, 0.5);
+  m.quaternion.setFromUnitVectors(UP, tmpV.divideScalar(len));
+  m.scale.set(r, len, r);
+}
+
+// 등번호 텍스처
+function numberTex(num, trim, dark) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+  x.font = '900 84px "Black Han Sans","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 10; x.strokeStyle = dark; x.strokeText(num, 64, 70); x.fillStyle = trim; x.fillText(num, 64, 70);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+function ballTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#e07a2c'); gr.addColorStop(1, '#c75e18'); x.fillStyle = gr; x.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; x.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); }
+  x.strokeStyle = '#1c1008'; x.lineWidth = 7;
+  x.beginPath(); x.moveTo(0, 128); x.lineTo(512, 128); x.stroke();
+  for (const cx of [128, 384]) { x.beginPath(); x.moveTo(cx, 0); x.lineTo(cx, 256); x.stroke(); }
+  for (const cx of [0, 256, 512]) { x.beginPath(); x.ellipse(cx, 128, 70, 128, 0, 0, Math.PI * 2); x.stroke(); }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+let BALL = null;
+
+// ── 선수 한 명 만들기(모양별 1번) ───────────────────────
+function build(ch, T) {
+  const G = new Group(), P = {};
+  const skin = skinMat(ch.skin, ch.style === 'bald'), hairM = mat(ch.hair, { roughness: 0.82 }), hairHi = mat(ch.hairHi || ch.hair, { roughness: 0.7 });
+  const jersey = fabric(T.main), shortsM = fabric(T.dark), trimM = mat(T.trim, { roughness: 0.6 }), sock = mat('#f4f4f6', { roughness: 0.8 });
+  const shoeM = new MeshPhysicalMaterial({ color: new Color(T.shoe), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 }), soleM = mat(T.sole || '#ffffff', { roughness: 0.6 });
+  const add = (k, m) => { G.add(m); P[k] = m; return m; };
+  // 몸
+  add('torso', mesh(GEO.torso, jersey));
+  add('waist', mesh(GEO.shorts, shortsM));
+  add('neck', mesh(GEO.taper85, skin));
+  for (const s of ['N', 'F']) {
+    add('delt' + s, mesh(GEO.sphere, skin));
+    add('uarm' + s, mesh(GEO.taper85, skin)); add('elb' + s, mesh(GEO.sphere, skin));
+    add('farm' + s, mesh(GEO.taper75, skin)); add('band' + s, mesh(GEO.cyl, mat(T.main, { roughness: 0.7 }))); add('hand' + s, mesh(GEO.sphere, skin));
+    add('thigh' + s, mesh(GEO.taper75, skin)); add('short' + s, mesh(GEO.shorts, shortsM)); add('strim' + s, mesh(GEO.cyl, trimM));
+    add('knee' + s, mesh(GEO.sphere, skin)); add('shin' + s, mesh(GEO.taper70, skin)); add('sock' + s, mesh(GEO.cyl, sock));
+    add('shoe' + s, mesh(GEO.shoe, shoeM)); add('sole' + s, mesh(GEO.box, soleM));
+  }
+  add('ntrim', mesh(GEO.torus, trimM)); add('atrimN', mesh(GEO.torus, trimM)); add('atrimF', mesh(GEO.torus, trimM));
+  add('collarN', mesh(GEO.cyl, shoeM)); add('collarF', mesh(GEO.cyl, shoeM));
+  // 등번호(가슴 앞)
+  const num = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ map: numberTex(ch.num || '0', T.trim, T.dark), transparent: true, roughness: 0.6 }));
+  add('num', num);
+  // 머리
+  const H = new Group(); add('head', H);
+  const R = 1; // 머리 안의 단위(나중에 크기 조절)
+  const hm = (geo, m, x, y, z, sx, sy, sz, sh) => { const o = mesh(geo, m, sh); o.position.set(x, y, z); o.scale.set(sx, sy, sz); H.add(o); return o; };
+  const jawW = ch.face === 'square' ? 0.86 : ch.face === 'long' ? 0.7 : 0.78, jawH = ch.face === 'long' ? 0.72 : 0.6;
+  hm(GEO.sphere, skin, 0, 0.12, 0, 0.92, 1.0, 0.98);                      // 머리통
+  hm(GEO.sphere, skin, 0, -0.38, 0.14, jawW, jawH, 0.82);                 // 턱·볼
+  const nk = ch.nose === 'wide' ? 1.25 : ch.nose === 'long' ? 1.15 : ch.nose === 'small' ? 0.8 : 1;
+  hm(GEO.sphere, skin, 0, -0.08, 0.9, 0.13 * nk, 0.24, 0.2 * nk);         // 코
+  hm(GEO.sphere, skin, 0, -0.22, 0.92, 0.17 * nk, 0.09, 0.12);           // 콧방울
+  for (const sx of [-1, 1]) {
+    hm(GEO.sphere, skin, sx * 0.9, -0.05, -0.04, 0.13, 0.26, 0.19);       // 귀
+    hm(GEO.sphere, mat('#f6f2ea', { roughness: 0.25 }), sx * 0.33, 0.08, 0.74, 0.2, 0.15, 0.13, false);   // 흰자
+    hm(GEO.sphere, mat(ch.eye || '#3b2414', { roughness: 0.15 }), sx * 0.33, 0.08, 0.85, 0.11, 0.11, 0.05, false); // 눈동자
+    hm(GEO.sphere, mat('#0c0806', { roughness: 0.1 }), sx * 0.33, 0.08, 0.89, 0.055, 0.055, 0.03, false); // 동공
+    hm(GEO.sphere, mat('#ffffff', { emissive: new Color('#ffffff'), emissiveIntensity: 0.6 }), sx * 0.33 + 0.04, 0.12, 0.91, 0.022, 0.022, 0.015, false); // 눈빛
+    hm(GEO.sphere, mat('#1c1230', { roughness: 0.6 }), sx * 0.33, 0.165, 0.8, 0.2, 0.025, 0.1, false);   // 윗눈꺼풀 선
+    const bw = hm(GEO.box, mat(ch.brow || ch.hair, { roughness: 0.9 }), sx * 0.34, 0.31, 0.84, 0.34, 0.09, 0.09, false); bw.rotation.z = sx * -0.12; // 눈썹
+  }
+  P.mouth = hm(GEO.sphere, mat('#4a141c', { roughness: 0.5 }), 0, -0.48, 0.84, 0.22, 0.06, 0.06, false);
+  hm(GEO.sphere, mat(ch.shade, { roughness: 0.5 }), 0, -0.58, 0.78, 0.13, 0.04, 0.05, false); // 아랫입술
+  if (ch.earring) hm(GEO.sphere, mat('#ffd23f', { metalness: 1, roughness: 0.2 }), 0.92, -0.32, 0.02, 0.06, 0.06, 0.06);
+  // 머리 모양
+  const st = ch.style;
+  if (st === 'short' || st === 'ponytail' || st === 'bun' || st === 'twin' || st === 'long' || st === 'dreads') { const c = hm(GEO.cap50, hairM, 0, 0.16, -0.06, 1.0, 1.06, 1.04); c.rotation.x = -0.25; }
+  if (st === 'buzz') { const c = hm(GEO.cap50, hairM, 0, 0.14, -0.03, 0.95, 1.02, 1.0); c.rotation.x = -0.2; }
+  if (st === 'curly') { const c = hm(GEO.cap56, hairM, 0, 0.16, -0.04, 1.0, 1.06, 1.04); c.rotation.x = -0.2; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, rr = 0.75; hm(GEO.lowSphere, k % 2 ? hairM : hairHi, Math.cos(a) * rr, 0.85 + (k % 3) * 0.05, Math.sin(a) * rr * 0.9 - 0.08, 0.3, 0.28, 0.3); } }
+  if (st === 'afro') { hm(GEO.afro, hairM, 0, 0.42, -0.18, 1.42, 1.3, 1.36); }
+  if (st === 'mohawk') { const c = hm(GEO.cap42, mat(ch.hair, { roughness: 0.9, transparent: true, opacity: 0.55 }), 0, 0.16, -0.04, 0.96, 1.03, 1.0); c.rotation.x = -0.2; for (let k = 0; k < 6; k++) { const t = k / 5, o = hm(GEO.cone, k % 2 ? hairM : hairHi, 0, 0.95 + Math.sin(t * Math.PI) * 0.18, 0.6 - t * 1.2, 0.16, 0.6, 0.16); o.rotation.x = -0.5 + t * 1.0; } }
+  if (st === 'spiky') { const c = hm(GEO.cap50, hairM, 0, 0.18, -0.05, 1.0, 1.04, 1.04); c.rotation.x = -0.25; for (let k = 0; k < 11; k++) { const a = (k / 11) * Math.PI * 2, o = hm(GEO.cone, hairM, Math.cos(a) * 0.55, 0.95, Math.sin(a) * 0.55 - 0.05, 0.2, 0.55, 0.2); o.rotation.z = -Math.cos(a) * 0.8; o.rotation.x = Math.sin(a) * 0.8; } }
+  if (st === 'bun') hm(GEO.sphere, hairM, 0, 1.0, -0.45, 0.34, 0.32, 0.34);
+  if (st === 'twin') { hm(GEO.sphere, hairM, -0.55, 0.92, -0.2, 0.3, 0.3, 0.3); hm(GEO.sphere, hairM, 0.55, 0.92, -0.2, 0.3, 0.3, 0.3); }
+  if (st === 'ponytail') { const o = hm(GEO.shoe, hairM, 0, 0.2, -1.15, 0.2, 0.42, 0.2); o.rotation.x = 0.7; P.tail = o; }
+  if (st === 'long') { hm(GEO.sphere, hairM, 0, -0.3, -0.45, 0.95, 1.05, 0.6); }
+  if (st === 'dreads') for (let k = 0; k < 9; k++) { const a = Math.PI * 0.55 + (k / 8) * Math.PI * 0.9, o = hm(GEO.shoe, k % 3 ? hairM : hairHi, Math.cos(a) * 0.85, -0.25, Math.sin(a) * -0.75 - 0.15, 0.12, 0.42, 0.12); o.rotation.x = Math.sin(a) * 0.3; }
+  // 수염
+  if (ch.beard === 'full') hm(GEO.sphere, hairM, 0, -0.5, 0.2, jawW * 1.06, jawH * 0.95, 0.86);
+  if (ch.beard === 'goatee') hm(GEO.sphere, hairM, 0, -0.68, 0.74, 0.2, 0.16, 0.14);
+  if (ch.beard === 'stubble') hm(GEO.sphere, mat(ch.hair, { transparent: true, opacity: 0.32, roughness: 1 }), 0, -0.44, 0.15, jawW * 1.03, jawH * 0.96, 0.85, false);
+  // 소품
+  if (ch.band) { const b = hm(GEO.torus, mat(ch.band, { roughness: 0.7 }), 0, 0.4, 0.02, 1.0, 1.0, 1.0); b.rotation.x = Math.PI / 2 - 0.25; b.scale.set(0.97, 0.99, 2.2); }
+  if (ch.glasses) for (const sx of [-1, 1]) { const o = hm(GEO.torus, mat('#1c1230', { roughness: 0.4 }), sx * 0.32, 0.1, 0.92, 0.2, 0.2, 0.4, false); }
+  if (ch.goggles) { for (const sx of [-1, 1]) hm(GEO.sphere, new MeshPhysicalMaterial({ color: new Color('#7fd6ff'), transparent: true, opacity: 0.45, roughness: 0.05, clearcoat: 1 }), sx * 0.32, 0.1, 0.86, 0.24, 0.2, 0.1, false); const s2 = hm(GEO.torus, mat('#ffd23f'), 0, 0.1, 0, 1.02, 1.02, 1.6); s2.rotation.x = Math.PI / 2; }
+  const gear = ch.gear || {};
+  if (gear.chain) { const c = mesh(GEO.torus, new MeshStandardMaterial({ color: new Color(gear.chain), metalness: 1, roughness: 0.25 })); add('chain', c); }
+  G.traverse((o) => { if (o.isMesh && o.material.transparent) o.castShadow = false; });
+  scene.add(G);
+  return { G, P, headR: 15 };
+}
+
+// ── 한 프레임: 관절(J, 화면 좌표)에 맞춰 선수를 놓기 ─────────
+const W3 = (p, z) => new Vector3(p[0], -p[1], z || 0);
+function pose(F, J) {
+  const P = F.P, s = J.scale, w = J.WK, f = J.f;
+  const zN = 8.5 * s * w, zF = -8.5 * s * w; // 앞쪽(카메라 쪽)·뒤쪽 팔다리 깊이
+  const turn = 0.95; // 3/4 방향: 몸이 진행 방향에서 카메라 쪽으로 돌아선 정도(라디안)
+  const fwd = new Vector3(f * Math.cos(turn), 0, Math.sin(turn));
+  const hip = W3(J.hip), neck = W3(J.neck);
+  const up = new Vector3().subVectors(neck, hip).normalize();
+  const fw = fwd.clone().addScaledVector(up, -fwd.dot(up)).normalize();
+  const side = new Vector3().crossVectors(up, fw).normalize(); // 몸의 좌우(폭) 방향
+  // 몸통
+  const tl = hip.distanceTo(neck) * 1.08;
+  tmpM.makeBasis(side, up, fw); P.torso.quaternion.setFromRotationMatrix(tmpM);
+  P.torso.position.copy(hip).addScaledVector(up, -tl * 0.06); P.torso.scale.set(14.6 * s * w * 1.02, tl, 14.6 * s * w * 0.74);
+  P.waist.quaternion.copy(P.torso.quaternion); P.waist.position.copy(hip).addScaledVector(up, 2 * s); P.waist.scale.set(12.6 * s * w, 15 * s, 12.6 * s * w * 0.72);
+  P.num.quaternion.copy(P.torso.quaternion); P.num.position.copy(hip).addScaledVector(up, tl * 0.55).addScaledVector(fw, 14.6 * s * w * 0.74 * 0.95 + 1.2); P.num.scale.set(15 * s, 15 * s, 1);
+  // 목·소매 테두리
+  P.ntrim.position.copy(neck).addScaledVector(up, -3.5 * s); P.ntrim.quaternion.copy(P.torso.quaternion); P.ntrim.rotateX(Math.PI / 2 - 0.35); P.ntrim.scale.set(6.5 * s, 5.5 * s, 3 * s);
+  for (const [k, z] of [['N', zN], ['F', zF]]) { const sh = W3(J['sh' + k], z * 0.9), el = W3(J['el' + k], z); tmpV.subVectors(el, sh).normalize(); const t = P['atrim' + k]; t.position.copy(sh).addScaledVector(tmpV, 1.5 * s); t.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), tmpV); t.scale.set(6.6 * s, 6.6 * s, 3 * s); }
+  // 목·머리
+  const head = W3(J.head);
+  span(P.neck, neck.clone().addScaledVector(up, -3 * s), head.clone().addScaledVector(up, -8 * s), 4.8 * s);
+  const H = P.head, hr = 16.2 * s * (J.ch.headK ? J.ch.headK / 0.56 : 1);
+  H.position.copy(head); H.scale.setScalar(hr);
+  const hf = new Vector3(f * Math.cos(1.0), 0, Math.sin(1.0));
+  tmpM.lookAt(new Vector3(0, 0, 0), hf, UP); H.quaternion.setFromRotationMatrix(tmpM);
+  H.rotateOnWorldAxis(new Vector3(0, 0, 1), -J.headAng * 0.9);
+  H.rotateY(Math.PI); // lookAt은 -Z가 앞 → 얼굴(+Z)을 앞으로
+  // 표정: 입
+  const fc = J.face; P.mouth.scale.set(fc === 'happy' || fc === 'roar' ? 0.26 : 0.22, fc === 'happy' || fc === 'roar' ? 0.13 : fc === 'effort' ? 0.08 : 0.055, 0.06);
+  if (P.chain) { P.chain.position.copy(neck).addScaledVector(up, -5 * s).addScaledVector(fw, 3 * s); P.chain.quaternion.copy(P.torso.quaternion); P.chain.rotateX(Math.PI / 2 - 0.5); P.chain.scale.set(8.5 * s, 8.5 * s, 6 * s); }
+  // 팔
+  for (const [k, z] of [['N', zN], ['F', zF]]) {
+    const sh = W3(J['sh' + k], z * 0.9), el = W3(J['el' + k], z), ha = W3(J['ha' + k], z * 1.05);
+    P['delt' + k].position.copy(sh); P['delt' + k].scale.set(6.2 * s * w, 6.6 * s, 6.2 * s * w);
+    span(P['uarm' + k], sh, el, 5.3 * s * w); P['elb' + k].position.copy(el); P['elb' + k].scale.setScalar(4.3 * s);
+    span(P['farm' + k], el, ha, 4.5 * s);
+    const wr = el.clone().lerp(ha, 0.8), wr2 = el.clone().lerp(ha, 0.93); span(P['band' + k], wr, wr2, 3.9 * s);
+    P['hand' + k].position.copy(ha); P['hand' + k].scale.set(4.8 * s, 4.4 * s, 3.8 * s);
+  }
+  // 다리
+  for (const [k, z] of [['N', zN * 0.75], ['F', zF * 0.75]]) {
+    const hp = W3(J['hp' + k], z), kn = W3(J['kn' + k], z), an = W3(J['an' + k], z);
+    span(P['thigh' + k], hp, kn, 7.6 * s * w); P['knee' + k].position.copy(kn); P['knee' + k].scale.setScalar(5.3 * s);
+    const sk = hp.clone().lerp(kn, 0.72); span(P['short' + k], hp.clone().addScaledVector(up, 3 * s), sk, 10.2 * s * w);
+    span(P['strim' + k], sk.clone().lerp(hp, 0.06), sk, 9.3 * s * w);
+    span(P['shin' + k], kn, an, 5.4 * s);
+    const s0 = kn.clone().lerp(an, 0.58); span(P['sock' + k], s0, an, 4.3 * s);
+    const toe = J['toe' + k] || 0, dir = new Vector3(f * Math.cos(toe), -f * Math.sin(toe), 0).normalize();
+    const sc = an.clone().add(new Vector3(f * 5 * s, -6 * s, 0));
+    P['shoe' + k].position.copy(sc); P['shoe' + k].quaternion.setFromUnitVectors(UP, dir); P['shoe' + k].scale.set(5.6 * s, 6.2 * s, 5.8 * s);
+    span(P['collar' + k], an.clone().add(new Vector3(0, -3 * s, 0)), an.clone().add(new Vector3(0, 3.5 * s, 0)), 5 * s);
+    P['sole' + k].position.copy(sc).add(new Vector3(0, -4.6 * s, 0)); P['sole' + k].quaternion.setFromUnitVectors(new Vector3(1, 0, 0), dir); P['sole' + k].scale.set(26 * s, 2.6 * s, 11 * s);
+  }
+}
+
+// ══ 사실적인 사람 모델(믹사모 캐릭터: Remy·Bryce·Shannon, assets/models/*.glb) ══════════════
+// 뼈대(mixamorig)를 2D 관절 방향에 맞춰 매 프레임 돌린다. 옷은 팀 색(주름 노멀맵은 그대로), 피부·머리색은 선수마다 물들임.
+// 선수 → 믹사모 캐릭터(얼굴·체격). 파일이 아직 없으면 FALLBACK 모델을 쓴다
+const MODEL_OF = { jun: 'leonard', max: 'remy', dre: 'david', kofi: 'james', leo: 'josh', tae: 'josh', ray: 'shannon', yuna: 'sophie', sol: 'brian', zion: 'lewis', mina: 'megan', kai: 'bryce', coach: 'remy' };
+const FALLBACK = {};
+const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david']; // assets/models 에 있는 것
+// 옷과 몸이 한 장의 그림(텍스처)으로 합쳐진 모델: 옷 색 픽셀을 찾아 팀 색으로 바꾼다
+//  hue: 이 색상 범위(도)인 픽셀 / dark: 채도·밝기가 낮은(검은 옷) 픽셀. split보다 밝으면 상의(main), 어두우면 하의(dark)
+const RECOLOR = { lewis: { hue: [165, 265], sMin: 0.05, split: 0.4, alsoDark: { cMax: 0.1, vMax: 0.42 } }, james: { dark: true, cMax: 0.08, vMax: 0.36, split: -1 } };
+const TEXC = {};
+function recolorMap(name, map, T) {
+  const R = RECOLOR[name], key = name + '|' + map.uuid + '|' + T.main + T.dark;
+  if (TEXC[key]) return TEXC[key];
+  const img = map.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, w, h), p = d.data;
+  const A = new Color(T.main), Bc = new Color(T.dark); A.convertLinearToSRGB && 0;
+  const ca = [parseInt(T.main.slice(1, 3), 16), parseInt(T.main.slice(3, 5), 16), parseInt(T.main.slice(5, 7), 16)], cb = [parseInt(T.dark.slice(1, 3), 16), parseInt(T.dark.slice(3, 5), 16), parseInt(T.dark.slice(5, 7), 16)];
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn;
+    const sat = dl === 0 ? 0 : dl / (1 - Math.abs(2 * l - 1));
+    let hit = false;
+    if (R.hue) { let hh = 0; if (dl) { hh = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh = (hh * 60 + 360) % 360; } hit = (sat >= R.sMin && hh >= R.hue[0] && hh <= R.hue[1]) || (R.alsoDark && dl <= R.alsoDark.cMax && mx <= R.alsoDark.vMax); }
+    else if (R.dark) hit = dl <= R.cMax && mx <= R.vMax; // 거의 무채색에 어두운 픽셀(검은 옷). 갈색 피부는 색 차이가 커서 빠짐
+    if (!hit) continue;
+    const col = l > R.split ? ca : cb, k = R.dark ? 0.6 + l * 2.2 : 0.45 + l * 1.0; // 원래 명암(주름)은 남기고 색만 바꿈
+    p[i] = Math.min(255, col[0] * k); p[i + 1] = Math.min(255, col[1] * k); p[i + 2] = Math.min(255, col[2] * k);
+  }
+  x.putImageData(d, 0, 0);
+  const t = new CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = SRGBColorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.channel = map.channel || 0;
+  TEXC[key] = t; return t;
+}
+const BASE = {}, LOAD = {}; // 이름 → 불러온 gltf.scene(원본, 복제해서 씀) / 불러오는 중
+let loader = null;
+function modelName(look) { const m = MODEL_OF[look] || 'remy'; return HAVE.indexOf(m) >= 0 ? m : (FALLBACK[look] || 'remy'); }
+// 모델은 게임 전용 형식(assets/models/<id>.hdm, tools/pack-models.js)으로만 배포한다: 받아서 풀어 GLTF로 읽음
+function seedOf(name) { let h = 2166136261; for (const c of 'hoopduel:' + name) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) || 1; }
+function unmix(u8, name) {
+  let s = seedOf(name); const out = new Uint8Array(u8.length);
+  for (let i = 0; i < u8.length; i++) { if ((i & 3) === 0) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; } out[i] = u8[i] ^ ((s >>> ((i & 3) * 8)) & 255); }
+  return out.buffer;
+}
+function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다. 파일이 없거나 실패하면 코드로 만든 3D 선수로 그림
+  if (LOAD[n]) return; LOAD[n] = true;
+  if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
+  const id = (seedOf('file:' + n) >>> 0).toString(36);
+  fetch('assets/models/' + id + '.hdm?v=1').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
+    const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM1') throw new Error('bad');
+    loader.parse(unmix(u.subarray(4), n), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
+  }).catch(() => { BASE[n] = null; });
+}
+const boneKey = (n) => n.replace(/^mixamorig\d*:?/, '');
+function hexMul(hex, k) { const c = new Color(hex); c.multiplyScalar(k); return c; }
+function buildModel(ch, T) {
+  const base = BASE[modelName(ch.__key)]; if (!base) return null;
+  const G = cloneSkinned(base), B = {};
+  G.traverse((o) => {
+    if (o.isBone) B[boneKey(o.name)] = o;
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(), m = o.material.clone(); o.material = m;
+    const mname = modelName(ch.__key);
+    if (RECOLOR[mname] && m.map && m.map.image && /body/.test(n) && !/lash/.test(n)) m.map = recolorMap(mname, m.map, T);
+    if (/collar|trim/.test(n)) { m.map = null; m.color = new Color(T.trim); m.roughness = 0.7; }               // 깃·테두리
+    else if (/top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n)) { m.map = null; m.color = new Color(T.main); m.roughness = 0.72; } // 상의: 팀 색 + 원래 주름
+    else if (/bottom|short|pant|jean|trouser|jogger|belt/.test(n)) { m.map = null; m.color = new Color(T.dark); m.roughness = 0.75; }  // 하의
+    else if (/glass|cap|hat|headphone|helmet|mask/.test(n)) { o.visible = false; }                                // 원래 모자·안경·헤드폰은 숨김(선수 소품을 따로 씀)
+    else if (/shoe|sneaker/.test(n)) { m.map = null; m.color = new Color(T.shoe); m.roughness = 0.4; }
+    else if (/sock/.test(n)) { m.map = null; m.color = new Color('#f2f2f4'); }
+    else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (ch.style === 'bald' && /hair/.test(n)) o.visible = false; }
+    else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.55; }
+  });
+  dressUp(G, B, ch);
+  const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
+  scene.add(G);
+  // 다리 길이(엉덩이→발목)로 크기 맞추기
+  G.updateMatrixWorld(true);
+  const p = (k) => B[k].getWorldPosition(new Vector3());
+  const legLen = p('LeftUpLeg').distanceTo(p('LeftLeg')) + p('LeftLeg').distanceTo(p('LeftFoot'));
+  return { G, B, rest, legLen, real: true };
+}
+// ── 선수 개성: 2D 그림의 머리 모양·수염·소품을 사람 모델 머리(Head 뼈)에 붙인다 ──
+//  Head 뼈 기준: +Y = 정수리 쪽, +Z = 얼굴 앞쪽. 크기는 Head→HeadTop_End 길이(hl)로 맞춤
+const HAIR_REPLACE = { mohawk: 1, afro: 1, dreads: 1, bald: 1, curly: 1, spiky: 1, buzz: 1 }; // 원래 머리카락을 숨기고 새로 붙이는 모양
+function dressUp(G, B, ch) {
+  const H = B.Head, top = B.HeadTop_End; if (!H || !top) return;
+  // 실제 모델에서 머리 크기·방향을 잰다(뼈마다 축·단위가 달라서): Head 뼈 공간에서 정수리 쪽 = up, 얼굴 쪽 = +Z
+  G.updateMatrixWorld(true);
+  const tl = H.worldToLocal(top.getWorldPosition(new Vector3())), hl = tl.length(), upL = tl.clone().normalize();
+  const fwL = new Vector3(0, 0, 1).addScaledVector(upL, -upL.z).normalize(), sdL = new Vector3().crossVectors(upL, fwL).normalize();
+  const PV = new Group(); PV.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(sdL, upL, fwL)); PV.position.copy(upL).multiplyScalar(hl * 0.5); H.add(PV);
+  const R = hl * 0.5, cy = 0, cz = R * 0.04; // PV 안: 머리 중심 기준(y 위, z 앞)
+  const hair = new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 0.78, metalness: 0 });
+  const hairHi = new MeshStandardMaterial({ color: new Color(ch.hairHi || ch.hair), roughness: 0.7 });
+  const add = (geo, m, x, y, z, sx, sy, sz, rx, ry, rz) => { const o = new Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; PV.add(o); return o; };
+  if (HAIR_REPLACE[ch.style]) G.traverse((o) => { if (o.isMesh && /hair/i.test(o.name)) o.visible = false; });
+  const st = ch.style;
+  if (st === 'afro') add(GEO.afro, hair, 0, cy + R * 0.35, cz - R * 0.12, R * 1.5, R * 1.32, R * 1.42);
+  if (st === 'curly') { add(GEO.cap42, hair, 0, cy + R * 0.14, cz - R * 0.08, R * 1.06, R * 1.1, R * 1.1, -0.35); for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; add(GEO.lowSphere, k % 3 ? hair : hairHi, Math.cos(a) * R * 0.72, cy + R * (0.72 + (k % 3) * 0.06), cz + Math.sin(a) * R * 0.7 - R * 0.1, R * 0.32, R * 0.3, R * 0.32); } }
+  if (st === 'buzz') add(GEO.cap50, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, transparent: true, opacity: 0.7 }), 0, cy + R * 0.12, cz - R * 0.04, R * 1.0, R * 1.02, R * 1.03, -0.3);
+  if (st === 'mohawk') { add(GEO.cap50, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 0.95, transparent: true, opacity: 0.55 }), 0, cy, cz - R * 0.03, R * 1.02, R * 1.05, R * 1.05, -0.2);
+    for (let k = 0; k < 7; k++) { const t = k / 6; add(GEO.cone, k % 2 ? hair : hairHi, 0, cy + R * (0.95 + Math.sin(t * Math.PI) * 0.2), cz + R * (0.75 - t * 1.5), R * 0.2, R * 0.7, R * 0.2, -0.6 + t * 1.2); } }
+  if (st === 'spiky') { add(GEO.cap50, hair, 0, cy + R * 0.05, cz - R * 0.05, R * 1.05, R * 1.08, R * 1.08, -0.25); for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; add(GEO.cone, k % 2 ? hair : hairHi, Math.cos(a) * R * 0.55, cy + R * 0.95, cz + Math.sin(a) * R * 0.55, R * 0.22, R * 0.6, R * 0.22, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); } }
+  if (st === 'dreads') { add(GEO.cap50, hair, 0, cy + R * 0.02, cz - R * 0.04, R * 1.05, R * 1.08, R * 1.08, -0.22);
+    for (let k = 0; k < 12; k++) { const a = Math.PI * 0.35 + (k / 11) * Math.PI * 1.3; add(GEO.shoe, k % 3 ? hair : hairHi, Math.cos(a) * R * 0.9, cy - R * 0.45, cz - Math.abs(Math.sin(a)) * R * 0.85, R * 0.13, R * 0.55, R * 0.13, -Math.sin(a) * 0.25); } }
+  if (st === 'bun') add(GEO.sphere, hair, 0, cy + R * 1.0, cz - R * 0.5, R * 0.36, R * 0.34, R * 0.36);
+  if (st === 'twin') { add(GEO.sphere, hair, -R * 0.62, cy + R * 0.88, cz - R * 0.25, R * 0.33, R * 0.33, R * 0.33); add(GEO.sphere, hair, R * 0.62, cy + R * 0.88, cz - R * 0.25, R * 0.33, R * 0.33, R * 0.33); }
+  if (st === 'ponytail') add(GEO.shoe, hair, 0, cy + R * 0.1, cz - R * 1.25, R * 0.22, R * 0.5, R * 0.22, 0.75);
+  if (st === 'long') add(GEO.sphere, hair, 0, cy - R * 0.45, cz - R * 0.5, R * 0.95, R * 1.1, R * 0.55);
+  // 수염
+  if (ch.beard === 'full') add(GEO.beard, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, side: DoubleSide }), 0, cy - R * 0.08, cz + R * 0.06, R * 0.92, R * 1.02, R * 1.0);
+  if (ch.beard === 'stubble') add(GEO.beard, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, transparent: true, opacity: 0.35, side: DoubleSide }), 0, cy - R * 0.05, cz - R * 0.02, R * 0.94, R * 0.98, R * 0.98);
+  if (ch.beard === 'goatee') add(GEO.sphere, hair, 0, cy - R * 0.85, cz + R * 0.72, R * 0.2, R * 0.2, R * 0.16);
+  // 소품
+  if (ch.band) add(GEO.torus, new MeshStandardMaterial({ color: new Color(ch.band), roughness: 0.7 }), 0, cy + R * 0.38, cz - R * 0.02, R * 0.93, R * 0.96, R * 2.2, Math.PI / 2 - 0.2);
+  if (ch.goggles) { const lens = new MeshPhysicalMaterial({ color: new Color('#7fd6ff'), transparent: true, opacity: 0.45, roughness: 0.05, clearcoat: 1 }); for (const sx of [-1, 1]) add(GEO.sphere, lens, sx * R * 0.36, cy + R * 0.05, cz + R * 0.9, R * 0.26, R * 0.22, R * 0.1);
+    add(GEO.torus, new MeshStandardMaterial({ color: new Color('#ffd23f'), roughness: 0.5 }), 0, cy + R * 0.05, cz, R * 1.04, R * 1.04, R * 1.5, Math.PI / 2); }
+  if (ch.glasses) for (const sx of [-1, 1]) add(GEO.torus, new MeshStandardMaterial({ color: new Color('#1c1230'), roughness: 0.35 }), sx * R * 0.32, cy + R * 0.04, cz + R * 0.86, R * 0.21, R * 0.21, R * 0.4);
+  if (ch.earring) for (const sx of [-1, 1]) add(GEO.sphere, new MeshStandardMaterial({ color: new Color('#ffd23f'), metalness: 1, roughness: 0.2 }), sx * R * 0.95, cy - R * 0.35, cz - R * 0.05, R * 0.07, R * 0.07, R * 0.07);
+  const gear = ch.gear || {};
+  if (gear.chain && B.Neck) { const c = new Mesh(GEO.torus, new MeshStandardMaterial({ color: new Color(gear.chain), metalness: 1, roughness: 0.25 })); const nl = B.Head.position.length(); c.position.set(0, -nl * 0.2, nl * 0.25); c.scale.set(nl * 1.3, nl * 1.3, nl * 2); c.rotation.x = Math.PI / 2 - 0.6; c.castShadow = true; B.Neck.add(c); }
+}
+// 모델 피부(밝은 편)를 선수 피부색 쪽으로 물들이는 곱셈 색
+function skinTint(hex) { const c = new Color(hex), base = new Color('#e6b48e'); return new Color(Math.min(1.25, c.r / base.r), Math.min(1.25, c.g / base.g), Math.min(1.25, c.b / base.b)); }
+
+const qA = new Quaternion(), qB = new Quaternion(), qC = new Quaternion(), vA = new Vector3(), vB = new Vector3();
+// 뼈 bone을 돌려서 bone→child 방향이 want(월드)가 되게
+function aim(bone, child, want) {
+  if (!bone || !child || want.lengthSq() < 1e-6) return;
+  bone.getWorldPosition(vA); child.getWorldPosition(vB); vB.sub(vA).normalize();
+  qA.setFromUnitVectors(vB, want.clone().normalize());
+  bone.getWorldQuaternion(qB); qA.multiply(qB);                 // 새 월드 회전
+  bone.parent.getWorldQuaternion(qC).invert();
+  bone.quaternion.copy(qC.multiply(qA));
+  bone.updateMatrixWorld(true);
+}
+function poseModel(F, J) {
+  // 2D 관절은 옆에서 본 그림이다: 화면 가로(진행 방향) 성분 → 몸의 앞뒤 방향, 세로 → 위아래.
+  // (화면 평면 그대로 쓰면 몸이 비스듬히 서 있어서 팔다리가 옆으로 벌어지고 다리가 꼬였다)
+  const B = F.B, f = J.f;
+  const turn = 0.5, yaw = Math.atan2(f * Math.cos(turn), Math.sin(turn));
+  const FWD = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), LEFT = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // 모델의 앞, 모델의 왼쪽
+  const d = (a, b, out) => { const dx = (J[b][0] - J[a][0]) * f, dy = -(J[b][1] - J[a][1]); const v = FWD.clone().multiplyScalar(dx).addScaledVector(UP, dy); if (out) v.addScaledVector(LEFT, out * Math.hypot(dx, dy)); return v; };
+  for (const k in F.rest) B[k].quaternion.copy(F.rest[k]);
+  const G = F.G, s = (J.scale * (30 + 30) * 1.0) / F.legLen; // 2D 다리 길이(L1+L2)×배율에 맞춤
+  G.scale.set(s * J.WK, s, s * J.WK);
+  G.position.set(0, 0, 0);
+  G.quaternion.setFromAxisAngle(UP, yaw); // 모델 정면(+Z)을 진행 방향 쪽으로, 카메라 쪽으로 조금
+  G.updateMatrixWorld(true);
+  // 몸통 기울기: 엉덩이→목 방향
+  aim(B.Hips, B.Neck, d('hip', 'neck'));
+  // 목→머리
+  aim(B.Neck, B.Head, d('neck', 'head'));
+  if (B.Head) { // 얼굴은 카메라 쪽으로 조금 더, 고개 기울기
+    B.Head.getWorldQuaternion(qB);
+    qA.setFromAxisAngle(new Vector3(0, 0, 1), -J.headAng * 0.6); qA.multiply(qB);
+    qC.setFromAxisAngle(UP, -f * 0.35); qC.multiply(qA);
+    B.Head.parent.getWorldQuaternion(qA).invert(); B.Head.quaternion.copy(qA.multiply(qC)); B.Head.updateMatrixWorld(true);
+  }
+  // 팔다리: 앞쪽(카메라 쪽)은 진행 방향 오른쪽 몸(f>0이면 Right)
+  const near = f > 0 ? 'Right' : 'Left', far = f > 0 ? 'Left' : 'Right';
+  for (const [side, k] of [[near, 'N'], [far, 'F']]) {
+    const o = side === 'Left' ? 1 : -1; // 몸 바깥쪽(왼팔은 모델 왼쪽으로)
+    aim(B[side + 'Arm'], B[side + 'ForeArm'], d('sh' + k, 'el' + k, 0.22 * o));
+    aim(B[side + 'ForeArm'], B[side + 'Hand'], d('el' + k, 'ha' + k, 0.08 * o));
+    aim(B[side + 'UpLeg'], B[side + 'Leg'], d('hp' + k, 'kn' + k, 0.1 * o));
+    aim(B[side + 'Leg'], B[side + 'Foot'], d('kn' + k, 'an' + k, 0.04 * o));
+    const toe = J['toe' + k] || 0; aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(Math.cos(toe)).addScaledVector(UP, -Math.sin(toe) - 0.2).addScaledVector(LEFT, 0.12 * o));
+  }
+  // 자리 맞추기: 엉덩이를 2D 엉덩이 위치로, 그다음 낮은 쪽 발목을 2D 발목 높이에
+  G.updateMatrixWorld(true);
+  B.Hips.getWorldPosition(vA); const tgt = W3(J.hip);
+  G.position.add(new Vector3(tgt.x - vA.x, tgt.y - vA.y, 0)); G.updateMatrixWorld(true);
+  const fy = Math.min(B.LeftFoot.getWorldPosition(vA).y, B.RightFoot.getWorldPosition(vB).y), ty = Math.min(-J.anN[1], -J.anF[1]);
+  G.position.y += ty - fy; G.updateMatrixWorld(true);
+  const palm = (side) => { const h = B[side + 'Hand'], m = B[side + 'HandMiddle1']; if (!h) return null; const p = h.getWorldPosition(new Vector3()); if (m) p.lerp(m.getWorldPosition(new Vector3()), 0.55); return p; };
+  return { N: palm(near), F: palm(far) };
+}
+
+// ── 공개: 선수 한 명을 그려서 { canvas, x, y, w, h }(논리 좌표 상자) 돌려주기 ──
+function renderPlayer(idx, J, T, ball, opt) {
+  if (!renderer && !init()) return null;
+
+  const K = Math.min(2, opt.K || 1);
+  if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
+  const kitKey = J.look + '|' + T.main + T.dark + T.trim + T.shoe;
+  const mn = modelName(J.look); if (opt.real !== false) loadModel(mn);
+  const useReal = opt.real !== false && BASE[mn];
+  const fk = (useReal ? 'R|' : 'P|') + kitKey;
+  if (!figs[fk]) { J.ch.__key = J.look; figs[fk] = useReal ? buildModel(J.ch, T) : build(J.ch, T); }
+  for (const k in figs) if (figs[k]) figs[k].G.visible = false;
+  const F = figs[fk]; F.G.visible = true;
+  let hand = null;
+  if (F.real) hand = poseModel(F, J); else pose(F, J);
+  // 공
+  if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), new MeshPhysicalMaterial({ map: ballTex(), roughness: 0.62, clearcoat: 0.15 })); scene.add(BALL); }
+  BALL.visible = !!ball;
+  if (ball && hand && hand.N) {
+    // [사용자 피드백] "공이 선수 손에 좀 더 잘 붙게" → 2D에서 공이 손에 닿아 있으면(들기·슛 자세) 3D 손바닥에 붙이고,
+    //  드리블처럼 떨어져 있으면 3D 손바닥에서 2D와 같은 거리만큼 떨어뜨린다(공이 손을 따라다님)
+    const R = 15.5, dN = Math.hypot(ball.at[0] - J.haN[0], ball.at[1] - J.haN[1]), dF = Math.hypot(ball.at[0] - J.haF[0], ball.at[1] - J.haF[1]);
+    const H = dF < dN && hand.F ? hand.F : hand.N, h2 = dF < dN ? J.haF : J.haN, dd = Math.min(dN, dF);
+    if (dN < R * 2.2 && dF < R * 2.2 && hand.F) { // 두 손으로 잡음: 두 손바닥 가운데
+      vA.copy(hand.N).add(hand.F).multiplyScalar(0.5);
+      const away = new Vector3(ball.at[0] - (J.haN[0] + J.haF[0]) / 2, -(ball.at[1] - (J.haN[1] + J.haF[1]) / 2), 0); if (away.lengthSq() > 1) away.normalize().multiplyScalar(R * 0.55); vA.add(away);
+    } else if (dd < R * 1.9) { // 한 손으로 받침: 손바닥에서 2D 방향으로 공 반지름만큼
+      const dir = new Vector3(ball.at[0] - h2[0], -(ball.at[1] - h2[1]), 0); if (dir.lengthSq() < 0.01) dir.set(0, 1, 0); dir.normalize();
+      vA.copy(H).addScaledVector(dir, R * 0.95);
+    } else { // 드리블 등: 손바닥에서 2D와 같은 거리만큼
+      vA.copy(H).add(new Vector3(ball.at[0] - h2[0], -(ball.at[1] - h2[1]), 0));
+    }
+    BALL.position.set(vA.x, vA.y, ball.behind ? vA.z - R * 0.8 : Math.max(vA.z, H.z) + R * 0.35);
+    BALL.scale.setScalar(R); BALL.rotation.set(0.3, ball.ang * 0.7, -ball.ang);
+  } else if (ball) { BALL.position.set(ball.at[0], -ball.at[1], ball.behind ? -16 * J.scale : 14 * J.scale); BALL.scale.setScalar(15.5); BALL.rotation.set(0.3, ball.ang * 0.7, -ball.ang); }
+  // 상자: 발 위쪽으로 선수 몸 전체가 들어가게
+  const bx = J.x - BOX_W / 2, by = J.feet - BOX_H + 30;
+  cam.left = bx; cam.right = bx + BOX_W; cam.top = -by; cam.bottom = -(by + BOX_H); cam.updateProjectionMatrix();
+  const cx = J.x, cy = -(J.feet - 110);
+  key.position.set(cx + J.f * 260, cy + 420, 520); key.target.position.set(cx, cy, 0);
+  const L = (opt.light || '255,250,235').split(',').map((v) => +v / 255);
+  rim.color.setRGB(L[0], L[1], L[2]); rim.intensity = 2.2; rim.position.set(cx - J.f * 400, cy + 200, -380); rim.target.position.set(cx, cy, 0);
+  hemi.color.setRGB(0.75 + L[0] * 0.25, 0.75 + L[1] * 0.25, 0.75 + L[2] * 0.25);
+  renderer.render(scene, cam);
+  return { canvas: cvs, x: bx, y: by, w: BOX_W, h: BOX_H };
+}
+
+// ── 얼굴 사진(점수판·메뉴용): 사람 모델 머리를 3/4 정면에서 한 번 찍어 캔버스로 보관 ──
+// [사용자 피드백] "캐릭터를 바꾸면 점수판 얼굴도 바꾸면 좋겠다"
+const SHOTS = {};
+function portrait(look, T) {
+  const sk = look + '|' + (T ? T.main + T.dark : '');
+  if (SHOTS[sk]) return SHOTS[sk];
+  if (!renderer && !init()) return null;
+  const mn = modelName(look); loadModel(mn); if (!BASE[mn]) return null;
+  const ch = Object.assign({}, (BB.Render && BB.AppR ? BB.AppR.CHARS : {})[look] || {}, { __key: look });
+  if (!ch.skin) return null;
+  const F = buildModel(ch, T || { main: '#ff7a1a', dark: '#c24d06', trim: '#fff3df', shoe: '#ff7a1a', sole: '#ffffff' }); if (!F) return null;
+  for (const k in figs) if (figs[k]) figs[k].G.visible = false; if (BALL) BALL.visible = false;
+  const G = F.G, B = F.B; G.visible = true; G.position.set(0, 0, 0); G.scale.setScalar(100 / F.legLen);
+  G.quaternion.setFromAxisAngle(UP, 0.5); G.updateMatrixWorld(true);
+  for (const side of ['Left', 'Right']) aim(B[side + 'Arm'], B[side + 'ForeArm'], new Vector3(0, -1, 0)); // 팔 내리기
+  G.updateMatrixWorld(true);
+  const hc = B.Head.getWorldPosition(new Vector3()), ht = B.HeadTop_End.getWorldPosition(new Vector3()), hh = hc.distanceTo(ht);
+  const cx = hc.x, cy = hc.y + hh * 0.35, half = hh * 1.25;
+  const old = [cam.left, cam.right, cam.top, cam.bottom];
+  cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
+  key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
+  const prevSize = renderer.getSize(new Vector2()); renderer.setSize(256, 256, false);
+  renderer.render(scene, cam);
+  const out = document.createElement('canvas'); out.width = out.height = 256; out.getContext('2d').drawImage(cvs, 0, 0);
+  renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
+  scene.remove(G); SHOTS[sk] = out; return out;
+}
+BB.R3D = { ready: true, renderPlayer, portrait };

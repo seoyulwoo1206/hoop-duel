@@ -21,6 +21,16 @@ window.BB = window.BB || {};
   app.oSuper = store('hd_osuper') || 'meteor';
   app.oKit = store('hd_okit') || 'classic';
   app.oItem = store('hd_oitem') || 'shoes'; if (app.oItem !== 'none' && !BB.ITEMS[app.oItem]) app.oItem = 'shoes';
+  // 3D 그래픽(시험판): 켜면 three.js 묶음 파일을 그때 불러온다(2D만 쓰면 안 받음). 주소에 ?3d=1 을 붙여도 켜짐
+  app.use3d = store('hd_3d') === '1' || /[?&]3d=1/.test(location.search);
+  function load3d() {
+    if (BB.R3D || document.getElementById('r3dScript')) return;
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=22';
+    sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
+    document.head.appendChild(sc);
+  }
+  BB.use3d = app.use3d;
+  if (app.use3d) load3d();
   app.qItem = store('hd_qitem') || 'shoes'; if (app.qItem !== 'none' && !BB.ITEMS[app.qItem]) app.qItem = 'shoes';
   const ITEM_KEYS = Object.keys(BB.ITEMS);
   const ARENA_KEYS = Object.keys(BB.ARENAS);
@@ -56,7 +66,7 @@ window.BB = window.BB || {};
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
       keys: soloLike && cfg.mode !== 'train' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크']]] : null,
       itemKeys: cfg.mode === 'local2' ? ['C', 'J'] : cfg.mode === 'online' ? (me === 0 ? ['C', ''] : ['', 'C']) : ['C', ''],
-      paused: false, net: null,
+      paused: false, net: null, use3d: app.use3d,
       cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
     };
     R.reset(); BB.Input.clear();
@@ -492,6 +502,13 @@ window.BB = window.BB || {};
     if (app.screen === 'trainEnd') { if (e.code === 'Enter') trainNext(); else if (e.code === 'Escape') go('train'); }
   });
   $('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); togglePause(); });
+  $('btn3d').classList.toggle('off', !app.use3d);
+  $('btn3d').addEventListener('click', (e) => {
+    e.currentTarget.blur(); app.use3d = !app.use3d; BB.use3d = app.use3d; store('hd_3d', app.use3d ? '1' : '0');
+    if (app.use3d) load3d();
+    if (app.view) app.view.use3d = app.use3d;
+    e.currentTarget.classList.toggle('off', !app.use3d);
+  });
   $('btnSound').addEventListener('click', (e) => { e.currentTarget.blur(); BB.Audio.toggle(); e.currentTarget.classList.toggle('off', BB.Audio.muted); });
 
   // ── 빠른 경기 화면 ────────────────────────────────

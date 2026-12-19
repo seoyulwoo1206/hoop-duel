@@ -1,0 +1,12 @@
+{
+  "name": "hoop-duel",
+  "private": true,
+  "description": "후프 듀얼 개발용 도구(게임 자체는 빌드 없이 index.html로 실행). 3D 선수(시험판)만 three.js를 묶어서 만든다.",
+  "scripts": {
+    "build3d": "esbuild src3d/player3d.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=src/player3d.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}
