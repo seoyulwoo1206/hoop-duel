@@ -356,7 +356,7 @@ function poseModel(F, J0) {
   const LEG = 60 * J.scale, Jx = Object.assign({}, J);
   for (const k of ['N', 'F']) {
     const h = J['hp' + k], a = J['an' + k]; let vx = a[0] - h[0], vy = a[1] - h[1]; const L = Math.hypot(vx, vy) || 1;
-    const want = Math.min(LEG * 0.985, L * 1.13); vx *= want / L; vy *= want / L;
+    const want = Math.min(LEG * 0.985, L * 1.2); // [사용자 피드백] "아직 구부정" → 1.13 → 1.2(수비 자세도 덜 주저앉게) vx *= want / L; vy *= want / L;
     const hgt = Math.sqrt(Math.max(0, LEG * LEG / 4 - want * want / 4)); let px = -vy / want, py = vx / want; if (px * f < 0) { px = -px; py = -py; }
     Jx['an' + k] = [h[0] + vx, h[1] + vy]; Jx['kn' + k] = [h[0] + vx / 2 + px * hgt, h[1] + vy / 2 + py * hgt];
   }
@@ -368,10 +368,12 @@ function poseModel(F, J0) {
   G.position.set(0, 0, 0);
   G.quaternion.setFromAxisAngle(UP, yaw); // 모델 정면(+Z)을 진행 방향 쪽으로, 카메라 쪽으로 조금
   G.updateMatrixWorld(true);
-  // 몸통 기울기: 엉덩이→목 방향
-  aim(B.Hips, B.Neck, d('hip', 'neck'));
-  // 목→머리
-  aim(B.Neck, B.Head, d('neck', 'head'));
+  // 몸통 기울기: 엉덩이→목 방향. 2D의 앞숙임을 그대로 따르면 구부정해 보여서 3D는 더 곧게 세우고(35%),
+  //  가슴(Spine2)은 한 번 더 세워 등이 굽지 않게, 목·머리는 앞으로 빠지지 않게 위쪽으로
+  const tdir = d('hip', 'neck').normalize().lerp(UP, 0.35).normalize();
+  aim(B.Hips, B.Neck, tdir);
+  if (B.Spine2) aim(B.Spine2, B.Neck, tdir.clone().lerp(UP, 0.45).normalize());
+  aim(B.Neck, B.Head, d('neck', 'head').normalize().lerp(UP, 0.55).normalize());
   if (B.Head) { // 얼굴은 카메라 쪽으로 조금 더, 고개 기울기
     B.Head.getWorldQuaternion(qB);
     qA.setFromAxisAngle(new Vector3(0, 0, 1), -J.headAng * 0.6); qA.multiply(qB);
