@@ -12,6 +12,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { decorateHead, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
 const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
@@ -236,6 +237,7 @@ const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 
 //  hue: 이 색상 범위(도)인 픽셀 / dark: 채도·밝기가 낮은(검은 옷) 픽셀. split보다 밝으면 상의(main), 어두우면 하의(dark)
 const RECOLOR = { lewis: { hue: [165, 265], sMin: 0.05, split: 0.4, alsoDark: { cMax: 0.1, vMax: 0.42 } }, james: { dark: true, cMax: 0.08, vMax: 0.36, split: -1 } };
 const TEXC = {};
+const HIDE = { james: /body1/ }; // 한 메시에 섞여 이름이 없는 소품(코피 모델의 모자·헤드폰): 재료 이름으로 숨김
 function recolorMap(name, map, T) {
   const R = RECOLOR[name], key = name + '|' + map.uuid + '|' + T.main + T.dark;
   if (TEXC[key]) return TEXC[key];
@@ -255,6 +257,7 @@ function recolorMap(name, map, T) {
   }
   x.putImageData(d, 0, 0);
   const t = new CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = SRGBColorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.channel = map.channel || 0;
+  t.userData.src = img; // 얼굴은 원래 그림으로 되돌릴 수 있게
   TEXC[key] = t; return t;
 }
 const BASE = {}, LOAD = {}; // 이름 → 불러온 gltf.scene(원본, 복제해서 씀) / 불러오는 중
@@ -291,10 +294,10 @@ function buildModel(ch, T) {
     if (/collar|trim/.test(n)) { m.map = null; m.color = new Color(T.trim); m.roughness = 0.7; }               // 깃·테두리
     else if (/top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n)) { m.map = null; m.color = new Color(T.main); m.roughness = 0.72; } // 상의: 팀 색 + 원래 주름
     else if (/bottom|short|pant|jean|trouser|jogger|belt/.test(n)) { m.map = null; m.color = new Color(T.dark); m.roughness = 0.75; }  // 하의
-    else if (/glass|cap|hat|headphone|helmet|mask/.test(n)) { o.visible = false; }                                // 원래 모자·안경·헤드폰은 숨김(선수 소품을 따로 씀)
+    else if (/glass|cap|hat|headphone|helmet|mask/.test(n) || (HIDE[mname] && HIDE[mname].test(n))) { o.visible = false; }                                // 원래 모자·안경·헤드폰은 숨김(선수 소품을 따로 씀)
     else if (/shoe|sneaker/.test(n)) { m.map = null; m.color = new Color(T.shoe); m.roughness = 0.4; }
     else if (/sock/.test(n)) { m.map = null; m.color = new Color('#f2f2f4'); }
-    else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (ch.style === 'bald' && /hair/.test(n)) o.visible = false; }
+    else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (/lash/.test(n)) { m.color = new Color('#2a1c14'); m.transparent = true; m.alphaTest = 0.35; m.depthWrite = false; if (mname === 'remy') o.visible = false; /* Remy 속눈썹은 투명도가 없어 검은 테처럼 보임 */ } if (ch.style === 'bald' && /hair/.test(n) && !/lash/.test(n)) o.visible = false; }
     else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.55; }
   });
   dressUp(G, B, ch);
@@ -316,34 +319,10 @@ function dressUp(G, B, ch) {
   const tl = H.worldToLocal(top.getWorldPosition(new Vector3())), hl = tl.length(), upL = tl.clone().normalize();
   const fwL = new Vector3(0, 0, 1).addScaledVector(upL, -upL.z).normalize(), sdL = new Vector3().crossVectors(upL, fwL).normalize();
   const PV = new Group(); PV.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(sdL, upL, fwL)); PV.position.copy(upL).multiplyScalar(hl * 0.5); H.add(PV);
-  const R = hl * 0.5, cy = 0, cz = R * 0.04; // PV 안: 머리 중심 기준(y 위, z 앞)
-  const hair = new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 0.78, metalness: 0 });
-  const hairHi = new MeshStandardMaterial({ color: new Color(ch.hairHi || ch.hair), roughness: 0.7 });
-  const add = (geo, m, x, y, z, sx, sy, sz, rx, ry, rz) => { const o = new Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; PV.add(o); return o; };
-  if (HAIR_REPLACE[ch.style]) G.traverse((o) => { if (o.isMesh && /hair/i.test(o.name)) o.visible = false; });
-  const st = ch.style;
-  if (st === 'afro') add(GEO.afro, hair, 0, cy + R * 0.35, cz - R * 0.12, R * 1.5, R * 1.32, R * 1.42);
-  if (st === 'curly') { add(GEO.cap42, hair, 0, cy + R * 0.14, cz - R * 0.08, R * 1.06, R * 1.1, R * 1.1, -0.35); for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; add(GEO.lowSphere, k % 3 ? hair : hairHi, Math.cos(a) * R * 0.72, cy + R * (0.72 + (k % 3) * 0.06), cz + Math.sin(a) * R * 0.7 - R * 0.1, R * 0.32, R * 0.3, R * 0.32); } }
-  if (st === 'buzz') add(GEO.cap50, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, transparent: true, opacity: 0.7 }), 0, cy + R * 0.12, cz - R * 0.04, R * 1.0, R * 1.02, R * 1.03, -0.3);
-  if (st === 'mohawk') { add(GEO.cap50, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 0.95, transparent: true, opacity: 0.55 }), 0, cy, cz - R * 0.03, R * 1.02, R * 1.05, R * 1.05, -0.2);
-    for (let k = 0; k < 7; k++) { const t = k / 6; add(GEO.cone, k % 2 ? hair : hairHi, 0, cy + R * (0.95 + Math.sin(t * Math.PI) * 0.2), cz + R * (0.75 - t * 1.5), R * 0.2, R * 0.7, R * 0.2, -0.6 + t * 1.2); } }
-  if (st === 'spiky') { add(GEO.cap50, hair, 0, cy + R * 0.05, cz - R * 0.05, R * 1.05, R * 1.08, R * 1.08, -0.25); for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; add(GEO.cone, k % 2 ? hair : hairHi, Math.cos(a) * R * 0.55, cy + R * 0.95, cz + Math.sin(a) * R * 0.55, R * 0.22, R * 0.6, R * 0.22, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); } }
-  if (st === 'dreads') { add(GEO.cap50, hair, 0, cy + R * 0.02, cz - R * 0.04, R * 1.05, R * 1.08, R * 1.08, -0.22);
-    for (let k = 0; k < 12; k++) { const a = Math.PI * 0.35 + (k / 11) * Math.PI * 1.3; add(GEO.shoe, k % 3 ? hair : hairHi, Math.cos(a) * R * 0.9, cy - R * 0.45, cz - Math.abs(Math.sin(a)) * R * 0.85, R * 0.13, R * 0.55, R * 0.13, -Math.sin(a) * 0.25); } }
-  if (st === 'bun') add(GEO.sphere, hair, 0, cy + R * 1.0, cz - R * 0.5, R * 0.36, R * 0.34, R * 0.36);
-  if (st === 'twin') { add(GEO.sphere, hair, -R * 0.62, cy + R * 0.88, cz - R * 0.25, R * 0.33, R * 0.33, R * 0.33); add(GEO.sphere, hair, R * 0.62, cy + R * 0.88, cz - R * 0.25, R * 0.33, R * 0.33, R * 0.33); }
-  if (st === 'ponytail') add(GEO.shoe, hair, 0, cy + R * 0.1, cz - R * 1.25, R * 0.22, R * 0.5, R * 0.22, 0.75);
-  if (st === 'long') add(GEO.sphere, hair, 0, cy - R * 0.45, cz - R * 0.5, R * 0.95, R * 1.1, R * 0.55);
-  // 수염
-  if (ch.beard === 'full') add(GEO.beard, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, side: DoubleSide }), 0, cy - R * 0.08, cz + R * 0.06, R * 0.92, R * 1.02, R * 1.0);
-  if (ch.beard === 'stubble') add(GEO.beard, new MeshStandardMaterial({ color: new Color(ch.hair), roughness: 1, transparent: true, opacity: 0.35, side: DoubleSide }), 0, cy - R * 0.05, cz - R * 0.02, R * 0.94, R * 0.98, R * 0.98);
-  if (ch.beard === 'goatee') add(GEO.sphere, hair, 0, cy - R * 0.85, cz + R * 0.72, R * 0.2, R * 0.2, R * 0.16);
-  // 소품
-  if (ch.band) add(GEO.torus, new MeshStandardMaterial({ color: new Color(ch.band), roughness: 0.7 }), 0, cy + R * 0.38, cz - R * 0.02, R * 0.93, R * 0.96, R * 2.2, Math.PI / 2 - 0.2);
-  if (ch.goggles) { const lens = new MeshPhysicalMaterial({ color: new Color('#7fd6ff'), transparent: true, opacity: 0.45, roughness: 0.05, clearcoat: 1 }); for (const sx of [-1, 1]) add(GEO.sphere, lens, sx * R * 0.36, cy + R * 0.05, cz + R * 0.9, R * 0.26, R * 0.22, R * 0.1);
-    add(GEO.torus, new MeshStandardMaterial({ color: new Color('#ffd23f'), roughness: 0.5 }), 0, cy + R * 0.05, cz, R * 1.04, R * 1.04, R * 1.5, Math.PI / 2); }
-  if (ch.glasses) for (const sx of [-1, 1]) add(GEO.torus, new MeshStandardMaterial({ color: new Color('#1c1230'), roughness: 0.35 }), sx * R * 0.32, cy + R * 0.04, cz + R * 0.86, R * 0.21, R * 0.21, R * 0.4);
-  if (ch.earring) for (const sx of [-1, 1]) add(GEO.sphere, new MeshStandardMaterial({ color: new Color('#ffd23f'), metalness: 1, roughness: 0.2 }), sx * R * 0.95, cy - R * 0.35, cz - R * 0.05, R * 0.07, R * 0.07, R * 0.07);
+  const R = hl * 0.5;
+  if (HAIR_REPLACE[ch.style]) G.traverse((o) => { if (o.isMesh && /hair/i.test(o.name + ' ' + (o.material.name || '')) && !/lash/i.test(o.name)) o.visible = false; }); // 속눈썹(재료 이름이 hair인 모델도 있음)은 남김
+  // [사용자 피드백] "머리카락 디테일, 선수마다 이목구비 개성" → 가닥 머리카락·눈썹·수염·소품, 얼굴형·눈 모양 (look3d.js)
+  decorateHead(modelName(ch.__key), ch.__key, G, B, PV, R, ch);
   const gear = ch.gear || {};
   if (gear.chain && B.Neck) { const c = new Mesh(GEO.torus, new MeshStandardMaterial({ color: new Color(gear.chain), metalness: 1, roughness: 0.25 })); const nl = B.Head.position.length(); c.position.set(0, -nl * 0.2, nl * 0.25); c.scale.set(nl * 1.3, nl * 1.3, nl * 2); c.rotation.x = Math.PI / 2 - 0.6; c.castShadow = true; B.Neck.add(c); }
 }
@@ -486,8 +465,9 @@ function renderBall(x, y, ang, opt) {
 // ── 얼굴 사진(점수판·메뉴용): 사람 모델 머리를 3/4 정면에서 한 번 찍어 캔버스로 보관 ──
 // [사용자 피드백] "캐릭터를 바꾸면 점수판 얼굴도 바꾸면 좋겠다"
 const SHOTS = {};
-function portrait(look, T) {
-  const sk = look + '|' + (T ? T.main + T.dark : '');
+function portrait(look, T, size, zoom) {
+  size = size || 256; zoom = zoom || 1;
+  const sk = look + '|' + (T ? T.main + T.dark : '') + '|' + size + '|' + zoom;
   if (SHOTS[sk]) return SHOTS[sk];
   if (!renderer && !init()) return null;
   const mn = modelName(look); loadModel(mn); if (!BASE[mn]) return null;
@@ -500,14 +480,14 @@ function portrait(look, T) {
   for (const side of ['Left', 'Right']) aim(B[side + 'Arm'], B[side + 'ForeArm'], new Vector3(0, -1, 0)); // 팔 내리기
   G.updateMatrixWorld(true);
   const hc = B.Head.getWorldPosition(new Vector3()), ht = B.HeadTop_End.getWorldPosition(new Vector3()), hh = hc.distanceTo(ht);
-  const cx = hc.x, cy = hc.y + hh * 0.35, half = hh * 1.25;
+  const cx = hc.x, cy = hc.y + hh * (zoom < 1 ? 0.05 : 0.35), half = hh * 1.25 * zoom;
   const old = [cam.left, cam.right, cam.top, cam.bottom];
   cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
   key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
-  const prevSize = renderer.getSize(new Vector2()); renderer.setSize(256, 256, false);
+  const prevSize = renderer.getSize(new Vector2()); renderer.setSize(size, size, false);
   renderer.render(scene, cam);
-  const out = document.createElement('canvas'); out.width = out.height = 256; out.getContext('2d').drawImage(cvs, 0, 0);
+  const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, 0);
   renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
   scene.remove(G); SHOTS[sk] = out; return out;
 }
-BB.R3D = { ready: true, renderPlayer, renderBall, portrait };
+BB.R3D = { ready: true, renderPlayer, renderBall, portrait, dbg: LOOKDBG };
