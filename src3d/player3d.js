@@ -271,7 +271,7 @@ function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다
   if (LOAD[n]) return; LOAD[n] = true;
   if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
   const id = (seedOf('file:' + n) >>> 0).toString(36);
-  fetch('assets/models/' + id + '.hdm?v=1').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
+  fetch('assets/models/' + id + '.hdm?v=2').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
     const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM1') throw new Error('bad');
     loader.parse(unmix(u.subarray(4), n), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
   }).catch(() => { BASE[n] = null; });
@@ -361,12 +361,23 @@ function aim(bone, child, want) {
   bone.quaternion.copy(qC.multiply(qA));
   bone.updateMatrixWorld(true);
 }
-function poseModel(F, J) {
+function poseModel(F, J0) {
+  let J = J0;
   // 2D 관절은 옆에서 본 그림이다: 화면 가로(진행 방향) 성분 → 몸의 앞뒤 방향, 세로 → 위아래.
   // (화면 평면 그대로 쓰면 몸이 비스듬히 서 있어서 팔다리가 옆으로 벌어지고 다리가 꼬였다)
   const B = F.B, f = J.f;
   const turn = 0.5, yaw = Math.atan2(f * Math.cos(turn), Math.sin(turn));
   const FWD = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), LEFT = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // 모델의 앞, 모델의 왼쪽
+  // [사용자 피드백] "자세가 쭈그려 앉은 것 같다" → 2D 그림은 서 있어도 무릎이 56도쯤 굽어 있다.
+  //  3D에서는 엉덩이→발목 거리를 1.13배(최대 거의 곧게)로 늘리고 무릎은 몸 앞쪽으로 다시 계산한다.
+  const LEG = 60 * J.scale, Jx = Object.assign({}, J);
+  for (const k of ['N', 'F']) {
+    const h = J['hp' + k], a = J['an' + k]; let vx = a[0] - h[0], vy = a[1] - h[1]; const L = Math.hypot(vx, vy) || 1;
+    const want = Math.min(LEG * 0.985, L * 1.13); vx *= want / L; vy *= want / L;
+    const hgt = Math.sqrt(Math.max(0, LEG * LEG / 4 - want * want / 4)); let px = -vy / want, py = vx / want; if (px * f < 0) { px = -px; py = -py; }
+    Jx['an' + k] = [h[0] + vx, h[1] + vy]; Jx['kn' + k] = [h[0] + vx / 2 + px * hgt, h[1] + vy / 2 + py * hgt];
+  }
+  J = Jx;
   const d = (a, b, out) => { const dx = (J[b][0] - J[a][0]) * f, dy = -(J[b][1] - J[a][1]); const v = FWD.clone().multiplyScalar(dx).addScaledVector(UP, dy); if (out) v.addScaledVector(LEFT, out * Math.hypot(dx, dy)); return v; };
   for (const k in F.rest) B[k].quaternion.copy(F.rest[k]);
   const G = F.G, s = (J.scale * (30 + 30) * 1.0) / F.legLen; // 2D 다리 길이(L1+L2)×배율에 맞춤
@@ -398,7 +409,7 @@ function poseModel(F, J) {
   G.updateMatrixWorld(true);
   B.Hips.getWorldPosition(vA); const tgt = W3(J.hip);
   G.position.add(new Vector3(tgt.x - vA.x, tgt.y - vA.y, 0)); G.updateMatrixWorld(true);
-  const fy = Math.min(B.LeftFoot.getWorldPosition(vA).y, B.RightFoot.getWorldPosition(vB).y), ty = Math.min(-J.anN[1], -J.anF[1]);
+  const fy = Math.min(B.LeftFoot.getWorldPosition(vA).y, B.RightFoot.getWorldPosition(vB).y), ty = Math.min(-J0.anN[1], -J0.anF[1]);
   G.position.y += ty - fy; G.updateMatrixWorld(true);
   const palm = (side) => { const h = B[side + 'Hand'], m = B[side + 'HandMiddle1']; if (!h) return null; const p = h.getWorldPosition(new Vector3()); if (m) p.lerp(m.getWorldPosition(new Vector3()), 0.55); return p; };
   return { N: palm(near), F: palm(far) };
@@ -410,6 +421,7 @@ function renderPlayer(idx, J, T, ball, opt) {
 
   const K = Math.min(2, opt.K || 1);
   if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, Math.round(BOX_W * K), Math.round(BOX_H * K));
   const kitKey = J.look + '|' + T.main + T.dark + T.trim + T.shoe;
   const mn = modelName(J.look); if (opt.real !== false) loadModel(mn);
   const useReal = opt.real !== false && BASE[mn];
@@ -420,7 +432,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   let hand = null;
   if (F.real) hand = poseModel(F, J); else pose(F, J);
   // 공
-  if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), new MeshPhysicalMaterial({ map: ballTex(), roughness: 0.62, clearcoat: 0.15 })); scene.add(BALL); }
+  ensureBall();
   BALL.visible = !!ball;
   if (ball && hand && hand.N) {
     // [사용자 피드백] "공이 선수 손에 좀 더 잘 붙게" → 2D에서 공이 손에 닿아 있으면(들기·슛 자세) 3D 손바닥에 붙이고,
@@ -448,7 +460,27 @@ function renderPlayer(idx, J, T, ball, opt) {
   rim.color.setRGB(L[0], L[1], L[2]); rim.intensity = 2.2; rim.position.set(cx - J.f * 400, cy + 200, -380); rim.target.position.set(cx, cy, 0);
   hemi.color.setRGB(0.75 + L[0] * 0.25, 0.75 + L[1] * 0.25, 0.75 + L[2] * 0.25);
   renderer.render(scene, cam);
-  return { canvas: cvs, x: bx, y: by, w: BOX_W, h: BOX_H };
+  return { canvas: cvs, x: bx, y: by, w: BOX_W, h: BOX_H, ball: ball ? [BALL.position.x, -BALL.position.y] : null };
+}
+function ensureBall() { if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), new MeshPhysicalMaterial({ map: ballTex(), roughness: 0.62, clearcoat: 0.15 })); scene.add(BALL); } }
+// ── 날아가는 공도 3D로: [사용자 피드백] "공이 2D랑 3D를 왔다갔다 함" → 손을 떠난 공도 같은 3D 공으로 그린다 ──
+//  캔버스 왼쪽 아래 작은 칸에만 그려서 { canvas, sx, sy, sw, sh(원본 칸), x, y, w, h(화면 자리) } 돌려줌
+function renderBall(x, y, ang, opt) {
+  if (!renderer && !init()) return null;
+  const K = Math.min(2, (opt && opt.K) || 1);
+  if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
+  ensureBall();
+  for (const k in figs) if (figs[k]) figs[k].G.visible = false;
+  const R = 15.5, half = R * 1.3, px = Math.ceil(half * 2 * K);
+  BALL.visible = true; BALL.position.set(x, -y, 0); BALL.scale.setScalar(R); BALL.rotation.set(0.3, ang * 0.7, -ang);
+  cam.left = x - half; cam.right = x + half; cam.top = -y + half; cam.bottom = -y - half; cam.updateProjectionMatrix();
+  key.position.set(x + 260, -y + 420, 520); key.target.position.set(x, -y, 0);
+  const L = ((opt && opt.light) || '255,250,235').split(',').map((v) => +v / 255);
+  rim.color.setRGB(L[0], L[1], L[2]); rim.position.set(x - 400, -y + 200, -380); rim.target.position.set(x, -y, 0);
+  renderer.setViewport(0, 0, px, px); renderer.setScissor(0, 0, px, px); renderer.setScissorTest(true);
+  renderer.render(scene, cam);
+  renderer.setScissorTest(false);
+  return { canvas: cvs, sx: 0, sy: cvs.height - px, sw: px, sh: px, x: x - half, y: y - half, w: half * 2, h: half * 2 };
 }
 
 // ── 얼굴 사진(점수판·메뉴용): 사람 모델 머리를 3/4 정면에서 한 번 찍어 캔버스로 보관 ──
@@ -478,4 +510,4 @@ function portrait(look, T) {
   renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
   scene.remove(G); SHOTS[sk] = out; return out;
 }
-BB.R3D = { ready: true, renderPlayer, portrait };
+BB.R3D = { ready: true, renderPlayer, renderBall, portrait };

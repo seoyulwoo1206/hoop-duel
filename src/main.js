@@ -25,7 +25,7 @@ window.BB = window.BB || {};
   app.use3d = store('hd_3d') === '1' || /[?&]3d=1/.test(location.search);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=22';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=23';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     document.head.appendChild(sc);
   }
