@@ -106,21 +106,30 @@ window.BB = window.BB || {};
     function newAnim() { return { phase: 0, blink: 2, sq: 1, sqV: 0, relT: 9, lean: 0, lastY: 0, held: false, wasHang: false, landT: 9, stealT: 9, zapT: 9, hist: [] }; }
 
     // 관중 배치 (고정 시드)
+    // [사용자 피드백] "관중도 좀 더 입체적으로, 응원·환호하도록" → 음영 있는 몸·머리(미리 그려 둔 그림),
+    //  응원 팀(옷 색)·옷 종류·소품, 박수·환호·파도타기·실점 때 머리 감싸기
     const crowd = [];
     (function () {
       const r = rng(7331);
       const skins = ['#f3c497', '#e0a877', '#c68a5c', '#8b5a3a', '#5d3b27', '#f7d7b5'];
       const hairs = ['#17110f', '#3a2213', '#6b3e1f', '#c9a04a', '#b33a2c', '#2a2a40', '#e7e1d6'];
-      const shirts = ['#ff7a1a', '#17b3a3', '#ffd23f', '#e8eaf6', '#ef476f', '#7b6cff', '#ff9f43', '#2ec4b6', '#f1f1f1', '#ff5d8f'];
+      const neutral = ['#ffd23f', '#e8eaf6', '#ef476f', '#7b6cff', '#f1f1f1', '#ff5d8f', '#5b6b8a', '#3a3f58'];
       for (let row = 0; row < 4; row++) {
         const y = 344 + row * 40, sc = 0.82 + row * 0.07, gap = 30 * sc;
         for (let x = 12 + (row % 2) * gap / 2; x < W; x += gap) {
           if (r() < 0.1) continue;
-          crowd.push({ x: x + (r() - 0.5) * 6, y, sc, row, skin: skins[(r() * skins.length) | 0], hair: hairs[(r() * hairs.length) | 0],
-            shirt: shirts[(r() * shirts.length) | 0], ph: r() * TAU, arms: r() < 0.75, hairT: (r() * 4) | 0, sp: 7 + r() * 4 });
+          // 왼쪽 관중석은 주황 팀 팬이 많고, 오른쪽은 청록 팀 팬이 많다
+          const side = x / W, tr = r();
+          const team = tr < 0.42 * (1 - side) + 0.08 ? 0 : tr < 0.5 + 0.08 ? 1 : -1;
+          const shirt = team === 0 ? (r() < 0.6 ? '#ff7a1a' : '#ff9f43') : team === 1 ? (r() < 0.6 ? '#17b3a3' : '#2ec4b6') : neutral[(r() * neutral.length) | 0];
+          const pr = r();
+          crowd.push({ x: x + (r() - 0.5) * 6, y, sc, row, team, skin: skins[(r() * skins.length) | 0], hair: hairs[(r() * hairs.length) | 0], shirt,
+            ph: r() * TAU, arms: r() < 0.8, hairT: (r() * 6) | 0, sp: 7 + r() * 4, kind: (r() * 3) | 0, clap: r(), excite: 0.6 + r() * 0.7,
+            prop: team >= 0 && pr < 0.12 ? 'sign' : team >= 0 && pr < 0.18 ? 'finger' : team >= 0 && pr < 0.26 ? 'towel' : null, spr: null });
         }
       }
     })();
+    let crowdK = 0, waveT = 14, crowdBallX = W / 2; // 미리 그린 관중 그림의 해상도 / 다음 파도타기까지 남은 시간
 
     // ── 화면 크기 (고해상도 대응) ─────────────────────────
     function fit() {
@@ -312,32 +321,152 @@ window.BB = window.BB || {};
     function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
 
     // ── 관중 ────────────────────────────────────────────
+    // 한 사람의 몸·머리를 음영(빛은 왼쪽 위)으로 미리 그려 둔다: 로컬 단위(s=1), 원점 = 몸 위쪽 가운데
+    const FAN_BOX = { x: -16, y: -27, w: 32, h: 45 };
+    function fanSprite(f) {
+      const k = K * f.sc * 1.0, c = document.createElement('canvas');
+      c.width = Math.ceil(FAN_BOX.w * k); c.height = Math.ceil(FAN_BOX.h * k);
+      const x = c.getContext('2d'); x.scale(k, k); x.translate(-FAN_BOX.x, -FAN_BOX.y);
+      const sk = f.skin, shd = shadeHex(sk, 0.72), hl = mixHex(sk, '#ffffff', 0.28), sh = f.shirt, shD = shadeHex(sh, 0.58), shL = mixHex(sh, '#ffffff', 0.25);
+      // 몸(어깨가 둥근 상체)
+      const body = () => { x.beginPath(); x.moveTo(-10, 17); x.lineTo(-10.5, 4); x.quadraticCurveTo(-10.5, -2, -4, -2.5); x.lineTo(4, -2.5); x.quadraticCurveTo(10.5, -2, 10.5, 4); x.lineTo(10, 17); x.closePath(); };
+      body(); let gr = x.createLinearGradient(-11, 0, 11, 0); gr.addColorStop(0, shL); gr.addColorStop(0.45, sh); gr.addColorStop(1, shD); x.fillStyle = gr; x.fill();
+      gr = x.createLinearGradient(0, -3, 0, 17); gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.35, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)'); x.fillStyle = gr; x.fill();
+      x.strokeStyle = 'rgba(15,10,30,0.55)'; x.lineWidth = 1.1; x.stroke();
+      if (f.kind === 0 && f.team >= 0) { x.fillStyle = 'rgba(255,255,255,0.75)'; x.fillRect(-10.3, 6, 20.6, 1.6); x.font = '900 7px sans-serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText(String(((f.x * 7) | 0) % 30 + 1), 0, 14); } // 유니폼: 줄·번호
+      if (f.kind === 1) { x.strokeStyle = shD; x.lineWidth = 2.2; x.beginPath(); x.ellipse(0, -1.5, 6.5, 2.6, 0, Math.PI * 0.05, Math.PI * 0.95, true); x.stroke(); } // 후드
+      // 목 + 머리 그림자
+      x.fillStyle = shd; x.fillRect(-2.6, -5, 5.2, 4);
+      x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(0.8, -1.2, 6.5, 2.2, 0, 0, TAU); x.fill();
+      // 귀
+      for (const ex of [-7.6, 7.6]) { x.fillStyle = ex < 0 ? sk : shd; x.beginPath(); x.ellipse(ex, -10, 1.6, 2.4, 0, 0, TAU); x.fill(); }
+      // 머리(구): 왼쪽 위가 밝고 오른쪽 아래가 어둡게
+      gr = x.createRadialGradient(-2.6, -13.2, 0.8, 0, -10, 8.4); gr.addColorStop(0, hl); gr.addColorStop(0.55, sk); gr.addColorStop(1, shd);
+      x.fillStyle = gr; x.beginPath(); x.ellipse(0, -10, 7.4, 8, 0, 0, TAU); x.fill();
+      x.strokeStyle = 'rgba(15,10,30,0.5)'; x.lineWidth = 0.9; x.stroke();
+      x.fillStyle = 'rgba(0,0,0,0.12)'; x.beginPath(); x.ellipse(0.6, -8.6, 1.2, 1.8, 0, 0, TAU); x.fill(); // 코 그림자
+      // 머리카락(볼륨 + 빛 반사)
+      const hc = f.hair, hD = shadeHex(hc, 0.6), hL = mixHex(hc, '#ffffff', 0.3);
+      gr = x.createLinearGradient(-8, -19, 6, -8); gr.addColorStop(0, hL); gr.addColorStop(0.5, hc); gr.addColorStop(1, hD); x.fillStyle = gr;
+      x.beginPath();
+      if (f.hairT === 0) { x.ellipse(0, -11.6, 7.9, 6.6, 0, Math.PI, TAU); x.quadraticCurveTo(4, -12.5, -7.9, -11.6); }
+      else if (f.hairT === 1) { x.ellipse(0, -14.5, 8.8, 7.4, 0, 0, TAU); } // 곱슬·아프로
+      else if (f.hairT === 2) { x.ellipse(0, -11, 8.3, 7.6, 0, Math.PI * 0.92, Math.PI * 2.08); x.lineTo(8.6, -3); x.lineTo(6.5, -3); x.lineTo(6.5, -9); x.lineTo(-6.5, -9); x.lineTo(-6.5, -3); x.lineTo(-8.6, -3); x.closePath(); } // 긴 머리
+      else if (f.hairT === 3) { x.ellipse(0, -12.4, 7.2, 5.6, 0, Math.PI, TAU); } // 짧은 머리
+      else if (f.hairT === 4) { x.ellipse(0, -12.6, 7.9, 6, 0, Math.PI * 1.05, Math.PI * 1.95); x.lineTo(7.9, -11); x.lineTo(-7.9, -11); x.closePath(); x.fill(); x.beginPath(); x.fillStyle = f.team >= 0 ? (f.team === 0 ? '#ff7a1a' : '#17b3a3') : '#e8eaf6'; x.ellipse(0, -14, 8.2, 4.6, 0, Math.PI, TAU); x.lineTo(11.5, -13.6); x.lineTo(7, -12.4); x.closePath(); } // 모자
+      else { x.ellipse(0, -13.6, 6.4, 4.6, 0, Math.PI, TAU); } // 까까머리
+      x.fill();
+      x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 1; x.beginPath(); x.arc(-1.6, -12.5, 5, Math.PI * 1.15, Math.PI * 1.45); x.stroke(); // 머리 윤기
+      return c;
+    }
+    // 팔은 줄(행)마다 모아서 한꺼번에 그린다(같은 색끼리 한 번에 칠해 빠르게)
+    const AB = { out: [], skin: new Map(), sleeve: new Map(), hand: new Map() };
+    const pushM = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(v); };
+    function fanArm(x0, y0, x1, y1, f, s, sleeve) { // 팔: 소매(옷 색) → 맨팔 → 손
+      const mx = x0 + (x1 - x0) * 0.45, my = y0 + (y1 - y0) * 0.45;
+      AB.out.push(x0, y0, x1, y1); pushM(AB.skin, f.skinD || (f.skinD = shadeHex(f.skin, 0.85)), [mx, my, x1, y1]);
+      if (sleeve) pushM(AB.sleeve, f.shirt, [x0, y0, mx, my]);
+      pushM(AB.hand, f.skin, [x1, y1]);
+    }
+    function flushArms(s) {
+      if (!AB.out.length) return;
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(15,10,30,0.55)'; g.lineWidth = 4.4 * s; g.beginPath();
+      for (let k = 0; k < AB.out.length; k += 4) { g.moveTo(AB.out[k], AB.out[k + 1]); g.lineTo(AB.out[k + 2], AB.out[k + 3]); } g.stroke();
+      g.lineWidth = 3 * s; for (const [c, a] of AB.skin) { g.strokeStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0], v[1]); g.lineTo(v[2], v[3]); } g.stroke(); }
+      g.lineWidth = 3.4 * s; for (const [c, a] of AB.sleeve) { g.strokeStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0], v[1]); g.lineTo(v[2], v[3]); } g.stroke(); }
+      for (const [c, a] of AB.hand) { g.fillStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0] + 2.1 * s, v[1]); g.arc(v[0], v[1], 2.1 * s, 0, TAU); } g.fill(); }
+      AB.out.length = 0; AB.skin.clear(); AB.sleeve.clear(); AB.hand.clear();
+    }
     function drawCrowd() {
-      const ch = Math.min(1, fx.cheer);
-      for (const f of crowd) {
-        const s = f.sc;
-        const hop = ch > 0.05 ? Math.max(0, Math.sin(time * f.sp + f.ph)) * 7 * ch * s : Math.sin(time * 1.6 + f.ph) * 0.8;
-        const x = f.x, y = f.y - hop;
-        // 몸
-        g.fillStyle = f.shirt; rr(x - 9 * s, y - 2 * s, 18 * s, 16 * s, 6 * s); g.fill();
-        g.strokeStyle = 'rgba(15,10,30,0.6)'; g.lineWidth = 1.5; g.stroke();
-        // 팔(환호)
-        if (ch > 0.25 && f.arms) {
-          const wave = Math.sin(time * 12 + f.ph) * 4 * s;
-          g.strokeStyle = f.skin; g.lineWidth = 3.2 * s; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(x - 7 * s, y + 1 * s); g.lineTo(x - 12 * s + wave, y - 16 * s); g.moveTo(x + 7 * s, y + 1 * s); g.lineTo(x + 12 * s - wave, y - 16 * s); g.stroke();
+      const ch = Math.min(1, fx.cheer), dt0 = fx.dtCrowd || 0;
+      if (crowdK !== K) { crowdK = K; for (const f of crowd) f.spr = null; }
+      // 파도타기: 조용할 때 가끔 관중석을 따라 한 바퀴 지나간다
+      waveT -= dt0; if (waveT < -4) waveT = 18 + Math.random() * 10;
+      const waveX = waveT < 0 ? (-waveT / 4) * (W + 200) - 100 : -999;
+      const tm = fx.cheerTeamT != null && time - fx.cheerTeamT < 2.6 ? fx.cheerTeam : -1; // 방금 점수 낸 팀
+      const ballX = crowdBallX;
+      for (let row = 0; row < 4; row++) {
+        const list = [], s = 0.82 + row * 0.07;
+        // 1) 상태 정하기 + 뒤쪽 팔(들어 올린 팔)
+        for (const f of crowd) {
+          if (f.row !== row) continue;
+          if (!f.spr) f.spr = fanSprite(f);
+          let mood = 'sit', lift = 0;
+          const wv = Math.abs(f.x - waveX) < 70 ? 1 - Math.abs(f.x - waveX) / 70 : 0;
+          if (tm >= 0 && f.team === 1 - tm && ch > 0.3) mood = 'sad';
+          else if (ch > 0.25 && (f.arms || f.team === tm)) mood = 'cheer';
+          else if (wv > 0) mood = 'wave';
+          else if (ch > 0.05 || (f.clap < 0.22 && Math.sin(time * 0.5 + f.ph * 3) > 0.2)) mood = 'clap';
+          const ex = mood === 'cheer' ? ch * f.excite * (f.team === tm ? 1.4 : 1) : 0;
+          if (mood === 'cheer') lift = Math.max(0, Math.sin(time * f.sp + f.ph)) * 8 * ex * s;
+          else if (mood === 'wave') lift = wv * 12 * s;
+          else lift = Math.sin(time * 1.6 + f.ph) * 0.8;
+          const x = f.x, y = f.y - lift, shY = y + 1 * s, shX = 8.5 * s;
+          const it = { f, x, y, mood, ex, prop: null };
+          if (mood === 'cheer' || mood === 'wave') {
+            const w = mood === 'wave' ? 0 : Math.sin(time * 12 + f.ph) * 4 * s, up = mood === 'wave' ? 22 * s : 17 * s;
+            if (f.prop === 'sign' && mood === 'cheer') {
+              const sx0 = x + Math.sin(time * 6 + f.ph) * 3 * s, sy0 = y - 30 * s;
+              fanArm(x - shX, shY, sx0 - 8 * s, sy0 + 7 * s, f, s, true); fanArm(x + shX, shY, sx0 + 8 * s, sy0 + 7 * s, f, s, true);
+              it.prop = ['sign', sx0, sy0];
+            } else if (f.prop === 'towel' && mood === 'cheer') {
+              const hx = x + 10 * s + w, hy = y - up;
+              fanArm(x - shX, shY, x - 12 * s - w * 0.5, y - 10 * s, f, s, true); fanArm(x + shX, shY, hx, hy, f, s, true);
+              it.prop = ['towel', hx, hy];
+            } else {
+              fanArm(x - shX, shY, x - 12 * s + w, y - up, f, s, true); fanArm(x + shX, shY, x + 12 * s - w, y - up, f, s, true);
+              if (f.prop === 'finger' && mood === 'cheer') it.prop = ['finger', x + 12 * s - w, y - up];
+            }
+          }
+          list.push(it);
         }
-        // 머리
-        g.fillStyle = f.skin; circle(x, y - 10 * s, 8 * s); g.fill();
-        g.strokeStyle = 'rgba(15,10,30,0.6)'; g.lineWidth = 1.2; g.stroke();
-        g.fillStyle = f.hair;
-        if (f.hairT === 0) { g.beginPath(); g.arc(x, y - 11 * s, 8.4 * s, Math.PI, TAU); g.fill(); }
-        else if (f.hairT === 1) { circle(x, y - 14 * s, 7 * s); g.fill(); }
-        else if (f.hairT === 2) { g.beginPath(); g.arc(x, y - 10 * s, 8.6 * s, Math.PI * 0.9, Math.PI * 2.1); g.lineTo(x + 9 * s, y - 4 * s); g.lineTo(x - 9 * s, y - 4 * s); g.fill(); }
-        else { g.beginPath(); g.arc(x, y - 12 * s, 7 * s, Math.PI, TAU); g.fill(); }
-        g.fillStyle = '#1b1020';
-        g.fillRect(x - 3.5 * s, y - 10 * s, 1.8 * s, 2.2 * s); g.fillRect(x + 2 * s, y - 10 * s, 1.8 * s, 2.2 * s);
-        if (ch > 0.25) { g.beginPath(); g.arc(x, y - 6 * s, 2.2 * s, 0, Math.PI); g.fill(); }
+        flushArms(s);
+        // 2) 소품(응원판·수건·폼 손가락)
+        for (const it of list) {
+          if (!it.prop) continue;
+          const [kind, px, py] = it.prop, tc = TEAMS[it.f.team === 1 ? 1 : 0];
+          if (kind === 'sign') {
+            g.fillStyle = 'rgba(15,10,30,0.6)'; rr(px - 15 * s, py - 8 * s, 30 * s, 16 * s, 2 * s); g.fill();
+            const sg2 = g.createLinearGradient(px, py - 8 * s, px, py + 8 * s); sg2.addColorStop(0, tc.light); sg2.addColorStop(1, tc.main);
+            g.fillStyle = sg2; rr(px - 14 * s, py - 7 * s, 28 * s, 14 * s, 2 * s); g.fill();
+            g.fillStyle = '#ffffff'; g.font = `${Math.round(7 * s)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tc.tag, px, py + 0.5);
+          } else if (kind === 'towel') {
+            const sw = Math.sin(time * 14 + it.f.ph); g.fillStyle = tc.main; g.beginPath(); g.moveTo(px, py);
+            g.quadraticCurveTo(px + 10 * s, py - 10 * s * sw, px + 16 * s, py - 2 * s + 6 * s * sw); g.lineTo(px + 14 * s, py + 5 * s + 6 * s * sw); g.quadraticCurveTo(px + 8 * s, py + 2 * s, px, py + 4 * s); g.closePath(); g.fill();
+            g.strokeStyle = 'rgba(15,10,30,0.5)'; g.lineWidth = 1; g.stroke();
+          } else {
+            g.fillStyle = 'rgba(15,10,30,0.6)'; rr(px - 5 * s, py - 14 * s, 10 * s, 15 * s, 3 * s); g.fill();
+            g.fillStyle = tc.main; rr(px - 4.2 * s, py - 7 * s, 8.4 * s, 8 * s, 2.5 * s); g.fill(); rr(px - 1.8 * s, py - 13.5 * s, 3.6 * s, 8 * s, 1.8 * s); g.fill();
+          }
+        }
+        // 3) 몸·머리(미리 그린 그림)
+        for (const it of list) g.drawImage(it.f.spr, it.x + FAN_BOX.x * s, it.y + FAN_BOX.y * s, FAN_BOX.w * s, FAN_BOX.h * s);
+        // 4) 눈(공 쪽을 본다)·입: 같은 색끼리 한 번에
+        g.fillStyle = '#1b1020'; g.beginPath();
+        for (const it of list) { if (it.mood === 'cheer' && it.ex > 0.8) continue; const lk = clamp((ballX - it.x) / 400, -1, 1) * 1.2 * s; g.rect(it.x - 3.5 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); g.rect(it.x + 2 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); }
+        g.fill();
+        g.strokeStyle = '#1b1020'; g.lineWidth = 1.1 * s; g.beginPath();
+        for (const it of list) {
+          const x = it.x, y = it.y;
+          if (it.mood === 'cheer' && it.ex > 0.8) { g.moveTo(x - 4 * s, y - 9 * s); g.lineTo(x - 2.4 * s, y - 10.5 * s); g.lineTo(x - 0.9 * s, y - 9 * s); g.moveTo(x + 0.9 * s, y - 9 * s); g.lineTo(x + 2.4 * s, y - 10.5 * s); g.lineTo(x + 4 * s, y - 9 * s); } // 신나서 눈웃음
+          else if (it.mood === 'sad') { g.moveTo(x + 2 * Math.cos(Math.PI * 1.15) * s, y - 3.8 * s + 2 * Math.sin(Math.PI * 1.15) * s); g.arc(x, y - 3.8 * s, 2 * s, Math.PI * 1.15, Math.PI * 1.85); }
+        }
+        g.stroke();
+        g.fillStyle = '#5a1420'; g.beginPath();
+        for (const it of list) {
+          const x = it.x, y = it.y;
+          if (it.mood === 'cheer' || it.mood === 'wave') { const ry = (1.6 + 1.2 * Math.abs(Math.sin(time * 9 + it.f.ph))) * s; g.moveTo(x + 2.3 * s, y - 5.6 * s); g.ellipse(x, y - 5.6 * s, 2.3 * s, ry, 0, 0, TAU); }
+          else if (it.mood === 'clap') { g.moveTo(x + 1.7 * s, y - 6.2 * s); g.arc(x, y - 6.2 * s, 1.7 * s, 0, Math.PI); }
+        }
+        g.fill();
+        // 5) 앞쪽 팔: 박수 치는 손·머리 감싸는 손
+        for (const it of list) {
+          const f = it.f, x = it.x, y = it.y, shY = y + 1 * s, shX = 8.5 * s;
+          if (it.mood === 'clap') { const cl = Math.abs(Math.sin(time * (ch > 0.05 ? 13 : 9) + f.ph)) * 3.2 * s; fanArm(x - shX, shY + 4 * s, x - 1.2 * s - cl, y + 3 * s, f, s, false); fanArm(x + shX, shY + 4 * s, x + 1.2 * s + cl, y + 3 * s, f, s, false); }
+          else if (it.mood === 'sad') { fanArm(x - shX, shY, x - 7 * s, y - 16 * s, f, s, true); fanArm(x + shX, shY, x + 7 * s, y - 16 * s, f, s, true); }
+        }
+        flushArms(s);
       }
       // 카메라 플래시
       for (const c of fx.camFlash) {
@@ -1415,7 +1544,7 @@ window.BB = window.BB || {};
             const hoop = e.team === 0 ? 1 : 0;
             const rc = P3(rimXOf(hoop), C.rimY, 0);
             fx.net[hoop].swish = 1;
-            fx.cheer = e.dunk || e.pts === 3 ? 1.6 : 1.1;
+            fx.cheer = e.dunk || e.pts === 3 ? 1.6 : 1.1; fx.cheerTeam = e.team; fx.cheerTeamT = time;
             const T = TEAMS[e.team];
             if (e.super && e.pts === 3) { banner('레인보우 3점!!!', '#ffffff', '#ff5df2', true, '★ 무지개 슛 ★'); for (let k = 0; k < 7; k++) ring(rc.x, rc.y, RAINBOW[k], 120 + k * 22, 6); confetti(rc.x, rc.y, 90, 80); cameraFlashes(18); fx.led = { text: '★ RAINBOW 3 ★  ', color: '#ff5df2', t: 0 }; }
             else if (e.super) {
@@ -1554,7 +1683,7 @@ window.BB = window.BB || {};
 
     function updateFx(dt, s) {
       time += dt;
-      fx.dtK = dt > 0 ? 1 - Math.exp(-dt * 30) : 0; // 자세가 부드럽게 따라가는 정도
+      fx.dtCrowd = dt; fx.dtK = dt > 0 ? 1 - Math.exp(-dt * 30) : 0; // 자세가 부드럽게 따라가는 정도
       fx.cheer = Math.max(0, fx.cheer - dt * 0.45);
       if (fx.led) fx.led.t += dt;
       fx.flash = Math.max(0, fx.flash - dt * 1.8);
@@ -1833,6 +1962,7 @@ window.BB = window.BB || {};
       if (fx.shake > 0) { g.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake); fx.shake *= Math.pow(0.0001, dt); if (fx.shake < 0.3) fx.shake = 0; }
       if (fx.shake > 0) g.drawImage(bg, -24, -24, W + 48, H + 48); // 흔들릴 때 가장자리 빈틈 방지
       g.drawImage(bg, 0, 0, W, H);
+      crowdBallX = s.ball ? sx(s.ball.x) : W / 2;
       drawCrowd(); drawLED();
       drawHoopBack(0); drawHoopBack(1);
       if (view.debug) drawDebug(s);
