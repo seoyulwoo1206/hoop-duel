@@ -48,7 +48,7 @@
   button:active { transform:translateY(1px); }
   button.style { width:31%; padding:0 0 6px; text-align:center; background:linear-gradient(180deg,#2e2a6a,#1a1840); border:3px solid #4a4f9a; box-shadow:0 5px 0 var(--ink); overflow:hidden; }
   button.style:hover { border-color:var(--accent2); }
-  button.style canvas { display:block; width:100%; height:66px; background:radial-gradient(circle at 50% 80%, rgba(23,179,163,0.55), rgba(23,179,163,0) 70%); }
+  button.style canvas { display:block; width:100%; height:auto; aspect-ratio:300/143; max-height:96px; object-fit:cover; background:radial-gradient(circle at 50% 80%, rgba(23,179,163,0.55), rgba(23,179,163,0) 70%); }
   button.style b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:20px; margin-top:2px; }
   .stylerow { gap:8px; }
   button.style small { display:block; font-weight:400; opacity:0.8; font-size:12px; margin-top:4px; padding:0 10px; line-height:1.35; }
@@ -70,7 +70,9 @@
   .cols { display:grid; grid-template-columns: 1fr 1fr; gap:22px; text-align:center; }
   .chrow { display:grid; grid-template-columns: repeat(6, 1fr); gap:5px; }
   button.ch { padding:0 0 4px; border-radius:12px; background:linear-gradient(180deg,#2e2a6a,#1a1840); border:3px solid #3e4390; box-shadow:0 3px 0 var(--ink); }
-  button.ch canvas { display:block; width:100%; height:52px; background:radial-gradient(circle at 50% 85%, rgba(255,122,26,0.5), rgba(255,122,26,0) 70%); }
+  button.ch { overflow:hidden; transition:transform .12s, border-color .12s; }
+  button.ch:hover { transform:translateY(-2px); border-color:#7a80d8; }
+  button.ch canvas { display:block; width:100%; height:auto; aspect-ratio:220/106; background:radial-gradient(circle at 50% 85%, rgba(255,122,26,0.5), rgba(255,122,26,0) 70%); border-bottom:2px solid rgba(255,255,255,0.08); }
   button.ch span { font-size:13px; }
   button.ch.on { border-color:var(--gold); box-shadow:0 3px 0 var(--ink), 0 0 14px rgba(255,210,63,0.5); }
   .sprow { display:grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap:5px; }
@@ -456,20 +458,20 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=25"></script>
-<script src="src/sim.js?v=25"></script>
-<script src="src/ai.js?v=25"></script>
-<script src="src/career.js?v=25"></script>
-<script src="src/netcode.js?v=25"></script>
-<script src="src/online.js?v=25"></script>
-<script src="src/input.js?v=25"></script>
-<script src="src/audio.js?v=25"></script>
-<script src="src/render.js?v=25"></script>
-<script src="src/train.js?v=25"></script>
-<script src="src/screens.js?v=25"></script>
-<script src="src/careerui.js?v=25"></script>
-<script src="src/story.js?v=25"></script>
-<script src="src/dev.js?v=25"></script>
+<script src="src/config.js?v=26"></script>
+<script src="src/sim.js?v=26"></script>
+<script src="src/ai.js?v=26"></script>
+<script src="src/career.js?v=26"></script>
+<script src="src/netcode.js?v=26"></script>
+<script src="src/online.js?v=26"></script>
+<script src="src/input.js?v=26"></script>
+<script src="src/audio.js?v=26"></script>
+<script src="src/render.js?v=26"></script>
+<script src="src/train.js?v=26"></script>
+<script src="src/screens.js?v=26"></script>
+<script src="src/careerui.js?v=26"></script>
+<script src="src/story.js?v=26"></script>
+<script src="src/dev.js?v=26"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -480,6 +482,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=25"></script>
+<script src="src/main.js?v=26"></script>
 </body>
 </html>

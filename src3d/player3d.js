@@ -12,7 +12,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { decorateHead, DEBUG as LOOKDBG } from './look3d.js';
+import { decorateHead, athleteBody, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
 const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
@@ -300,6 +300,7 @@ function buildModel(ch, T) {
     else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (/lash/.test(n)) { m.color = new Color('#2a1c14'); m.transparent = true; m.alphaTest = 0.35; m.depthWrite = false; if (mname === 'remy') o.visible = false; /* Remy 속눈썹은 투명도가 없어 검은 테처럼 보임 */ } if (ch.style === 'bald' && /hair/.test(n) && !/lash/.test(n)) o.visible = false; }
     else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.55; }
   });
+  athleteBody(G, B, ch.__key, ch); // 농구선수 비율(긴 팔다리·넓은 어깨·작은 머리)
   dressUp(G, B, ch);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   scene.add(G);
