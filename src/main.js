@@ -25,11 +25,14 @@ window.BB = window.BB || {};
   app.use3d = store('hd_3d') === '1' || /[?&]3d=1/.test(location.search);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=25';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=26';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
+    sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
   }
   BB.use3d = app.use3d;
+  // 화면에 떠 있는 선수 얼굴(선수 고르기·상대 카드·스토리 등)을 지금 설정(2D/3D)으로 다시 그림
+  function refreshPortraits() { document.querySelectorAll('canvas[data-look]').forEach((cv) => { cv.__r3dTry = 0; R.drawPortrait(cv, cv.dataset.look, +cv.dataset.team, cv.dataset.kit || null, cv.dataset.face || null); }); }
   if (app.use3d) load3d();
   app.qItem = store('hd_qitem') || 'shoes'; if (app.qItem !== 'none' && !BB.ITEMS[app.qItem]) app.qItem = 'shoes';
   const ITEM_KEYS = Object.keys(BB.ITEMS);
@@ -508,6 +511,7 @@ window.BB = window.BB || {};
     if (app.use3d) load3d();
     if (app.view) app.view.use3d = app.use3d;
     e.currentTarget.classList.toggle('off', !app.use3d);
+    refreshPortraits();
   });
   $('btnSound').addEventListener('click', (e) => { e.currentTarget.blur(); BB.Audio.toggle(); e.currentTarget.classList.toggle('off', BB.Audio.muted); });
 

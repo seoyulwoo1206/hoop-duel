@@ -192,13 +192,13 @@ function buildHair(S, ch, seed) {
   }
   if (st === 'spiky') { // 삐죽 머리: 바닥 덮개 + 덩어리째 뻗은 가닥(앞쪽은 앞으로, 위는 위로)
     const s = new GB(); s.shell(S, 1.02, S.front - 0.02, C.root, 0.6); add(s.geo(), shellMat());
-    for (let i = 0; i < 150; i++) {
-      const R0 = rootOn(S, r, 0.92); if (!R0) continue;
-      const fwd = Math.max(0, Math.cos(R0.th)) * (1 - R0.u * 0.6);
-      const d = R0.n.clone().multiplyScalar(0.9).add(new Vector3(0, 0.75, 0)).add(new Vector3(0, -0.1, 0.5 * fwd)).normalize();
-      const len = 0.3 + r() * 0.22 + (1 - R0.u) * 0.12, seg = 6;
-      const path = grow(S, R0.p, d, len, seg, (t, dd) => { dd.y += 0.04; dd.z -= 0.05 * t * (1 - fwd); });
-      gb.tube(path, taper(seg + 1, 0.06 + r() * 0.03, 0.002, 0.8), C.root, C.tip, 4);
+    for (let i = 0; i < 300; i++) {
+      const R0 = rootOn(S, r, 0.9); if (!R0) continue;
+      const fwd = Math.max(0, Math.cos(R0.th)) * (1 - R0.u * 0.5), side = R0.u > 0.6 ? 1 : 0;
+      const d = R0.n.clone().multiplyScalar(0.7).add(new Vector3(0, 0.8 - side * 0.5, -0.25 + 0.35 * fwd)).normalize();
+      const len = (0.16 + r() * 0.1 + (1 - R0.u) * 0.14) * (side ? 0.55 : 1), seg = 6;
+      const path = grow(S, R0.p, d, len, seg, (t, dd) => { dd.z -= 0.12 * t; dd.y -= 0.03 * t; });
+      gb.tube(path, taper(seg + 1, 0.034 + r() * 0.014, 0.003, 0.8), C.root, C.tip, 4);
     }
   }
   if (st === 'mohawk') { // 모히칸: 옆은 아주 짧게, 가운데 띠만 높이 뻗어 뒤로 넘어감
@@ -236,13 +236,13 @@ function buildHair(S, ch, seed) {
   }
   if (st === 'dreads') { // 드레드: 굵게 꼰 가닥이 어깨까지, 얼굴 앞은 옆으로 넘김
     const s = new GB(); s.shell(S, 1.02, S.front - 0.02, C.root, 0.5); add(s.geo(), shellMat());
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 86; i++) {
       const R0 = rootOn(S, r, 0.95); if (!R0) continue;
       const front = Math.max(0, Math.cos(R0.th)), side = Math.sign(Math.sin(R0.th) || (r() - 0.5));
       const d = R0.n.clone().add(new Vector3(side * front * 0.9, 0.2, -0.5 * front)).normalize();
       const len = 1.1 + r() * 0.7 - front * 0.25, seg = 12;
       const path = grow(S, R0.p, d, len, seg, (t, dd, p) => { dd.y -= 0.22 + t * 0.1; if (p.z > 0.2) dd.z -= 0.15; dd.x += side * front * 0.05; });
-      const rad = Array.from({ length: seg + 1 }, (_, k) => (0.062 + 0.012 * Math.sin(k * 2.6 + i)) * (k === seg ? 0.6 : 1));
+      const rad = Array.from({ length: seg + 1 }, (_, k) => (0.046 + 0.01 * Math.sin(k * 2.6 + i)) * (k === seg ? 0.6 : 1));
       gb.tube(path, rad, C.root, C.mid.clone().lerp(C.hi, 0.3), 6);
     }
   }
@@ -361,7 +361,7 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
           if (d < hh * 1.4) {
             const streak = 0.55 + 0.45 * Math.sin((bx * 0.9 + dy * 0.45) * 520 + hash2(xx >> 1, yy >> 1) * 3);
             const a = smooth((hh * 1.3 - d) / (hh * 0.6)) * smooth(Math.min(t + 0.05, 1.05 - t) / 0.12) * (0.55 + 0.45 * streak);
-            mix(i, browC.map((c) => c * 0.8), a * 0.95);
+            mix(i, browC.map((c) => c * 0.85), a * 0.82);
           }
         }
         // 눈동자 색: 눈 가운데 근처에서 흰자·피부가 아닌 중간 밝기 칸만
@@ -489,3 +489,63 @@ export function decorateHead(name, look, G, B, PV, R, ch) {
   return S;
 }
 export const DEBUG = { SCAN };
+
+// ── 농구선수 체형: 뼈 길이를 바꾸고 몸 정점도 같이 옮겨 다시 묶는다(선수마다 한 번) ──────────
+// [사용자 피드백] "좀 더 잘생기게, 농구선수 외형 참고" → 특정 선수를 따라 하지 않고 일반적인 운동선수 비율:
+//  긴 다리·긴 팔·넓은 어깨·조금 작은 머리(키 큰 선수는 더 길쭉, 덩치 큰 선수는 어깨를 더 넓게)
+const AXIS = { Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', LeftShoulder: 'LeftArm', RightShoulder: 'RightArm', LeftArm: 'LeftForeArm', RightArm: 'RightForeArm', LeftForeArm: 'LeftHand', RightForeArm: 'RightHand', LeftUpLeg: 'LeftLeg', RightUpLeg: 'RightLeg', LeftLeg: 'LeftFoot', RightLeg: 'RightFoot' };
+const baseName = (n) => n.replace(/^mixamorig\d*:?/, '').replace(/_\d+$/, '');
+export function athleteBody(G, B, look, ch) {
+  if (!B.Hips || !B.Head || !B.LeftUpLeg) return;
+  const fem = look === 'mina' || look === 'yuna', h = ch.h || 1, w = ch.w || 1;
+  const leg = 1.07 + (h - 1) * 0.7, arm = 1.05 + (h - 1) * 0.5, sh = (fem ? 1.03 : 1.12) + (w - 1) * 0.7, torso = 1.0 + (h - 1) * 0.3, neck = fem ? 1.0 : 1.06, head = fem ? 0.95 : 0.92;
+  const SC = { Spine: torso, Spine1: torso, Spine2: torso, Neck: neck, LeftShoulder: sh, RightShoulder: sh, LeftArm: arm, RightArm: arm, LeftForeArm: arm, RightForeArm: arm, LeftUpLeg: leg, RightUpLeg: leg, LeftLeg: leg, RightLeg: leg };
+  // 복제 모델은 원본과 boneInverses 배열을 같이 쓴다 → 다시 묶기 전에 따로 떼어 냄(안 그러면 원본이 망가짐)
+  G.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.boneInverses = o.skeleton.boneInverses.map((m) => m.clone()); });
+  G.updateMatrixWorld(true);
+  const P = {}, P2 = {}, A = {}, bases = [];
+  G.traverse((o) => { if (o.isBone && B[baseName(o.name)] === o) { const k = baseName(o.name); P[k] = o.getWorldPosition(new Vector3()); bases.push(o); } });
+  for (const k in AXIS) if (P[k] && P[AXIS[k]]) A[k] = P[AXIS[k]].clone().sub(P[k]).normalize();
+  // 새 뼈 위치(위에서 아래로)
+  const walk = (bone, parentKey) => {
+    const k = baseName(bone.name);
+    if (B[k] === bone) {
+      if (!parentKey) P2[k] = P[k].clone();
+      else { const d = P[k].clone().sub(P[parentKey]); if (parentKey === 'Head') d.multiplyScalar(head); else if (SC[parentKey] && A[parentKey]) d.addScaledVector(A[parentKey], (SC[parentKey] - 1) * d.dot(A[parentKey])); P2[k] = P2[parentKey].clone().add(d); }
+      parentKey = k;
+    }
+    for (const c of bone.children) if (c.isBone) walk(c, parentKey);
+  };
+  walk(B.Hips, null);
+  const T = (k, v, out) => { // 뼈 k가 옮기는 대로 점 v를 옮김
+    const p = P[k], p2 = P2[k]; if (!p || !p2) return out.copy(v);
+    const d = v.clone().sub(p);
+    if (k === 'Head' || k === 'HeadTop_End' || k === 'LeftEye' || k === 'RightEye') d.multiplyScalar(head);
+    else if (SC[k] && A[k]) d.addScaledVector(A[k], (SC[k] - 1) * d.dot(A[k]));
+    return out.copy(p2).add(d);
+  };
+  // 몸 정점 옮기기(메시마다 복제): 지금 서 있는 자세(rest)의 위치로 굳힌 뒤 옮기고, 압축 정수 대신 실수로 저장
+  const v = new Vector3(), n = new Vector3(), acc = new Vector3(), tmp = new Vector3(), M = new Matrix4(), Ms = new Matrix4();
+  G.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const g0 = o.geometry, g = o.geometry = g0.clone(), pos0 = g0.attributes.position, nor0 = g0.attributes.normal;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = o.skeleton.bones, inv = o.skeleton.boneInverses;
+    const keys = bones.map((bb) => baseName(bb.name)), bm = o.bindMatrix, bmi = o.bindMatrixInverse, NM = new Matrix4();
+    const P3 = new Float32Array(pos0.count * 3), N3 = nor0 ? new Float32Array(pos0.count * 3) : null;
+    for (let i = 0; i < pos0.count; i++) {
+      v.fromBufferAttribute(pos0, i); o.applyBoneTransform(i, v); v.applyMatrix4(bm); // 지금 자세의 월드 위치
+      acc.set(0, 0, 0); let ws = 0; Ms.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      for (let c = 0; c < 4; c++) { const wt = sw.getComponent(i, c); if (!wt) continue; const bi = si.getComponent(i, c); T(keys[bi], v, tmp); acc.addScaledVector(tmp, wt); ws += wt;
+        if (N3) { M.multiplyMatrices(bones[bi].matrixWorld, inv[bi]); for (let e = 0; e < 16; e++) Ms.elements[e] += M.elements[e] * wt; } }
+      if (ws > 0) acc.multiplyScalar(1 / ws).applyMatrix4(bmi); else acc.copy(v).applyMatrix4(bmi);
+      P3[i * 3] = acc.x; P3[i * 3 + 1] = acc.y; P3[i * 3 + 2] = acc.z;
+      if (N3) { NM.copy(bmi).multiply(Ms).multiply(bm); n.fromBufferAttribute(nor0, i).transformDirection(NM); N3[i * 3] = n.x; N3[i * 3 + 1] = n.y; N3[i * 3 + 2] = n.z; }
+    }
+    g.setAttribute('position', new Float32BufferAttribute(P3, 3)); if (N3) g.setAttribute('normal', new Float32BufferAttribute(N3, 3));
+    g.computeBoundingSphere();
+  });
+  // 뼈 옮기기(부모부터) → 다시 묶기
+  for (const b of bases) { const k = baseName(b.name); if (!P2[k] || !b.parent) continue; b.parent.updateMatrixWorld(true); b.position.copy(b.parent.worldToLocal(P2[k].clone())); b.updateMatrixWorld(true); }
+  G.updateMatrixWorld(true);
+  G.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.calculateInverses(); });
+}
