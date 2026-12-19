@@ -549,3 +549,95 @@ export function athleteBody(G, B, look, ch) {
   G.updateMatrixWorld(true);
   G.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.calculateInverses(); });
 }
+
+// ── 농구 유니폼 무늬: 상의에 앞·뒤 번호, 가슴 팀 이름, 옆줄, 목·밑단 테두리 / 하의에 옆줄·허리띠 ──────────
+// [사용자 피드백] "옷에 등번호와 유니폼 무늬를 넣어 줘" → 옷 메시 삼각형을 그림(텍스처) 위에서 칠하면서
+//  그 칸이 몸 어디인지(가슴 앞·등·옆구리·목)로 무늬를 정한다. 옷 주름(노멀맵)은 그대로
+const KITTEX = {};
+function glyphCanvas(text, fill, edge, font) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+  x.font = font || '900 200px "Black Han Sans","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const w = x.measureText(text).width; if (w > 240) { x.save(); x.translate(128, 0); x.scale(240 / w, 1); x.translate(-128, 0); }
+  x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = edge; x.strokeText(text, 128, 140); x.fillStyle = fill; x.fillText(text, 128, 140);
+  if (w > 240) x.restore();
+  return x.getImageData(0, 0, 256, 256).data;
+}
+const rgb255 = (h) => { const c = new Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
+export function paintKit(name, look, G, B, ch, T, isTop, isBottom, mergedClothes) {
+  if (!B.Hips || !B.Neck || !B.Spine2 || !B.LeftArm || !B.RightArm) return;
+  G.updateMatrixWorld(true);
+  const wp = (k) => (B[k] ? B[k].getWorldPosition(new Vector3()) : null);
+  const hip = wp('Hips'), sp2 = wp('Spine2'), nk = wp('Neck'), la = wp('LeftArm'), ra = wp('RightArm');
+  const Ht = nk.y - hip.y, shX = Math.abs(la.x - ra.x) / 2, cz = (hip.z + sp2.z) / 2;
+  const legs = ['Left', 'Right'].map((s) => [wp(s + 'UpLeg'), wp(s + 'Leg'), wp(s + 'Foot')]);
+  const cMain = rgb255(T.main), cDark = rgb255(T.dark), cTrim = rgb255(T.trim || '#ffffff'), cLight = rgb255(T.light || T.main);
+  const num = String(ch.num || '0');
+  const front = glyphCanvas(num, T.trim || '#ffffff', T.dark), back = front, tag = T.tag ? glyphCanvas(T.tag, T.trim || '#ffffff', T.dark, '900 120px "Black Han Sans","Malgun Gothic",sans-serif') : null;
+  const sample = (D, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const i = ((v * 256) | 0) * 1024 + ((u * 256) | 0) * 4; return D[i + 3] > 20 ? [D[i], D[i + 1], D[i + 2], D[i + 3] / 255] : null; };
+  const v = new Vector3();
+  G.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.visible) return;
+    const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(), m = o.material;
+    const top = isTop(n), bot = isBottom(n), merged = mergedClothes && /body/.test(n) && !/lash/.test(n) && m.map && m.map.image;
+    if (!top && !bot && !merged) return;
+    const g = o.geometry, pos = g.attributes.position, uvA = g.attributes.uv, idx = g.index; if (!uvA || !idx) return;
+    const key = [look, name, o.name, T.main, T.dark, T.trim, merged ? m.map.uuid : ''].join('|');
+    if (KITTEX[key]) { m.map = KITTEX[key]; m.color = new Color('#ffffff'); return; }
+    const W = merged ? m.map.image.width : 1024, H = merged ? m.map.image.height : 1024;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true });
+    if (merged) x.drawImage(m.map.image, 0, 0); else { x.fillStyle = top ? T.main : T.dark; x.fillRect(0, 0, W, H); }
+    const D = x.getImageData(0, 0, W, H), px = D.data;
+    const P = new Float32Array(pos.count * 3);
+    const hw = merged ? new Float32Array(pos.count) : null, hid = merged ? headBoneIdx(o) : null;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); o.applyBoneTransform(i, v); o.localToWorld(v); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; if (hw) hw[i] = headWeight(g, i, hid); }
+    // 상의 밑단 높이(몸통 부분의 가장 아래)
+    let hemY = Infinity; if (top) for (let i = 0; i < pos.count; i++) if (Math.abs(P[i * 3]) < shX * 0.8 && P[i * 3 + 1] < hemY) hemY = P[i * 3 + 1];
+    const mix = (i, c, a) => { if (a <= 0) return; a = Math.min(1, a); px[i] += (c[0] - px[i]) * a; px[i + 1] += (c[1] - px[i + 1]) * a; px[i + 2] += (c[2] - px[i + 2]) * a; };
+    // 합쳐진 그림(코피·시온)은 원래 명암을 살려서 칠함
+    const shade = (i, c) => { if (!merged) return c; const L = (px[i] + px[i + 1] + px[i + 2]) / 3, base = (cMain[0] + cMain[1] + cMain[2]) / 3 || 1, k = clamp(L / base, 0.45, 1.3); return [c[0] * k, c[1] * k, c[2] * k]; };
+    const done = new Uint8Array(W * H);
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+      if (hw && (hw[a] > 0.3 || hw[b] > 0.3 || hw[c] > 0.3)) continue; // 머리·얼굴은 건드리지 않음
+      const ax = uvA.getX(a) * W, ay = uvA.getY(a) * H, bx = uvA.getX(b) * W, by = uvA.getY(b) * H, cx = uvA.getX(c) * W, cy = uvA.getY(c) * H;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+      const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-6 || (x1 - x0) * (y1 - y0) > 60000) continue;
+      for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+        const q = yy * W + xx; if (done[q]) continue;
+        const w0 = ((by - cy) * (xx + 0.5 - cx) + (cx - bx) * (yy + 0.5 - cy)) / den, w1 = ((cy - ay) * (xx + 0.5 - cx) + (ax - cx) * (yy + 0.5 - cy)) / den, w2 = 1 - w0 - w1;
+        if (w0 < -0.03 || w1 < -0.03 || w2 < -0.03) continue; done[q] = 1;
+        const X = P[a * 3] * w0 + P[b * 3] * w1 + P[c * 3] * w2, Y = P[a * 3 + 1] * w0 + P[b * 3 + 1] * w1 + P[c * 3 + 1] * w2, Z = P[a * 3 + 2] * w0 + P[b * 3 + 2] * w1 + P[c * 3 + 2] * w2, i = q * 4;
+        const torso = Math.abs(X) < shX * 0.92 && Y > hip.y - Ht * 0.1 && Y < nk.y;
+        if (top || (merged && Y > hip.y - Ht * 0.05)) {
+          if (merged && !torso) continue;
+          const ang = Math.atan2(X, Z - cz), side = Math.abs(Math.sin(ang));
+          if (torso && side > 0.955 && Y < sp2.y + Ht * 0.05) mix(i, shade(i, side > 0.975 ? cTrim : cDark), 1); // 옆줄(가운데 흰 줄 + 테두리)
+          if (top && Y > nk.y - Ht * 0.13 && Math.abs(X) < shX * 0.5) mix(i, shade(i, cTrim), smooth((Y - (nk.y - Ht * 0.13)) / (Ht * 0.03))); // 목 테두리
+          if (top && Y < hemY + Ht * 0.06 && Math.abs(X) < shX * 0.9) mix(i, shade(i, cDark), 1); // 밑단 띠
+          if (torso) {
+            if (Z > cz) { // 앞: 팀 이름 + 번호
+              const nh = Ht * 0.34, ncy = sp2.y - Ht * 0.12, s1 = sample(front, X / nh + 0.5, (ncy - Y) / nh + 0.5); if (s1) mix(i, shade(i, s1), s1[3]);
+              if (tag) { const th = Ht * 0.2, tcy = sp2.y + Ht * 0.12, s2 = sample(tag, X / (th * 2) + 0.5, (tcy - Y) / th + 0.5); if (s2) mix(i, shade(i, s2), s2[3]); }
+            } else { // 등: 큰 번호(뒤에서 보면 좌우가 반대)
+              const nh = Ht * 0.46, ncy = sp2.y - Ht * 0.02, s1 = sample(back, -X / nh + 0.5, (ncy - Y) / nh + 0.5); if (s1) mix(i, shade(i, s1), s1[3]);
+            }
+          }
+        }
+        if (bot || (merged && Y < hip.y - Ht * 0.05 && !(Math.abs(X) < shX * 0.92 && Y > hip.y - Ht * 0.05))) {
+          if (merged) continue; // 합쳐진 그림의 바지는 그대로
+          for (const [U, K, F] of legs) { // 바지 옆줄: 다리 바깥쪽 세로 줄
+            if (!U || !K || !F) continue; const sg = Math.sign(U.x) || 1; if (Math.sign(X) !== sg) continue;
+            const t1 = clamp((U.y - Y) / Math.max(1e-3, U.y - K.y), 0, 1), t2 = clamp((K.y - Y) / Math.max(1e-3, K.y - F.y), 0, 1), lx = Y > K.y ? U.x + (K.x - U.x) * t1 : K.x + (F.x - K.x) * t2, lz = Y > K.y ? U.z + (K.z - U.z) * t1 : K.z + (F.z - K.z) * t2;
+            const dx = X - lx, dz = Z - lz, out = (dx * sg) / (Math.hypot(dx, dz) || 1);
+            if (out > 0.9) mix(i, out > 0.96 ? cTrim : cMain, 1);
+          }
+          if (bot && Y > hip.y - Ht * 0.02) mix(i, cMain, smooth((Y - (hip.y - Ht * 0.02)) / (Ht * 0.02))); // 허리띠
+        }
+      }
+    }
+    x.putImageData(D, 0, 0);
+    const tex = new CanvasTexture(cv); tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.anisotropy = 4;
+    if (merged) { tex.flipY = m.map.flipY; tex.wrapS = m.map.wrapS; tex.wrapT = m.map.wrapT; }
+    KITTEX[key] = tex; m.map = tex; m.color = new Color('#ffffff');
+  });
+}

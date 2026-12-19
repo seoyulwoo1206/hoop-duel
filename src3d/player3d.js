@@ -12,7 +12,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { decorateHead, athleteBody, DEBUG as LOOKDBG } from './look3d.js';
+import { decorateHead, athleteBody, paintKit, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
 const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
@@ -302,6 +302,9 @@ function buildModel(ch, T) {
   });
   athleteBody(G, B, ch.__key, ch); // 농구선수 비율(긴 팔다리·넓은 어깨·작은 머리)
   dressUp(G, B, ch);
+  // 유니폼 무늬: 등번호·팀 이름·옆줄·테두리
+  const isTop = (n) => !/collar|trim/.test(n) && /top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n), isBot = (n) => /bottom|short|pant|jean|trouser|jogger/.test(n);
+  paintKit(modelName(ch.__key), ch.__key, G, B, ch, T, isTop, isBot, !!RECOLOR[modelName(ch.__key)]);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   scene.add(G);
   // 다리 길이(엉덩이→발목)로 크기 맞추기

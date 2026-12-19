@@ -22,10 +22,12 @@ window.BB = window.BB || {};
   app.oKit = store('hd_okit') || 'classic';
   app.oItem = store('hd_oitem') || 'shoes'; if (app.oItem !== 'none' && !BB.ITEMS[app.oItem]) app.oItem = 'shoes';
   // 3D 그래픽(시험판): 켜면 three.js 묶음 파일을 그때 불러온다(2D만 쓰면 안 받음). 주소에 ?3d=1 을 붙여도 켜짐
-  app.use3d = store('hd_3d') === '1' || /[?&]3d=1/.test(location.search);
+  // [사용자 피드백] 3D를 켜는 걸 몰라 계속 2D로 보임 → 이제 기본으로 켬(3D 버튼으로 끄면 끈 채로 기억). WebGL이 없으면 2D
+  const glOK = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
+  app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=26';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=27';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
