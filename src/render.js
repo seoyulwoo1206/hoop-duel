@@ -499,6 +499,14 @@ window.BB = window.BB || {};
         return;
       }
       const glow = fx.superBall ? '#ff6a00' : fx.perfectBall ? '#7dffa0' : null;
+      // 3D: 손에 있던 3D 공 자리에서 0.15초 동안 실제 공 자리로 이어 붙여 그린다(공이 툭 튀지 않게)
+      if (curView && curView.use3d && BB.R3D && BB.R3D.renderBall) {
+        let x = p.x, y = p.y;
+        if (fx.b3off) { const k = 1 - clamp((time - fx.b3off.t) / 0.15, 0, 1); x += fx.b3off.dx * k; y += fx.b3off.dy * k; if (k <= 0) fx.b3off = null; }
+        if (glow) { const rg = g.createRadialGradient(x, y, BALL_R * 0.5, x, y, BALL_R * 2.6); rg.addColorStop(0, hexA(glow, 0.7)); rg.addColorStop(1, hexA(glow, 0)); g.fillStyle = rg; circle(x, y, BALL_R * 2.6); g.fill(); }
+        const r3 = BB.R3D.renderBall(x, y, fx.ballAng, { K, light: AR.light });
+        if (r3) { g.drawImage(r3.canvas, r3.sx, r3.sy, r3.sw, r3.sh, r3.x, r3.y, r3.w, r3.h); return; }
+      }
       drawBallAt(p.x, p.y, fx.ballAng, glow);
     }
     function drawTrail() {
@@ -592,14 +600,14 @@ window.BB = window.BB || {};
       } else {
         // 공중: 올라갈 때 무릎을 당기고 발끝은 아래로
         const rising = p.vy > 0;
-        o.footN = rising ? [9, -16] : [6, -5]; o.footF = rising ? [-6, -6] : [-7, -12];
+        o.footN = rising ? [8, -9] : [6, -4]; o.footF = rising ? [-4, -3] : [-6, -7]; // [사용자 피드백] 공중에서 쭈그려 앉은 듯 보임 → 실제 선수처럼 다리를 아래로 뻗음
         o.toeN = 0.6; o.toeF = 0.5;
         o.handN = [16, -86]; o.handF = [-10, -82];
         if (!hasBall) {
           const blocking = oppShooting || (b.state === 'flight' && b.shooter === 1 - idx && b.vy > 0);
           if (blocking) { // 블록: 한 손은 쭉 위로, 다른 손은 아래로 균형
-            o.handN = [30, -166]; o.handF = [-26, -96]; o.footN = [14, -24]; o.footF = [-12, -30]; o.toeN = 0.9; o.toeF = 0.8; o.face = 'roar'; o.lean = 0.1; o.tilt = -0.1;
-          } else { o.handN = [24, -160]; o.handF = [10, -158]; o.footN = [10, -20]; o.footF = [-8, -14]; o.face = 'effort'; } // 리바운드: 두 손을 쭉 위로
+            o.handN = [30, -166]; o.handF = [-26, -96]; o.footN = [10, -10]; o.footF = [-6, -5]; o.toeN = 0.9; o.toeF = 0.8; o.face = 'roar'; o.lean = 0.06; o.tilt = -0.08;
+          } else { o.handN = [24, -160]; o.handF = [10, -158]; o.footN = [8, -9]; o.footF = [-6, -5]; o.face = 'effort'; } // 리바운드: 두 손을 쭉 위로
         }
       }
       if (p.dashT > 0 && !hasBall) { // 대시: 몸을 낮추고 크게 내딛기
@@ -620,7 +628,7 @@ window.BB = window.BB || {};
         if (p.xoverT > 0) {
           // 크로스오버: 낮게 내려앉아 새 방향으로 크게 내딛으며 공을 반대 손으로(몸 앞 / 다리 사이 / 등 뒤)
           const t = clamp(1 - p.xoverT / C.crossoverTime, 0, 1), kind = A.xKind || 0;
-          o.hip += 9; o.lean = 0.24; o.face = 'smirk';
+          o.hip += 6; o.lean = 0.2; o.face = 'smirk';
           o.footN = [24, -2]; o.footF = [-15, -2];
           let bx, by;
           if (kind === 1) { bx = lerp(-20, 26, t); by = -BR - 4 - Math.abs(1 - 2 * t) * 26; o.ballBehind = t < 0.6; o.footN = [27, -2]; o.footF = [-19, -2]; o.hip += 4; }
@@ -643,8 +651,8 @@ window.BB = window.BB || {};
         setBall(bx, by);
         o.handN = [bx - 5, by + BR - 1]; o.handF = [bx - 12, by + 1];
         o.face = 'focus';
-        if (p.charging === 2) { o.hip += 6 + p.marker * 18; o.footN = [12, -2]; o.footF = [-10, -2]; o.lean = 0.05 - p.marker * 0.06; }
-        else { o.footN = [14, -16]; o.footF = [-6, -4]; o.toeN = 0.9; o.toeF = 0.7; o.lean = -0.12; o.tilt = -0.05; } // 점프 슛: 앞다리 킥 + 페이드
+        if (p.charging === 2) { o.hip += 4 + p.marker * 9; o.footN = [12, -2]; o.footF = [-10, -2]; o.lean = 0.05 - p.marker * 0.06; }
+        else { o.footN = [7, -5]; o.footF = [0, -2]; o.toeN = 0.9; o.toeF = 0.8; o.lean = -0.05; o.tilt = -0.03; } // 점프 슛: 두 다리를 모아 곧게 뻗고 발끝은 아래(실제 슛 폼)
       }
       // ── 펌프 페이크: 공을 세트 포인트까지 번쩍 올렸다 내림 ──
       if (hasBall && p.act === 'fake') {
@@ -665,7 +673,7 @@ window.BB = window.BB || {};
         else { const e = ease((k - 0.6) / 0.4); bx = lerp(-26, 40, e); by = lerp(-166, -140, e); }
         setBall(bx, by);
         o.handN = [bx - 3, by + BR * 0.6]; o.handF = k < 0.6 ? [30, -124] : [-20, -100];
-        o.footN = [20, -46]; o.footF = [-16, -4]; o.toeN = 0.8; o.toeF = 0.9; // 무릎을 높이 끌어올리고 뒷다리는 뒤로 뻗는 도약
+        o.footN = [14, -24]; o.footF = [-10, -2]; o.toeN = 0.8; o.toeF = 0.9; // 무릎을 높이 끌어올리고 뒷다리는 뒤로 뻗는 도약
         o.face = 'roar'; o.lean = k < 0.6 ? -0.16 : 0.14; o.tilt = k < 0.6 ? -0.1 : 0.08;
       }
       // 번개 돌파: 공을 끼고 몸을 숙여 질주
@@ -701,7 +709,7 @@ window.BB = window.BB || {};
       }
       // 스틸 시도 / 헛손질: 앞발을 내딛고 낮게 손을 뻗어 공을 쳐냄
       if (p.act === 'whiff' || A.stealT < 0.25) {
-        o.lean = 0.42; o.hip += 14; o.handN = [56, -50]; o.handF = [-22, -86]; o.face = 'effort';
+        o.lean = 0.36; o.hip += 9; o.handN = [56, -50]; o.handF = [-22, -86]; o.face = 'effort';
         o.footN = [32, -2]; o.footF = [-20, -2]; o.toeF = 0.5;
       }
       // 발목 브레이커: 크로스오버에 속아 주저앉을 뻔함
@@ -725,7 +733,7 @@ window.BB = window.BB || {};
         }
       }
       // 착지 충격
-      o.hip += (1 - A.sq) * 40;
+      o.hip += (1 - A.sq) * 26;
       // 부드럽게 이어지도록 직전 자세에서 따라감(공에 붙은 손은 바로)
       const S = A.sm, k = fx.dtK;
       if (S && k < 1) {
@@ -1622,11 +1630,18 @@ window.BB = window.BB || {};
     function comicText(text, x, y, size, c1, c2, rot, alpha, scaleX) {
       g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale(scaleX || 1, 1); g.globalAlpha = alpha;
       g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.fillStyle = 'rgba(10,5,25,0.45)'; g.fillText(text, 5, 7);
-      g.lineWidth = size * 0.3; g.strokeStyle = '#ffffff'; g.strokeText(text, 0, 0);
-      g.lineWidth = size * 0.17; g.strokeStyle = OUT; g.strokeText(text, 0, 0);
-      const gr = g.createLinearGradient(0, -size * 0.5, 0, size * 0.5); gr.addColorStop(0, c1); gr.addColorStop(0.55, c2); gr.addColorStop(1, shadeHex(c2.length === 7 ? c2 : '#ffb020', 0.7));
+      // [사용자 피드백] "글씨체를 좀 더 입체적으로" → 글자 두께(돌출)를 아래로 쌓고, 겉면에 빛 반사·안쪽 그림자
+      const dep = Math.max(3, Math.round(size * 0.1)), c2h = c2.length === 7 ? c2 : '#ffb020';
+      g.fillStyle = 'rgba(10,5,25,0.45)'; g.fillText(text, dep * 0.6 + 4, dep + 6);
+      g.lineWidth = size * 0.3; g.strokeStyle = '#ffffff';
+      for (let k = dep; k >= 1; k--) { g.strokeStyle = k === dep ? OUT : shadeHex('#ffffff', 0.62 + 0.3 * (1 - k / dep)); g.strokeText(text, k * 0.35, k); }
+      g.strokeStyle = '#ffffff'; g.strokeText(text, 0, 0);
+      g.lineWidth = size * 0.17;
+      for (let k = dep; k >= 1; k--) { g.strokeStyle = OUT; g.strokeText(text, k * 0.35, k); g.fillStyle = shadeHex(c2h, 0.42 + 0.2 * (1 - k / dep)); g.fillText(text, k * 0.35, k); }
+      g.strokeStyle = OUT; g.strokeText(text, 0, 0);
+      const gr = g.createLinearGradient(0, -size * 0.5, 0, size * 0.5); gr.addColorStop(0, c1); gr.addColorStop(0.5, c2); gr.addColorStop(1, shadeHex(c2h, 0.7));
       g.fillStyle = gr; g.fillText(text, 0, 0);
+      g.save(); g.beginPath(); g.rect(-size * 20, -size, size * 40, size * 0.52); g.clip(); g.fillStyle = 'rgba(255,255,255,0.32)'; g.fillText(text, 0, 0); g.restore(); // 윗부분 빛 반사
       g.restore(); g.globalAlpha = 1;
     }
     function drawBanners(dt) {
@@ -1870,6 +1885,7 @@ window.BB = window.BB || {};
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
           const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light });
           if (R3) {
+            if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
               for (let k = 0; k < A.hist.length; k += 2) { const hp = A.hist[k]; g.globalAlpha = 0.12 + 0.2 * (k / A.hist.length); g.drawImage(R3.canvas, R3.x + sx(hp[0]) - sx(p.x), R3.y + sy(hp[1]) - sy(p.y), R3.w, R3.h); }
               g.globalAlpha = 1;
@@ -1966,9 +1982,17 @@ window.BB = window.BB || {};
       }
       // 큰 얼굴
       const fxp = team === 0 ? 250 : W - 250;
+      const ph3 = view.use3d && BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(view.looks[i], kitColors(team, curKits[i])) : null;
+      if (ph3) { // [사용자 피드백] "Z로 특수기 쓸 때 얼굴이 안 바뀜" → 3D를 켜면 사람 모델 얼굴
+        const cyy = y0 + hBand / 2 - 4, rr = 96;
+        g.save(); g.fillStyle = OUT; circle(fxp, cyy, rr + 7); g.fill(); g.fillStyle = '#ffffff'; circle(fxp, cyy, rr + 4); g.fill();
+        circle(fxp, cyy, rr); g.clip(); const bgc = g.createRadialGradient(fxp, cyy - 30, 10, fxp, cyy, rr); bgc.addColorStop(0, '#fff2a8'); bgc.addColorStop(1, SF.c2); g.fillStyle = bgc; g.fillRect(fxp - rr, cyy - rr, rr * 2, rr * 2);
+        if (dir < 0) { g.translate(fxp * 2, 0); g.scale(-1, 1); } g.drawImage(ph3, fxp - rr * 1.08, cyy - rr * 1.08, rr * 2.16, rr * 2.16); g.restore();
+      } else {
       g.save(); g.translate(fxp, y0 + hBand / 2 + 26); g.scale(2.9 * dir, 2.9);
       drawHead(0, -10, CHARS[view.looks[i]] || CHARS.jun, { face: 'roar', tilt: 0 }, { x: 0, y: 0, facing: 1, vx: 0 }, { ball: { x: 0.4, y: 1.15 } }, i);
       g.restore();
+      }
       g.restore();
       // 기술 이름
       const tx = team === 0 ? W * 0.64 : W * 0.36;
