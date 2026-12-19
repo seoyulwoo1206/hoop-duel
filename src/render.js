@@ -1967,6 +1967,11 @@ window.BB = window.BB || {};
       drawHoopBack(0); drawHoopBack(1);
       if (view.debug) drawDebug(s);
       drawBallShadow(s.ball);
+      // [사용자 피드백] "마지막 승리 모션에서 겹침" → 득점·경기 끝 세리머니 때 두 선수가 붙어 서 있으면 화면에서만 살짝 벌린다(경기 계산은 그대로)
+      { const cele = s.phase === 'scored' || s.phase === 'over', dx0 = s.players[1].x - s.players[0].x, gap = 1.6;
+        const want = cele && s.ball.holder < 0 && Math.abs(dx0) < gap ? (gap - Math.abs(dx0)) / 2 : 0;
+        fx.sep = (fx.sep || 0) + (want - (fx.sep || 0)) * (1 - Math.exp(-(view.paused ? 0 : dt) * 6));
+        if (fx.sep > 0.002) { const sg = dx0 >= 0 ? 1 : -1; s = Object.assign({}, s, { players: s.players.map((p, i) => Object.assign({}, p, { x: p.x + (i === 0 ? -sg : sg) * fx.sep })) }); } }
       const poses = [0, 1].map((i) => poseOf(s.players[i], i, s, view.looks[i]));
       for (let i = 0; i < 2; i++) drawShadowOf(s.players[i], i, view);
       for (const t of s.traps || []) { // 미끄럼 왁스
