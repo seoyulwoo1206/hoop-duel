@@ -307,7 +307,7 @@ function buildModel(ch, T) {
   // 유니폼 무늬: 등번호·팀 이름·옆줄·테두리
   const isTop = (n) => !/collar|trim/.test(n) && /top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n), isBot = (n) => /bottom|short|pant|jean|trouser|jogger/.test(n);
   paintKit(modelName(ch.__key), ch.__key, G, B, ch, T, isTop, isBot, !!RECOLOR[modelName(ch.__key)]);
-  toonify(G);
+  toonify(G, ch);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   scene.add(G);
   // 다리 길이(엉덩이→발목)로 크기 맞추기
@@ -341,12 +341,16 @@ function gradTex() {
   const v = [160, 255] /* [사용자 피드백] "슬램덩크 느낌" → 90년대 스포츠 만화처럼 명암 두 단계(그늘/밝음) */, d = new Uint8Array(v.length * 4); v.forEach((x, i) => d.set([x, x, x, 255], i * 4));
   GRAD = new DataTexture(d, v.length, 1, RGBAFormat); GRAD.minFilter = GRAD.magFilter = NearestFilter; GRAD.generateMipmaps = false; GRAD.needsUpdate = true; return GRAD;
 }
-function toonOf(m) {
+function toonOf(m, hair) {
   if (!m || m.isMeshToonMaterial || (m.transparent && m.opacity < 0.9) || m.metalness > 0.5) return m; // 유리·금속(안경알·목걸이)은 그대로
   const t = new MeshToonMaterial({ color: m.color ? m.color.clone() : new Color(1, 1, 1), map: m.map || null, gradientMap: gradTex(), vertexColors: !!m.vertexColors,
     transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, side: m.side, alphaMap: m.alphaMap || null });
   t.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition); float rf = 1.0 - max(dot(normal, vd), 0.0); float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += diffuseColor.rgb * (0.03 + 0.22 * (1.0 - smoothstep(0.08, 0.45, lum)) + smoothstep(0.55, 0.8, rf) * 0.22) + vec3(smoothstep(0.7, 0.88, rf) * 0.06); }'); }; // 바탕을 살짝 밝히고 윤곽 안쪽에 빛 테두리(게임 캐릭터처럼 또렷하게)
-  t.customProgramCacheKey = () => 'toonrim';
+  if (hair) { // 만화 머리카락: 결 무늬 없이 단색(투명도만 남김) + 위쪽에 반짝이는 광택 띠
+    const base = t.onBeforeCompile;
+    t.onBeforeCompile = (sh) => { base(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = diffuse;').replace('#include <lights_fragment_begin>', '{ float ring = smoothstep(0.3, 0.45, normal.y) * (1.0 - smoothstep(0.6, 0.75, normal.y)) * smoothstep(0.05, 0.35, normal.z); totalEmissiveRadiance += vec3(0.9, 0.93, 1.0) * ring * 0.22; }\n#include <lights_fragment_begin>'); };
+    t.customProgramCacheKey = () => 'toonhair';
+  } else t.customProgramCacheKey = () => 'toonrim';
   t.name = m.name; return t;
 }
 const OLM = {};
@@ -356,11 +360,13 @@ function outlineMat(w) {
   m.onBeforeCompile = (sh) => { sh.uniforms.uOut = { value: w }; sh.vertexShader = 'uniform float uOut;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * uOut;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += 0.008 * gl_Position.w;'); }; // 껍질을 조금 뒤로 밀어 얼굴 안쪽(코·입)엔 선이 안 비치고 바깥 윤곽만 남게
   m.customProgramCacheKey = () => 'ol' + k; return (OLM[k] = m);
 }
-function toonify(G) {
+function toonify(G, ch) {
   const outs = [];
   G.traverse((o) => {
     if (!o.isMesh) return;
-    o.material = Array.isArray(o.material) ? o.material.map(toonOf) : toonOf(o.material);
+    const nm0 = (o.name + ' ' + (o.material.name || '')).toLowerCase(), hair = !!o.userData.hair || (/hair/.test(nm0) && !/lash/.test(nm0));
+    o.material = Array.isArray(o.material) ? o.material.map((m) => toonOf(m, hair)) : toonOf(o.material, hair);
+    if (hair && !o.userData.hair && ch && !Array.isArray(o.material) && o.material.isMeshToonMaterial) o.material.color = new Color(ch.hair).multiplyScalar(0.8); // 모델 머리카락: 결 그림 없이 선수 머리색
     if (!o.isSkinnedMesh || !o.visible) return;
     const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(); if (/lash|eye|teeth|tongue|brow/.test(n) || o.material.transparent) return;
     outs.push(o);

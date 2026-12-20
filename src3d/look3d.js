@@ -186,7 +186,7 @@ const taper = (n, r0, r1, pw) => Array.from({ length: n }, (_, k) => r0 + (r1 - 
 function buildHair(S, ch, seed) {
   const st = ch.style, r = rng(seed), C = cols(ch), gb = new GB(), out = [];
   const shellMat = (o) => new MeshStandardMaterial(Object.assign({ color: new Color('#ffffff'), vertexColors: true, roughness: 0.92, map: noiseTex(), transparent: true, depthWrite: true, alphaTest: 0.02 }, o || {}));
-  const add = (g, m) => { const x = new Mesh(g, m); x.castShadow = true; x.receiveShadow = true; x.frustumCulled = false; out.push(x); };
+  const add = (g, m) => { const x = new Mesh(g, m); x.userData.hair = true; x.castShadow = true; x.receiveShadow = true; x.frustumCulled = false; out.push(x); };
   if (st === 'buzz') { // 짧게 민 머리: 털 질감 덮개, 머리선은 흐리게
     const s = new GB(); s.shell(S, 1.012, S.front + 0.02, C.mid.clone().multiplyScalar(0.9), 0.9); add(s.geo(), shellMat({ opacity: 0.94 }));
   }
@@ -280,7 +280,7 @@ function buildBand(S, color, under, overHair) {
     for (const [dp, k] of [[-0.065, 1.0], [-0.065, 1.035], [0.065, 1.035], [0.065, 1.0]]) { const rr = Math.max(scalpR(S, th, pc + dp) * 1.025, overHair ? scalpR(S, th, pc + dp, true) * 1.01 : 0), q = dirOf(th, pc + dp).multiplyScalar(rr * k); gb.p.push(q.x, q.y, q.z); gb.c.push(col.r, col.g, col.b, 1); gb.uv.push(ia / NA, 0); }
   }
   for (let ia = 0; ia < NA; ia++) for (let s = 0; s < 4; s++) { const a = base + ia * 4 + s, b = base + ia * 4 + ((s + 1) % 4), c = a + 4, d = b + 4; gb.i.push(a, c, b, b, c, d); }
-  const m = new Mesh(gb.geo(), new MeshPhysicalMaterial({ color: new Color('#ffffff'), vertexColors: true, roughness: 0.75, sheen: 0.6, sheenColor: new Color('#ffffff') })); m.castShadow = true; m.frustumCulled = false; return m;
+  const m = new Mesh(gb.geo(), new MeshPhysicalMaterial({ color: new Color('#ffffff'), vertexColors: true, roughness: 0.75, sheen: 0.6, sheenColor: new Color('#ffffff') })); m.userData.hair = true; m.castShadow = true; m.frustumCulled = false; return m;
 }
 
 // ── 얼굴 그림(텍스처)에 직접 그리기: 눈썹 모양·수염·주근깨·눈동자 색 ─────────
@@ -389,11 +389,11 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         // 새 눈썹: 모양대로, 털 결(바깥쪽으로 비스듬한 줄무늬)
         const t = (bx + 0.13) / 0.3;
         if (t > -0.05 && t < 1.05) {
-          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * Math.min(1.1, F.browW || 1) * 0.95, d = Math.abs(dy - cy);
+          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * Math.min(1.1, F.browW || 1) * (skinL < 120 ? 1.15 : 0.95), d = Math.abs(dy - cy);
           if (d < hh * 1.4) {
             const streak = 0.55 + 0.45 * Math.sin((bx * 0.9 + dy * 0.45) * 520 + hash2(xx >> 1, yy >> 1) * 3);
             const a = smooth((hh * 1.1 - d) / (hh * 0.25)) * smooth(Math.min(t + 0.05, 1.05 - t) / 0.08) * (0.92 + 0.08 * streak); // 만화 눈썹: 붓으로 그은 듯 또렷하게
-            mix(i, browC.map((c) => c * 0.6), a * 0.92);
+            mix(i, skinL < 120 ? [8, 5, 5] : browC.map((c) => c * 0.6), a * (skinL < 120 ? 1 : 0.92));
           }
         }
         // 눈동자 색: 눈 가운데 근처에서 흰자·피부가 아닌 중간 밝기 칸만
