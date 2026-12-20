@@ -291,7 +291,7 @@ function hash2(x, y) { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 66
 function browShape(kind, t) { // 눈썹 가운데 높이(눈 기준)·두께
   let y = 0.155, h = 0.032;
   if (kind === 'arched') { y += Math.sin(t * Math.PI) * 0.035 - t * 0.01; h = 0.03 * (1 - t * 0.5); }
-  else if (kind === 'angry') { y += (t - 0.45) * 0.07 - (t < 0.2 ? (0.2 - t) * 0.1 : 0); h = 0.034 * (1 - t * 0.4); }
+  else if (kind === 'angry') { y += (t - 0.45) * 0.035 - (t < 0.2 ? (0.2 - t) * 0.05 : 0); h = 0.034 * (1 - t * 0.4); }
   else if (kind === 'thick') { y += Math.sin(t * Math.PI) * 0.012; h = 0.044 * (1 - t * 0.35); }
   else if (kind === 'soft') { y += Math.sin(t * Math.PI) * 0.03 - t * 0.02; h = 0.02 * (1 - t * 0.6); }
   else if (kind === 'bushy') { y += Math.sin(t * Math.PI) * 0.015; h = 0.05 * (1 - t * 0.3); }
@@ -351,8 +351,8 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
       for (let yy = r2; yy < H - r2; yy++) for (let xx = r2; xx < W - r2; xx++) {
         const q = yy * W + xx; if (!FM[q]) continue; const i = q * 4, r0 = src[i], g0 = src[i + 1], b0 = src[i + 2];
         let sr = 0, sg = 0, sb = 0, n = 0;
-        for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) { const j = ((yy + dy) * W + xx + dx) * 4, d = Math.abs(src[j] - r0) + Math.abs(src[j + 1] - g0) + Math.abs(src[j + 2] - b0); if (d < 34) { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; } }
-        if (n > 4) { px[i] = r0 + (sr / n - r0) * 0.75; px[i + 1] = g0 + (sg / n - g0) * 0.75; px[i + 2] = b0 + (sb / n - b0) * 0.75; }
+        for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) { const j = ((yy + dy) * W + xx + dx) * 4, d = Math.abs(src[j] - r0) + Math.abs(src[j + 1] - g0) + Math.abs(src[j + 2] - b0); if (d < 40) { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; } }
+        if (n > 4) { px[i] = r0 + (sr / n - r0) * 0.92; px[i + 1] = g0 + (sg / n - g0) * 0.92; px[i + 2] = b0 + (sb / n - b0) * 0.92; }
       } }
     // (2) 혈색·맑은 눈: 볼 홍조, 입술 색, 눈 밑 그늘 밝게, 흰자 밝게, 피부 톤 살짝 환하게
     { const blush = [236, 128, 128], lipC = [196, 86, 96];
@@ -380,11 +380,11 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         // 새 눈썹: 모양대로, 털 결(바깥쪽으로 비스듬한 줄무늬)
         const t = (bx + 0.13) / 0.3;
         if (t > -0.05 && t < 1.05) {
-          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * (F.browW || 1), d = Math.abs(dy - cy);
+          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * Math.min(1, F.browW || 1) * 0.82, d = Math.abs(dy - cy);
           if (d < hh * 1.4) {
             const streak = 0.55 + 0.45 * Math.sin((bx * 0.9 + dy * 0.45) * 520 + hash2(xx >> 1, yy >> 1) * 3);
             const a = smooth((hh * 1.3 - d) / (hh * 0.6)) * smooth(Math.min(t + 0.05, 1.05 - t) / 0.12) * (0.55 + 0.45 * streak);
-            mix(i, browC.map((c) => c * 0.85), a * 0.82);
+            mix(i, browC.map((c, k) => c * 0.8 + skin[k] * 0.2), a * 0.62);
           }
         }
         // 눈동자 색: 눈 가운데 근처에서 흰자·피부가 아닌 중간 밝기 칸만
@@ -407,13 +407,13 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
           const mTop = my + 0.035 + 0.055 - ax * 0.12; // 콧수염 윗선(가운데가 높고 양끝으로 내려감)
           const upper = Y > my + 0.035 ? (ax < 0.24 ? smooth((mTop - Y) / 0.02) : smooth((ax - 0.3) / 0.12) * smooth((my + 0.2 - Y) / 0.06)) : 1;
           const cheek = Y > my + 0.06 && ax > 0.22 ? smooth((my + 0.16 - Y) / 0.08) : 1;
-          a = side * upper * cheek * smooth((Z + 0.05) / 0.15) * smooth((Y - jaw) / 0.05);
+          a = side * upper * cheek * smooth((Z + 0.05) / 0.15) * smooth((Y - jaw) / 0.09);
         }
         if (a > 0) {
           const n = hash2(xx, yy);
           const hairDot = hash2(xx >> 0, yy >> 0) > 0.45 ? 1 : 0.4; // 털 한 올 한 올 느낌
-          if (kind === 'stubble') mix(i, hairC.map((c) => c * 0.9), a * (0.12 + 0.3 * n) * hairDot);
-          else mix(i, hairC.map((c) => c * (0.78 + 0.35 * n)), a * (0.7 + 0.2 * n) * (0.85 + 0.15 * hairDot));
+          if (kind === 'stubble') mix(i, hairC.map((c, k) => c * 0.7 + skin[k] * 0.3), a * (0.06 + 0.16 * n) * hairDot);
+          else mix(i, hairC.map((c, k) => (c * (0.8 + 0.3 * n)) * 0.75 + skin[k] * 0.25), a * (0.36 + 0.14 * n) * (0.85 + 0.15 * hairDot));
         }
       }
       // 주근깨: 코·볼에 작은 점
@@ -470,14 +470,16 @@ function warpFace(G, B, PV, R, S, F) {
       for (const E of S.E) {
         const sg = Math.sign(E[0]) || 1, dx = p.x - E[0], dy = p.y - E[1], dd = Math.hypot(dx, dy * 1.25);
         if (dd < 0.3 && p.z > E[2] - 0.25) {
-          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS * 1.06, 0.95, 1.14) - 1) * k, a = (F.tilt || 0) * sg * k, ca = Math.cos(a), sa = Math.sin(a);
+          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS * 1.1, 1.02, 1.2) - 1) * k, a = (F.tilt || 0) * 0.5 * sg * k, ca = Math.cos(a), sa = Math.sin(a);
           const nx = dx * s, ny = dy * s; p.x = E[0] + nx * ca - ny * sa + sg * (F.gap || 0) * k; p.y = E[1] + nx * sa + ny * ca; p.z = E[2] + (p.z - E[2]) * s;
         }
       }
       // 코 폭
-      if (Math.abs(x0) < 0.24 && y0 < eyeY - 0.05 && y0 > N[1] - 0.14 && z0 > N[2] - 0.4) { const k = smooth(1 - Math.abs(x0) / 0.24) * smooth((y0 - (N[1] - 0.14)) / 0.08); p.x += x0 * (F.noseW * 0.92 - 1) * k; p.z -= 0.025 * k * smooth((z0 - (N[2] - 0.2)) / 0.2); } // 코: 조금 좁고 낮게
+      if (Math.abs(x0) < 0.24 && y0 < eyeY - 0.05 && y0 > N[1] - 0.14 && z0 > N[2] - 0.4) { const k = smooth(1 - Math.abs(x0) / 0.24) * smooth((y0 - (N[1] - 0.14)) / 0.08); p.x += x0 * (F.noseW * 0.86 - 1) * k; p.z -= 0.025 * k * smooth((z0 - (N[2] - 0.2)) / 0.2); } // 코: 조금 좁고 낮게
       // 턱 폭(입 아래로 갈수록)
-      if (y0 < my + 0.12) { const t = smooth((my + 0.12 - y0) / Math.max(0.1, my + 0.12 - Cy)); p.x += x0 * (F.jaw * 0.95 - 1) * t; } // 턱선: 조금 갸름하게
+      if (y0 < my + 0.12) { const t = smooth((my + 0.12 - y0) / Math.max(0.1, my + 0.12 - Cy)); p.x += x0 * (Math.min(1.04, F.jaw) * 0.92 - 1) * t; }
+      // 입꼬리 살짝 올리기(편안한 표정)
+      { const ax = Math.abs(x0), dm = Math.abs(y0 - my); if (ax > 0.05 && ax < 0.26 && dm < 0.07 && z0 > 0) p.y += 0.026 * smooth((ax - 0.05) / 0.1) * smooth((0.26 - ax) / 0.06) * smooth(1 - dm / 0.07); } // 턱선: 조금 갸름하게
       // 아래 얼굴 길이(눈 아래부터)
       if (y0 < eyeY - 0.05 && z0 > -0.2) { const t = smooth((eyeY - 0.05 - y0) / 0.35); p.y += (y0 - (eyeY - 0.05)) * (F.len - 1) * t; }
       // 턱 끝 앞으로

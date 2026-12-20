@@ -39,7 +39,7 @@ function init() {
   Object.assign(key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -190, near: 1, far: 2000 });
   scene.add(key); scene.add(key.target);
   rim = new DirectionalLight(0xffffff, 1.6); scene.add(rim); scene.add(rim.target);
-  fill = new DirectionalLight(0xfff1e8, 0.55); scene.add(fill); scene.add(fill.target); // 정면 보조광: 얼굴 그늘을 부드럽게(미화)
+  fill = new DirectionalLight(0xfff1e8, 0.8); scene.add(fill); scene.add(fill.target); // 정면 보조광: 얼굴 그늘을 부드럽게(미화)
   return true;
 }
 
@@ -300,7 +300,7 @@ function buildModel(ch, T) {
     else if (/shoe|sneaker/.test(n)) { m.map = null; m.color = new Color(T.shoe); m.roughness = 0.4; }
     else if (/sock/.test(n)) { m.map = null; m.color = new Color('#f2f2f4'); }
     else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (/lash/.test(n)) { m.color = new Color('#2a1c14'); m.transparent = true; m.alphaTest = 0.35; m.depthWrite = false; if (mname === 'remy') o.visible = false; /* Remy 속눈썹은 투명도가 없어 검은 테처럼 보임 */ } if (ch.style === 'bald' && /hair/.test(n) && !/lash/.test(n)) o.visible = false; }
-    else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.46; }
+    else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.56; }
   });
   athleteBody(G, B, ch.__key, ch); // 농구선수 비율(긴 팔다리·넓은 어깨·작은 머리)
   dressUp(G, B, ch);
