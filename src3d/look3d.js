@@ -340,11 +340,34 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
       }
     };
     // 1차: 얼굴 칸은 원래 그림으로(옷 색 바꾸기 되돌림) + 이마 피부색 평균(원래 눈썹 지우기용)
-    const acc = [0, 0, 0, 0];
-    each((i, X, Y, Z) => { if (SRC && Z > -0.2 && Y > S.C[1] - 0.05) { px[i] = SRC[i]; px[i + 1] = SRC[i + 1]; px[i + 2] = SRC[i + 2]; } if (Z > 0.3 && Math.abs(X) < 0.32 && Y > eyeY + 0.24 && Y < eyeY + 0.4) { acc[0] += px[i]; acc[1] += px[i + 1]; acc[2] += px[i + 2]; acc[3]++; } });
+    const acc = [0, 0, 0, 0], FM = new Uint8Array(W * H);
+    each((i, X, Y, Z) => { if (Z > -0.05 && Y > S.C[1] - 0.03) FM[i >> 2] = 1; if (SRC && Z > -0.2 && Y > S.C[1] - 0.05) { px[i] = SRC[i]; px[i + 1] = SRC[i + 1]; px[i + 2] = SRC[i + 2]; } if (Z > 0.3 && Math.abs(X) < 0.32 && Y > eyeY + 0.24 && Y < eyeY + 0.4) { acc[0] += px[i]; acc[1] += px[i + 1]; acc[2] += px[i + 2]; acc[3]++; } });
     if (!acc[3]) return;
     const skin = [acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3]], skinL = (skin[0] + skin[1] + skin[2]) / 3;
     const mix = (i, c, a) => { if (a <= 0) return; a = Math.min(1, a); px[i] += (c[0] - px[i]) * a; px[i + 1] += (c[1] - px[i + 1]) * a; px[i + 2] += (c[2] - px[i + 2]) * a; };
+    // ── 미화 ── [사용자 피드백] "사람들 좀 미화, 너무 직설적으로 생김"
+    // (1) 피부 결 매끈하게: 비슷한 색 이웃끼리만 평균(눈·눈썹·입술 경계는 지킴)
+    { const src = new Uint8ClampedArray(px), r2 = Math.max(2, Math.round(W / 400));
+      for (let yy = r2; yy < H - r2; yy++) for (let xx = r2; xx < W - r2; xx++) {
+        const q = yy * W + xx; if (!FM[q]) continue; const i = q * 4, r0 = src[i], g0 = src[i + 1], b0 = src[i + 2];
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) { const j = ((yy + dy) * W + xx + dx) * 4, d = Math.abs(src[j] - r0) + Math.abs(src[j + 1] - g0) + Math.abs(src[j + 2] - b0); if (d < 34) { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; } }
+        if (n > 4) { px[i] = r0 + (sr / n - r0) * 0.75; px[i + 1] = g0 + (sg / n - g0) * 0.75; px[i + 2] = b0 + (sb / n - b0) * 0.75; }
+      } }
+    // (2) 혈색·맑은 눈: 볼 홍조, 입술 색, 눈 밑 그늘 밝게, 흰자 밝게, 피부 톤 살짝 환하게
+    { const blush = [236, 128, 128], lipC = [196, 86, 96];
+      each((i, X, Y, Z) => {
+        if (Z < 0) return;
+        const L = (px[i] + px[i + 1] + px[i + 2]) / 3;
+        if (Y > S.C[1] - 0.03) { px[i] = Math.min(255, px[i] * 1.03 + 3); px[i + 1] = Math.min(255, px[i + 1] * 1.03 + 2); px[i + 2] = Math.min(255, px[i + 2] * 1.02 + 1); }
+        for (const E of S.E) {
+          const cb = Math.hypot(X - E[0] * 1.08, (Y - (E[1] - 0.24)) * 1.3); if (cb < 0.14) mix(i, blush, 0.1 * smooth(1 - cb / 0.14)); // 볼
+          const ue = Math.abs(X - E[0]) < 0.13 && Y < E[1] - 0.045 && Y > E[1] - 0.12; if (ue && L < skinL) mix(i, skin, 0.35 * smooth((0.13 - Math.abs(X - E[0])) / 0.04)); // 눈 밑 그늘
+          const de = Math.hypot(X - E[0], (Y - (E[1] - 0.03)) * 1.1), mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]);
+          if (de < 0.09 && L > 110 && mx - mn < 40) mix(i, [248, 248, 252], 0.4); // 흰자
+        }
+        const lip = Math.abs(X) < 0.17 && Math.abs(Y - my) < 0.05; if (lip && px[i] - px[i + 1] > skin[0] - skin[1] + 8) mix(i, lipC, 0.22); // 입술
+      }); }
     const done = new Uint8Array(W * H); // 같은 칸을 두 번 칠하지 않게
     each((i, X, Y, Z, xx, yy) => {
       if (done[i >> 2]) return; done[i >> 2] = 1;
@@ -399,6 +422,7 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         if (r < 0.45) { const cx0 = (gx + 0.2 + 0.6 * hash2(gx, gy)) * 0.035, cy0 = (gy + 0.2 + 0.6 * hash2(gy, gx)) * 0.035, dd = Math.hypot(X - cx0, Y - cy0); if (dd < 0.008) mix(i, [skin[0] * 0.68, skin[1] * 0.52, skin[2] * 0.4], 0.6 * (1 - dd / 0.008)); }
       }
     });
+    if (S.nlash) each((i, X, Y, Z) => { for (const E of S.E) { const d = Math.hypot(X - (E[0] + 0.014), Y - (E[1] - 0.012)); if (d < 0.009 && Z > E[2] - 0.08) mix(i, [255, 255, 255], 0.85 * (1 - d / 0.009)); } }); // 눈빛
     x.putImageData(D, 0, 0);
     const tex = new CanvasTexture(cv); tex.flipY = m.map.flipY; tex.colorSpace = SRGBColorSpace; tex.wrapS = m.map.wrapS; tex.wrapT = m.map.wrapT; tex.channel = m.map.channel || 0; tex.anisotropy = 4;
     PAINTED[key] = tex; m.map = tex;
@@ -446,14 +470,14 @@ function warpFace(G, B, PV, R, S, F) {
       for (const E of S.E) {
         const sg = Math.sign(E[0]) || 1, dx = p.x - E[0], dy = p.y - E[1], dd = Math.hypot(dx, dy * 1.25);
         if (dd < 0.3 && p.z > E[2] - 0.25) {
-          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS, 0.9, 1.08) - 1) * k, a = (F.tilt || 0) * sg * k, ca = Math.cos(a), sa = Math.sin(a);
+          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS * 1.06, 0.95, 1.14) - 1) * k, a = (F.tilt || 0) * sg * k, ca = Math.cos(a), sa = Math.sin(a);
           const nx = dx * s, ny = dy * s; p.x = E[0] + nx * ca - ny * sa + sg * (F.gap || 0) * k; p.y = E[1] + nx * sa + ny * ca; p.z = E[2] + (p.z - E[2]) * s;
         }
       }
       // 코 폭
-      if (Math.abs(x0) < 0.24 && y0 < eyeY - 0.05 && y0 > N[1] - 0.14 && z0 > N[2] - 0.4) { const k = smooth(1 - Math.abs(x0) / 0.24) * smooth((y0 - (N[1] - 0.14)) / 0.08); p.x += x0 * (F.noseW - 1) * k; }
+      if (Math.abs(x0) < 0.24 && y0 < eyeY - 0.05 && y0 > N[1] - 0.14 && z0 > N[2] - 0.4) { const k = smooth(1 - Math.abs(x0) / 0.24) * smooth((y0 - (N[1] - 0.14)) / 0.08); p.x += x0 * (F.noseW * 0.92 - 1) * k; p.z -= 0.025 * k * smooth((z0 - (N[2] - 0.2)) / 0.2); } // 코: 조금 좁고 낮게
       // 턱 폭(입 아래로 갈수록)
-      if (y0 < my + 0.12) { const t = smooth((my + 0.12 - y0) / Math.max(0.1, my + 0.12 - Cy)); p.x += x0 * (F.jaw - 1) * t; }
+      if (y0 < my + 0.12) { const t = smooth((my + 0.12 - y0) / Math.max(0.1, my + 0.12 - Cy)); p.x += x0 * (F.jaw * 0.95 - 1) * t; } // 턱선: 조금 갸름하게
       // 아래 얼굴 길이(눈 아래부터)
       if (y0 < eyeY - 0.05 && z0 > -0.2) { const t = smooth((eyeY - 0.05 - y0) / 0.35); p.y += (y0 - (eyeY - 0.05)) * (F.len - 1) * t; }
       // 턱 끝 앞으로
@@ -612,7 +636,7 @@ export function paintKit(name, look, G, B, ch, T, isTop, isBottom, mergedClothes
           if (merged && !torso) continue;
           const ang = Math.atan2(X, Z - cz), side = Math.abs(Math.sin(ang));
           if (torso && side > 0.955 && Y < sp2.y + Ht * 0.05) mix(i, shade(i, side > 0.975 ? cTrim : cDark), 1); // 옆줄(가운데 흰 줄 + 테두리)
-          if (top && Y > nk.y - Ht * 0.13 && Math.abs(X) < shX * 0.5) mix(i, shade(i, cTrim), smooth((Y - (nk.y - Ht * 0.13)) / (Ht * 0.03))); // 목 테두리
+          if (top && Y > nk.y - Ht * 0.08 && Math.hypot(X - nk.x, Z - nk.z) < shX * 0.36) mix(i, shade(i, cTrim), smooth((Y - (nk.y - Ht * 0.08)) / (Ht * 0.015)) * smooth((shX * 0.36 - Math.hypot(X - nk.x, Z - nk.z)) / (shX * 0.04))); // 목 테두리(목 둘레만)
           if (top && Y < hemY + Ht * 0.06 && Math.abs(X) < shX * 0.9) mix(i, shade(i, cDark), 1); // 밑단 띠
           if (torso) {
             if (Z > cz) { // 앞: 팀 이름 + 번호

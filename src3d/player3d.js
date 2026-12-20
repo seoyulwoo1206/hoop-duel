@@ -16,7 +16,7 @@ import { decorateHead, athleteBody, paintKit, DEBUG as LOOKDBG } from './look3d.
 
 window.BB = window.BB || {};
 const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
-let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, cvs = null, curK = 0;
+let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, fill = null, cvs = null, curK = 0;
 const figs = {}; // 모양 키 → 3D 선수
 const UP = new Vector3(0, 1, 0), tmpV = new Vector3(), tmpQ = new Quaternion(), tmpM = new Matrix4();
 
@@ -38,6 +38,7 @@ function init() {
   Object.assign(key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -190, near: 1, far: 2000 });
   scene.add(key); scene.add(key.target);
   rim = new DirectionalLight(0xffffff, 1.6); scene.add(rim); scene.add(rim.target);
+  fill = new DirectionalLight(0xfff1e8, 0.55); scene.add(fill); scene.add(fill.target); // 정면 보조광: 얼굴 그늘을 부드럽게(미화)
   return true;
 }
 
@@ -298,7 +299,7 @@ function buildModel(ch, T) {
     else if (/shoe|sneaker/.test(n)) { m.map = null; m.color = new Color(T.shoe); m.roughness = 0.4; }
     else if (/sock/.test(n)) { m.map = null; m.color = new Color('#f2f2f4'); }
     else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (/lash/.test(n)) { m.color = new Color('#2a1c14'); m.transparent = true; m.alphaTest = 0.35; m.depthWrite = false; if (mname === 'remy') o.visible = false; /* Remy 속눈썹은 투명도가 없어 검은 테처럼 보임 */ } if (ch.style === 'bald' && /hair/.test(n) && !/lash/.test(n)) o.visible = false; }
-    else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.55; }
+    else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.46; }
   });
   athleteBody(G, B, ch.__key, ch); // 농구선수 비율(긴 팔다리·넓은 어깨·작은 머리)
   dressUp(G, B, ch);
@@ -441,6 +442,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   cam.left = bx; cam.right = bx + BOX_W; cam.top = -by; cam.bottom = -(by + BOX_H); cam.updateProjectionMatrix();
   const cx = J.x, cy = -(J.feet - 110);
   key.position.set(cx + J.f * 260, cy + 420, 520); key.target.position.set(cx, cy, 0);
+  fill.position.set(cx + J.f * 120, cy + 140, 900); fill.target.position.set(cx, cy, 0);
   const L = (opt.light || '255,250,235').split(',').map((v) => +v / 255);
   rim.color.setRGB(L[0], L[1], L[2]); rim.intensity = 2.2; rim.position.set(cx - J.f * 400, cy + 200, -380); rim.target.position.set(cx, cy, 0);
   hemi.color.setRGB(0.75 + L[0] * 0.25, 0.75 + L[1] * 0.25, 0.75 + L[2] * 0.25);
@@ -489,7 +491,7 @@ function portrait(look, T, size, zoom) {
   const cx = hc.x, cy = hc.y + hh * (zoom < 1 ? 0.05 : 0.35), half = hh * 1.25 * zoom;
   const old = [cam.left, cam.right, cam.top, cam.bottom];
   cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
-  key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
+  key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); fill.position.set(cx + 80, cy + 60, 700); fill.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
   const prevSize = renderer.getSize(new Vector2()); renderer.setSize(size, size, false);
   renderer.render(scene, cam);
   const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, 0);
