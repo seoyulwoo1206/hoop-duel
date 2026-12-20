@@ -338,7 +338,7 @@ function dressUp(G, B, ch) {
 let GRAD = null;
 function gradTex() {
   if (GRAD) return GRAD;
-  const v = [172, 222, 255], d = new Uint8Array(v.length * 4); v.forEach((x, i) => d.set([x, x, x, 255], i * 4));
+  const v = [160, 255] /* [사용자 피드백] "슬램덩크 느낌" → 90년대 스포츠 만화처럼 명암 두 단계(그늘/밝음) */, d = new Uint8Array(v.length * 4); v.forEach((x, i) => d.set([x, x, x, 255], i * 4));
   GRAD = new DataTexture(d, v.length, 1, RGBAFormat); GRAD.minFilter = GRAD.magFilter = NearestFilter; GRAD.generateMipmaps = false; GRAD.needsUpdate = true; return GRAD;
 }
 function toonOf(m) {
@@ -352,7 +352,7 @@ function toonOf(m) {
 const OLM = {};
 function outlineMat(w) {
   const k = Math.round(w * 1000); if (OLM[k]) return OLM[k];
-  const m = new MeshBasicMaterial({ color: new Color('#22161a'), side: BackSide });
+  const m = new MeshBasicMaterial({ color: new Color('#140c0c'), side: BackSide });
   m.onBeforeCompile = (sh) => { sh.uniforms.uOut = { value: w }; sh.vertexShader = 'uniform float uOut;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * uOut;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += 0.008 * gl_Position.w;'); }; // 껍질을 조금 뒤로 밀어 얼굴 안쪽(코·입)엔 선이 안 비치고 바깥 윤곽만 남게
   m.customProgramCacheKey = () => 'ol' + k; return (OLM[k] = m);
 }
@@ -368,7 +368,7 @@ function toonify(G) {
   let maxR = 0; for (const o of outs) { o.geometry.computeBoundingSphere(); maxR = Math.max(maxR, o.geometry.boundingSphere.radius); }
   for (const o of outs) {
     if (o.geometry.boundingSphere.radius < maxR * 0.2) continue;
-    const ol = new SkinnedMesh(o.geometry, outlineMat(maxR * 0.0045)); ol.bind(o.skeleton, o.bindMatrix); ol.bindMode = o.bindMode;
+    const ol = new SkinnedMesh(o.geometry, outlineMat(maxR * 0.0062)); ol.bind(o.skeleton, o.bindMatrix); ol.bindMode = o.bindMode;
     ol.position.copy(o.position); ol.quaternion.copy(o.quaternion); ol.scale.copy(o.scale); ol.frustumCulled = false; ol.castShadow = false; ol.renderOrder = -1;
     o.parent.add(ol);
   }

@@ -361,7 +361,7 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
       keep = Math.max(keep, Math.abs(X) < 0.19 && Math.abs(Y - my) < 0.06 ? 1 : 0);
       const d = Math.abs(px[i] - skin[0]) + Math.abs(px[i + 1] - skin[1]) + Math.abs(px[i + 2] - skin[2]); if (d > 110) return;
       const L = (px[i] + px[i + 1] + px[i + 2]) / 3, k = 0.82 + 0.18 * L / Math.max(1, skinL);
-      mix(i, [skin[0] * k, skin[1] * k, skin[2] * k], 0.78 * (1 - keep) * smooth((110 - d) / 30));
+      mix(i, [skin[0] * k, skin[1] * k, skin[2] * k], 0.9 * (1 - keep) * smooth((110 - d) / 30));
     });
     // (2) 혈색·맑은 눈: 볼 홍조, 입술 색, 눈 밑 그늘 밝게, 흰자 밝게, 피부 톤 살짝 환하게
     { const blush = [236, 128, 128], lipC = [196, 86, 96];
@@ -389,11 +389,11 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         // 새 눈썹: 모양대로, 털 결(바깥쪽으로 비스듬한 줄무늬)
         const t = (bx + 0.13) / 0.3;
         if (t > -0.05 && t < 1.05) {
-          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * Math.min(1, F.browW || 1) * 0.82, d = Math.abs(dy - cy);
+          const [cy, h] = browShape(F.brow, clamp(t, 0, 1)), hh = h * Math.min(1.1, F.browW || 1) * 0.95, d = Math.abs(dy - cy);
           if (d < hh * 1.4) {
             const streak = 0.55 + 0.45 * Math.sin((bx * 0.9 + dy * 0.45) * 520 + hash2(xx >> 1, yy >> 1) * 3);
-            const a = smooth((hh * 1.3 - d) / (hh * 0.6)) * smooth(Math.min(t + 0.05, 1.05 - t) / 0.12) * (0.55 + 0.45 * streak);
-            mix(i, browC.map((c, k) => c * 0.8 + skin[k] * 0.2), a * 0.62);
+            const a = smooth((hh * 1.1 - d) / (hh * 0.25)) * smooth(Math.min(t + 0.05, 1.05 - t) / 0.08) * (0.92 + 0.08 * streak); // 만화 눈썹: 붓으로 그은 듯 또렷하게
+            mix(i, browC.map((c) => c * 0.6), a * 0.92);
           }
         }
         // 눈동자 색: 눈 가운데 근처에서 흰자·피부가 아닌 중간 밝기 칸만
@@ -431,6 +431,8 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         if (r < 0.45) { const cx0 = (gx + 0.2 + 0.6 * hash2(gx, gy)) * 0.035, cy0 = (gy + 0.2 + 0.6 * hash2(gy, gx)) * 0.035, dd = Math.hypot(X - cx0, Y - cy0); if (dd < 0.008) mix(i, [skin[0] * 0.68, skin[1] * 0.52, skin[2] * 0.4], 0.6 * (1 - dd / 0.008)); }
       }
     });
+    // 만화 눈매: 눈 둘레의 어두운 선(속눈썹·쌍꺼풀 자리)을 먹선처럼 진하게
+    each((i, X, Y, Z) => { if (Z < 0) return; const L = (px[i] + px[i + 1] + px[i + 2]) / 3; for (const E of S.E) { const de = Math.hypot(X - E[0], (Y - (E[1] - 0.02)) * 1.25); if (de > 0.045 && de < 0.12 && L < skinL * 0.78) mix(i, [28, 18, 16], 0.75 * smooth((0.12 - de) / 0.03) * smooth((skinL * 0.78 - L) / 25)); } });
     each((i, X, Y, Z) => { const L = (px[i] + px[i + 1] + px[i + 2]) / 3; if (L > 130 || Math.abs(px[i] - skin[0]) + Math.abs(px[i + 1] - skin[1]) + Math.abs(px[i + 2] - skin[2]) < 70) return; for (const E of S.E) { const d = Math.hypot(X - (E[0] + 0.014), Y - (E[1] - 0.01)); if (d < 0.012 && Z > E[2] - 0.08) mix(i, [255, 255, 255], 0.9 * smooth((0.012 - d) / 0.005)); } }); // 눈빛(만화처럼 큰 점 + 작은 점)
     x.putImageData(D, 0, 0);
     const tex = new CanvasTexture(cv); tex.flipY = m.map.flipY; tex.colorSpace = SRGBColorSpace; tex.wrapS = m.map.wrapS; tex.wrapT = m.map.wrapT; tex.channel = m.map.channel || 0; tex.anisotropy = 4;
