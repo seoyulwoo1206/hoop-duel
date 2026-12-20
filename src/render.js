@@ -132,9 +132,19 @@ window.BB = window.BB || {};
     let crowdK = 0, waveT = 14, crowdBallX = W / 2; // 미리 그린 관중 그림의 해상도 / 다음 파도타기까지 남은 시간
 
     // ── 화면 크기 (고해상도 대응) ─────────────────────────
+    // [사용자 피드백] "전체적으로 좀 느림" → 계산은 가볍고(한 프레임 2~4ms) 화면에 칠하는 양이 무겁다(고해상도 화면에서 2560px 넘게).
+    //  실제 프레임 간격이 느리면 캔버스 해상도를 조금씩 낮추고(최저 55%), 한동안 여유가 있으면 천천히 다시 올린다
+    let RQ = 1, rqT = [], rqGood = 0;
+    function autoRes(dtMs) {
+      if (!(dtMs > 0 && dtMs < 120)) return;
+      rqT.push(dtMs); if (rqT.length < 120) return;
+      rqT.sort((a, b) => a - b); const med = rqT[60]; rqT = [];
+      if (med > 19 && RQ > 0.55) { RQ = Math.max(0.55, +(RQ - 0.12).toFixed(2)); rqGood = 0; }
+      else if (med < 17.4 && RQ < 1) { if (++rqGood >= 4) { RQ = Math.min(1, +(RQ + 0.06).toFixed(2)); rqGood = 0; } } else rqGood = 0;
+    }
     function fit() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const cw = Math.max(640, Math.round((canvas.clientWidth || W) * dpr));
+      const dpr = Math.min(2, window.devicePixelRatio || 1) * RQ;
+      const cw = Math.max(640, Math.round((canvas.clientWidth || W) * dpr / 16) * 16);
       if (canvas.width !== cw) { canvas.width = cw; canvas.height = Math.round(cw * H / W); bg = null; }
       K = canvas.width / W;
       g.setTransform(K, 0, 0, K, 0, 0);
@@ -1976,6 +1986,7 @@ window.BB = window.BB || {};
     function draw(s, view) {
       const now = performance.now();
       const dt = view.fixedDt || (lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 1 / 60); // fixedDt: 화면 검사 도구용
+      if (!view.fixedDt && lastNow && !view.paused) autoRes(now - lastNow);
       lastNow = now;
       fit();
       if (!bg) buildBackground();
@@ -2041,7 +2052,7 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light });
+          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60) });
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {

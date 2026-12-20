@@ -26,7 +26,8 @@ function init() {
   renderer.setPixelRatio(1);
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 0.92;
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
+  // [사용자 피드백] "전체적으로 좀 느림" → 3D 그림자는 끔(선수마다 한 번 더 그리는 비용, 바닥 그림자는 2D로 따로 그림)
+  renderer.shadowMap.enabled = false;
   scene = new Scene();
   const pm = new PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.28;
@@ -345,12 +346,18 @@ function aim(bone, child, want) {
   bone.quaternion.copy(qC.multiply(qA));
   bone.updateMatrixWorld(true);
 }
-function poseModel(F, J0) {
+const SMOOTH = ['Hips', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+function poseModel(F, J0, dtIn) {
   let J = J0;
   // 2D 관절은 옆에서 본 그림이다: 화면 가로(진행 방향) 성분 → 몸의 앞뒤 방향, 세로 → 위아래.
   // (화면 평면 그대로 쓰면 몸이 비스듬히 서 있어서 팔다리가 옆으로 벌어지고 다리가 꼬였다)
   const B = F.B, f = J.f;
-  const turn = 0.5, yaw = Math.atan2(f * Math.cos(turn), Math.sin(turn));
+  const turn = 0.5, yawT = Math.atan2(f * Math.cos(turn), Math.sin(turn));
+  // [사용자 피드백] "자세가 팔딱거림" → 2D 자세가 순간적으로 바뀌어도 3D는 직전 자세에서 짧게(약 0.07~0.1초) 따라간다
+  const now = performance.now(), dtS = dtIn != null ? dtIn : F.lastT ? (now - F.lastT) / 1000 : 1; F.lastT = now; // 게임이 준 프레임 시간(없으면 실제 시계)
+  const fresh = !(dtS < 0.12);
+  if (F.yaw == null || fresh) F.yaw = yawT; else { const dy = Math.atan2(Math.sin(yawT - F.yaw), Math.cos(yawT - F.yaw)); F.yaw += dy * (1 - Math.exp(-dtS * 12)); }
+  const yaw = F.yaw;
   const FWD = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), LEFT = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // 모델의 앞, 모델의 왼쪽
   // [사용자 피드백] "자세가 쭈그려 앉은 것 같다" → 2D 그림은 서 있어도 무릎이 56도쯤 굽어 있다.
   //  3D에서는 엉덩이→발목 거리를 1.13배(최대 거의 곧게)로 늘리고 무릎은 몸 앞쪽으로 다시 계산한다.
@@ -391,6 +398,10 @@ function poseModel(F, J0) {
     aim(B[side + 'Leg'], B[side + 'Foot'], d('kn' + k, 'an' + k, 0.04 * o));
     const toe = J['toe' + k] || 0; aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(Math.cos(toe)).addScaledVector(UP, -Math.sin(toe) - 0.2).addScaledVector(LEFT, 0.12 * o));
   }
+  // 뼈 회전 이어 붙이기(팔은 빠르게, 몸통·다리는 조금 천천히)
+  F.pq = F.pq || {};
+  const kArm = 1 - Math.exp(-dtS * 24), kBody = 1 - Math.exp(-dtS * 15);
+  for (const bk of SMOOTH) { const b = B[bk]; if (!b) continue; const prev = F.pq[bk]; if (prev && !fresh) { const t = b.quaternion.clone(); b.quaternion.copy(prev).slerp(t, /Arm|Hand/.test(bk) ? kArm : kBody); } F.pq[bk] = (prev || new Quaternion()).copy(b.quaternion); }
   // 자리 맞추기: 엉덩이를 2D 엉덩이 위치로, 그다음 낮은 쪽 발목을 2D 발목 높이에
   G.updateMatrixWorld(true);
   B.Hips.getWorldPosition(vA); const tgt = W3(J.hip);
@@ -402,10 +413,17 @@ function poseModel(F, J0) {
 }
 
 // ── 공개: 선수 한 명을 그려서 { canvas, x, y, w, h }(논리 좌표 상자) 돌려주기 ──
+// 자동 화질: 실제 프레임 간격(중앙값)이 느리면 3D 해상도를 낮추고, 여유가 생기면 다시 올림
+let QS = 1, lastF = 0, ftimes = [];
+function autoQuality() {
+  const now = performance.now(); if (lastF) { const d = now - lastF; if (d < 120) ftimes.push(d); } lastF = now;
+  if (ftimes.length >= 90) { ftimes.sort((a, b) => a - b); const med = ftimes[45]; if (med > 21 && QS > 0.6) QS = +(QS - 0.15).toFixed(2); else if (med < 17.6 && QS < 1) QS = Math.min(1, +(QS + 0.05).toFixed(2)); ftimes = []; }
+}
+const pixK = (k) => Math.max(0.6, Math.min(1.5, k || 1) * QS); // 3D 해상도 배율: 화면 배율이 커도 1.5까지
 function renderPlayer(idx, J, T, ball, opt) {
   if (!renderer && !init()) return null;
-
-  const K = Math.min(2, opt.K || 1);
+  if (idx === 0) autoQuality();
+  const K = pixK(opt.K);
   if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, Math.round(BOX_W * K), Math.round(BOX_H * K));
   const kitKey = J.look + '|' + T.main + T.dark + T.trim + T.shoe;
@@ -416,7 +434,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
   const F = figs[fk]; F.G.visible = true;
   let hand = null;
-  if (F.real) hand = poseModel(F, J); else pose(F, J);
+  if (F.real) hand = poseModel(F, J, opt.dt); else pose(F, J);
   // 공
   ensureBall();
   BALL.visible = !!ball;
@@ -454,7 +472,7 @@ function ensureBall() { if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), 
 //  캔버스 왼쪽 아래 작은 칸에만 그려서 { canvas, sx, sy, sw, sh(원본 칸), x, y, w, h(화면 자리) } 돌려줌
 function renderBall(x, y, ang, opt) {
   if (!renderer && !init()) return null;
-  const K = Math.min(2, (opt && opt.K) || 1);
+  const K = pixK(opt && opt.K);
   if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
   ensureBall();
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
