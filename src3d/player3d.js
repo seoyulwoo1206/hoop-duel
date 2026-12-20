@@ -24,7 +24,7 @@ function init() {
   cvs = document.createElement('canvas');
   try { renderer = new WebGLRenderer({ canvas: cvs, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; return false; }
   renderer.setPixelRatio(1);
-  renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 0.92;
+  renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
   // [사용자 피드백] "전체적으로 좀 느림" → 3D 그림자는 끔(선수마다 한 번 더 그리는 비용, 바닥 그림자는 2D로 따로 그림)
   renderer.shadowMap.enabled = false;
@@ -345,6 +345,8 @@ function toonOf(m) {
   if (!m || m.isMeshToonMaterial || (m.transparent && m.opacity < 0.9) || m.metalness > 0.5) return m; // 유리·금속(안경알·목걸이)은 그대로
   const t = new MeshToonMaterial({ color: m.color ? m.color.clone() : new Color(1, 1, 1), map: m.map || null, gradientMap: gradTex(), vertexColors: !!m.vertexColors,
     transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, side: m.side, alphaMap: m.alphaMap || null });
+  t.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition); float rf = 1.0 - max(dot(normal, vd), 0.0); float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += diffuseColor.rgb * (0.03 + 0.22 * (1.0 - smoothstep(0.08, 0.45, lum)) + smoothstep(0.55, 0.8, rf) * 0.22) + vec3(smoothstep(0.7, 0.88, rf) * 0.06); }'); }; // 바탕을 살짝 밝히고 윤곽 안쪽에 빛 테두리(게임 캐릭터처럼 또렷하게)
+  t.customProgramCacheKey = () => 'toonrim';
   t.name = m.name; return t;
 }
 const OLM = {};
@@ -386,15 +388,16 @@ function aim(bone, child, want) {
   bone.updateMatrixWorld(true);
 }
 const SMOOTH = ['Hips', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
-function poseModel(F, J0, dtIn) {
+function poseModel(F, J0, dtIn, opt) {
+  opt = opt || {};
   let J = J0;
   // 2D 관절은 옆에서 본 그림이다: 화면 가로(진행 방향) 성분 → 몸의 앞뒤 방향, 세로 → 위아래.
   // (화면 평면 그대로 쓰면 몸이 비스듬히 서 있어서 팔다리가 옆으로 벌어지고 다리가 꼬였다)
   const B = F.B, f = J.f;
-  const turn = 0.5, yawT = Math.atan2(f * Math.cos(turn), Math.sin(turn));
+  const turn = 0.5, yawT = Math.atan2(f * Math.cos(turn), Math.sin(turn)) + (opt.spin || 0) * Math.PI * 2; // 스핀 무브: 몸을 한 바퀴
   // [사용자 피드백] "자세가 팔딱거림" → 2D 자세가 순간적으로 바뀌어도 3D는 직전 자세에서 짧게(약 0.07~0.1초) 따라간다
   const now = performance.now(), dtS = dtIn != null ? dtIn : F.lastT ? (now - F.lastT) / 1000 : 1; F.lastT = now; // 게임이 준 프레임 시간(없으면 실제 시계)
-  const fresh = !(dtS < 0.12);
+  const fresh = !(dtS < 0.12) || !!opt.fast; // [사용자 피드백] "대시 모션이 안 보임" → 대시·스핀처럼 짧고 빠른 동작은 부드럽게 늦추지 않고 그대로
   if (F.yaw == null || fresh) F.yaw = yawT; else { const dy = Math.atan2(Math.sin(yawT - F.yaw), Math.cos(yawT - F.yaw)); F.yaw += dy * (1 - Math.exp(-dtS * 12)); }
   const yaw = F.yaw;
   const FWD = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), LEFT = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // 모델의 앞, 모델의 왼쪽
@@ -473,7 +476,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
   const F = figs[fk]; F.G.visible = true;
   let hand = null;
-  if (F.real) hand = poseModel(F, J, opt.dt); else pose(F, J);
+  if (F.real) hand = poseModel(F, J, opt.dt, opt); else pose(F, J);
   // 공
   ensureBall();
   BALL.visible = !!ball;

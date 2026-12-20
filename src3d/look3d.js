@@ -431,7 +431,7 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         if (r < 0.45) { const cx0 = (gx + 0.2 + 0.6 * hash2(gx, gy)) * 0.035, cy0 = (gy + 0.2 + 0.6 * hash2(gy, gx)) * 0.035, dd = Math.hypot(X - cx0, Y - cy0); if (dd < 0.008) mix(i, [skin[0] * 0.68, skin[1] * 0.52, skin[2] * 0.4], 0.6 * (1 - dd / 0.008)); }
       }
     });
-    if (S.nlash) each((i, X, Y, Z) => { for (const E of S.E) { const d = Math.hypot(X - (E[0] + 0.014), Y - (E[1] - 0.012)); if (d < 0.009 && Z > E[2] - 0.08) mix(i, [255, 255, 255], 0.85 * (1 - d / 0.009)); } }); // 눈빛
+    each((i, X, Y, Z) => { const L = (px[i] + px[i + 1] + px[i + 2]) / 3; if (L > 130 || Math.abs(px[i] - skin[0]) + Math.abs(px[i + 1] - skin[1]) + Math.abs(px[i + 2] - skin[2]) < 70) return; for (const E of S.E) { const d = Math.hypot(X - (E[0] + 0.014), Y - (E[1] - 0.01)); if (d < 0.012 && Z > E[2] - 0.08) mix(i, [255, 255, 255], 0.9 * smooth((0.012 - d) / 0.005)); } }); // 눈빛(만화처럼 큰 점 + 작은 점)
     x.putImageData(D, 0, 0);
     const tex = new CanvasTexture(cv); tex.flipY = m.map.flipY; tex.colorSpace = SRGBColorSpace; tex.wrapS = m.map.wrapS; tex.wrapT = m.map.wrapT; tex.channel = m.map.channel || 0; tex.anisotropy = 4;
     PAINTED[key] = tex; m.map = tex;

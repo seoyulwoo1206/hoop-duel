@@ -692,10 +692,10 @@ window.BB = window.BB || {};
       // 스핀 무브: 공을 든 채 대시하면 몸을 한 바퀴 돌린다(좌우 폭이 1 → -1 → 1)
       if (hasBall && p.dashT > 0) {
         const k = 1 - p.dashT / Math.max(1, Math.round(C.dashTime / C.dt));
-        o.turnX = Math.cos(k * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1);
+        o.turnX = Math.cos(k * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1); o.spinK = k;
       }
       if (p.act === 'spin') { // 회오리 스핀: 빠르게 계속 돈다
-        o.turnX = Math.cos((s.tick % 16) / 16 * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1);
+        o.turnX = Math.cos((s.tick % 16) / 16 * TAU); if (Math.abs(o.turnX) < 0.18) o.turnX = 0.18 * Math.sign(o.turnX || 1); o.spinK = (s.tick % 16) / 16;
       }
       // 월드 ↔ 로컬
       const [ox, oy] = playerOrigin(p);
@@ -749,9 +749,13 @@ window.BB = window.BB || {};
           } else { o.handN = [24, -160]; o.handF = [10, -158]; o.footN = [8, -9]; o.footF = [-6, -5]; o.face = 'effort'; } // 리바운드: 두 손을 쭉 위로
         }
       }
-      if (p.dashT > 0 && !hasBall) { // 대시: 몸을 낮추고 크게 내딛기
-        o.lean = 0.34; o.face = 'effort'; o.hip += 4;
-        o.footN = [24, -4]; o.footF = [-20, -14]; o.toeF = 0.5; o.handN = [26, -72]; o.handF = [-24, -64];
+      if (p.dashT > 0 && !hasBall) { // 대시: 몸을 확 낮추고 앞으로 쏠리며 크게 내딛기(앞발 멀리, 뒷발은 차고 나감)
+        // [사용자 피드백] "대시할 때 모션이 잘 안 보임" → 자세를 더 크게, 팔을 크게 앞뒤로 벌림
+        const k = 1 - p.dashT / Math.max(1, Math.round(C.dashTime / C.dt));
+        o.lean = 0.5; o.face = 'effort'; o.hip += 10;
+        o.footN = [30 + k * 6, -3]; o.footF = [-30, -20 + k * 8]; o.toeN = 0; o.toeF = 0.7; o.handN = [38, -80]; o.handF = [-36, -58];
+      } else if (p.onGround && !hasBall && (p.evadeT || 0) > 0 && !BUSY[p.act]) { // 대시 끝: 앞발로 버티며 멈춤(제동)
+        o.lean = Math.max(o.lean, 0.05); o.hip += 7; o.footN = [24, -2]; o.footF = [-16, -2];
       }
 
       // ── 공 다루기(드리블) ──
@@ -763,7 +767,7 @@ window.BB = window.BB || {};
         const top = ballL[1] - BR;
         o.handN = [ballL[0] - 1, Math.min(top + 2, -60)];
         o.handF = [24, -72]; // 반대 팔로 공을 감싸 보호(암 바)
-        if (p.dashT > 0) { o.handN = [ballL[0], ballL[1] - BR + 2]; o.handF = [-20, -78]; o.lean = 0.3; o.face = 'effort'; }
+        if (p.dashT > 0) { o.handN = [ballL[0], ballL[1] - BR + 2]; o.handF = [-26, -80]; o.lean = 0.38; o.hip += 5; o.face = 'effort'; if (running) { o.footN = [28, -3]; o.footF = [-26, -16]; o.toeF = 0.6; } }
         if (p.xoverT > 0) {
           // 크로스오버: 낮게 내려앉아 새 방향으로 크게 내딛으며 공을 반대 손으로(몸 앞 / 다리 사이 / 등 뒤)
           const t = clamp(1 - p.xoverT / C.crossoverTime, 0, 1), kind = A.xKind || 0;
@@ -1612,7 +1616,7 @@ window.BB = window.BB || {};
           }
           case 'jump': A.sqV = 6; A.sq = 1.12; dust(sx(p.x), FLOOR, 4); break;
           case 'land': A.sq = 0.82; A.sqV = 0; dust(sx(p.x), FLOOR + 4, 6); break;
-          case 'dash': dust(sx(p.x), FLOOR + 4, 7, -(p.facing || 1)); break;
+          case 'dash': dust(sx(p.x), FLOOR + 4, 14, -(p.facing || 1)); for (let k = 0; k < 6; k++) part({ type: 'line', x: sx(p.x) - (p.facing || 1) * (20 + k * 12), y: sy(p.y) - 20 - k * 22, vx: -(p.facing || 1) * 420, vy: 0, life: 0.22, size: 34 + Math.random() * 26, color: 'rgba(255,255,255,' }); break; // 대시 순간 바람 줄기
           case 'super': {
             const SF = SUPER_FX[e.kind] || SUPER_FX.meteor;
             fx.banners = []; // 이름은 시간 멈춤 컷인에서 보여 줌
@@ -2052,11 +2056,11 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60) });
+          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 });
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
-              for (let k = 0; k < A.hist.length; k += 2) { const hp = A.hist[k]; g.globalAlpha = 0.12 + 0.2 * (k / A.hist.length); g.drawImage(R3.canvas, R3.x + sx(hp[0]) - sx(p.x), R3.y + sy(hp[1]) - sy(p.y), R3.w, R3.h); }
+              for (let k = 0; k < A.hist.length; k++) { const hp = A.hist[k]; if (Math.hypot(sx(hp[0]) - sx(p.x), sy(hp[1]) - sy(p.y)) < 6) continue; g.globalAlpha = 0.1 + 0.38 * (k / A.hist.length); g.drawImage(R3.canvas, R3.x + sx(hp[0]) - sx(p.x), R3.y + sy(hp[1]) - sy(p.y), R3.w, R3.h); }
               g.globalAlpha = 1;
             }
             g.drawImage(R3.canvas, R3.x, R3.y, R3.w, R3.h);
