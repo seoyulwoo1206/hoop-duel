@@ -354,6 +354,15 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) { const j = ((yy + dy) * W + xx + dx) * 4, d = Math.abs(src[j] - r0) + Math.abs(src[j + 1] - g0) + Math.abs(src[j + 2] - b0); if (d < 40) { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; } }
         if (n > 4) { px[i] = r0 + (sr / n - r0) * 0.92; px[i + 1] = g0 + (sg / n - g0) * 0.92; px[i + 2] = b0 + (sb / n - b0) * 0.92; }
       } }
+    // (1b) 만화풍: 피부 결·잡티·그늘을 평평한 피부색으로(눈·입술 둘레는 남김). 명암은 툰 재료가 단계로 그림
+    each((i, X, Y, Z) => {
+      if (Z < -0.2 || Y < S.C[1] - 0.05) return;
+      let keep = 0; for (const E of S.E) { const de = Math.hypot(X - E[0], (Y - (E[1] - 0.02)) * 1.25); keep = Math.max(keep, smooth((0.13 - de) / 0.04)); }
+      keep = Math.max(keep, Math.abs(X) < 0.19 && Math.abs(Y - my) < 0.06 ? 1 : 0);
+      const d = Math.abs(px[i] - skin[0]) + Math.abs(px[i + 1] - skin[1]) + Math.abs(px[i + 2] - skin[2]); if (d > 110) return;
+      const L = (px[i] + px[i + 1] + px[i + 2]) / 3, k = 0.82 + 0.18 * L / Math.max(1, skinL);
+      mix(i, [skin[0] * k, skin[1] * k, skin[2] * k], 0.78 * (1 - keep) * smooth((110 - d) / 30));
+    });
     // (2) 혈색·맑은 눈: 볼 홍조, 입술 색, 눈 밑 그늘 밝게, 흰자 밝게, 피부 톤 살짝 환하게
     { const blush = [236, 128, 128], lipC = [196, 86, 96];
       each((i, X, Y, Z) => {
@@ -361,10 +370,10 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         const L = (px[i] + px[i + 1] + px[i + 2]) / 3;
         if (Y > S.C[1] - 0.03) { px[i] = Math.min(255, px[i] * 1.03 + 3); px[i + 1] = Math.min(255, px[i + 1] * 1.03 + 2); px[i + 2] = Math.min(255, px[i + 2] * 1.02 + 1); }
         for (const E of S.E) {
-          const cb = Math.hypot(X - E[0] * 1.08, (Y - (E[1] - 0.24)) * 1.3); if (cb < 0.14) mix(i, blush, 0.1 * smooth(1 - cb / 0.14)); // 볼
+          const cb = Math.hypot(X - E[0] * 1.08, (Y - (E[1] - 0.24)) * 1.3); if (cb < 0.15) mix(i, blush, 0.16 * smooth(1 - cb / 0.15)); // 볼
           const ue = Math.abs(X - E[0]) < 0.13 && Y < E[1] - 0.045 && Y > E[1] - 0.12; if (ue && L < skinL) mix(i, skin, 0.35 * smooth((0.13 - Math.abs(X - E[0])) / 0.04)); // 눈 밑 그늘
           const de = Math.hypot(X - E[0], (Y - (E[1] - 0.03)) * 1.1), mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]);
-          if (de < 0.09 && L > 110 && mx - mn < 40) mix(i, [248, 248, 252], 0.4); // 흰자
+          if (de < 0.09 && L > 100 && mx - mn < 45) mix(i, [250, 250, 253], 0.7); // 흰자
         }
         const lip = Math.abs(X) < 0.17 && Math.abs(Y - my) < 0.05; if (lip && px[i] - px[i + 1] > skin[0] - skin[1] + 8) mix(i, lipC, 0.22); // 입술
       }); }
@@ -389,10 +398,10 @@ function paintFace(name, look, G, B, PV, R, S, F, ch) {
         }
         // 눈동자 색: 눈 가운데 근처에서 흰자·피부가 아닌 중간 밝기 칸만
         const de = Math.hypot(X - E[0], (Y - (E[1] - 0.03)) * 1.1);
-        if (de < 0.038 && Z > E[2] - 0.08) {
+        if (de < 0.042 && Z > E[2] - 0.08) {
           const r0 = px[i], g0 = px[i + 1], b0 = px[i + 2], mx = Math.max(r0, g0, b0), mn = Math.min(r0, g0, b0);
           const skinD = Math.abs(r0 - skin[0]) + Math.abs(g0 - skin[1]) + Math.abs(b0 - skin[2]);
-          if (L > 40 && L < 140 && mx - mn > 22 && skinD > 80) { const k = L / 100; mix(i, [eyeC[0] * k, eyeC[1] * k, eyeC[2] * k], 0.6 * smooth((0.038 - de) / 0.012)); }
+          if (L > 40 && L < 140 && mx - mn > 22 && skinD > 80) { const k = L / 100; mix(i, [eyeC[0] * k, eyeC[1] * k, eyeC[2] * k], 0.85 * smooth((0.042 - de) / 0.012)); }
         }
       }
       // 수염
@@ -470,7 +479,7 @@ function warpFace(G, B, PV, R, S, F) {
       for (const E of S.E) {
         const sg = Math.sign(E[0]) || 1, dx = p.x - E[0], dy = p.y - E[1], dd = Math.hypot(dx, dy * 1.25);
         if (dd < 0.3 && p.z > E[2] - 0.25) {
-          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS * 1.1, 1.02, 1.2) - 1) * k, a = (F.tilt || 0) * 0.5 * sg * k, ca = Math.cos(a), sa = Math.sin(a);
+          const k = smooth(1 - dd / 0.3), s = 1 + (clamp(F.eyeS * 1.14, 1.1, 1.26) - 1) * k, a = (F.tilt || 0) * 0.5 * sg * k, ca = Math.cos(a), sa = Math.sin(a);
           const nx = dx * s, ny = dy * s; p.x = E[0] + nx * ca - ny * sa + sg * (F.gap || 0) * k; p.y = E[1] + nx * sa + ny * ca; p.z = E[2] + (p.z - E[2]) * s;
         }
       }

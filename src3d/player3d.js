@@ -6,7 +6,7 @@
 import {
   WebGLRenderer, Scene, OrthographicCamera, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SphereGeometry, CylinderGeometry,
   CapsuleGeometry, BoxGeometry, TorusGeometry, ConeGeometry, LatheGeometry, PlaneGeometry, IcosahedronGeometry, Vector2, Vector3, Matrix4, Quaternion,
-  DirectionalLight, HemisphereLight, AmbientLight, Color, CanvasTexture, PMREMGenerator, NeutralToneMapping, SRGBColorSpace, PCFSoftShadowMap, DoubleSide,
+  DirectionalLight, HemisphereLight, AmbientLight, Color, MeshToonMaterial, MeshBasicMaterial, SkinnedMesh, DataTexture, NearestFilter, BackSide, RGBAFormat, CanvasTexture, PMREMGenerator, NeutralToneMapping, SRGBColorSpace, PCFSoftShadowMap, DoubleSide,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -33,7 +33,7 @@ function init() {
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.28;
   cam = new OrthographicCamera(-150, 150, 165, -165, 1, 3000); cam.position.set(0, 0, 1000);
   hemi = new HemisphereLight(0xdfe8ff, 0x3a2a20, 0.4); scene.add(hemi);
-  scene.add(new AmbientLight(0xffffff, 0.12));
+  scene.add(new AmbientLight(0xffffff, 0.3));
   key = new DirectionalLight(0xfff4e6, 1.9); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.6; key.shadow.radius = 3;
   Object.assign(key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -190, near: 1, far: 2000 });
@@ -307,6 +307,7 @@ function buildModel(ch, T) {
   // 유니폼 무늬: 등번호·팀 이름·옆줄·테두리
   const isTop = (n) => !/collar|trim/.test(n) && /top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n), isBot = (n) => /bottom|short|pant|jean|trouser|jogger/.test(n);
   paintKit(modelName(ch.__key), ch.__key, G, B, ch, T, isTop, isBot, !!RECOLOR[modelName(ch.__key)]);
+  toonify(G);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   scene.add(G);
   // 다리 길이(엉덩이→발목)로 크기 맞추기
@@ -331,6 +332,44 @@ function dressUp(G, B, ch) {
   decorateHead(modelName(ch.__key), ch.__key, G, B, PV, R, ch);
   const gear = ch.gear || {};
   if (gear.chain && B.Neck) { const c = new Mesh(GEO.torus, new MeshStandardMaterial({ color: new Color(gear.chain), metalness: 1, roughness: 0.25 })); const nl = B.Head.position.length(); c.position.set(0, -nl * 0.2, nl * 0.25); c.scale.set(nl * 1.3, nl * 1.3, nl * 2); c.rotation.x = Math.PI / 2 - 0.6; c.castShadow = true; B.Neck.add(c); }
+}
+// ── 만화풍 ── [사용자 피드백 2026-12-20] "미화… 너무 직설적이게 생김" → "만화풍으로 해 줘"
+//  재료를 단계 명암(툰)으로 바꾸고, 몸 둘레에 외곽선(뒤집은 껍질)을 그린다
+let GRAD = null;
+function gradTex() {
+  if (GRAD) return GRAD;
+  const v = [172, 222, 255], d = new Uint8Array(v.length * 4); v.forEach((x, i) => d.set([x, x, x, 255], i * 4));
+  GRAD = new DataTexture(d, v.length, 1, RGBAFormat); GRAD.minFilter = GRAD.magFilter = NearestFilter; GRAD.generateMipmaps = false; GRAD.needsUpdate = true; return GRAD;
+}
+function toonOf(m) {
+  if (!m || m.isMeshToonMaterial || (m.transparent && m.opacity < 0.9) || m.metalness > 0.5) return m; // 유리·금속(안경알·목걸이)은 그대로
+  const t = new MeshToonMaterial({ color: m.color ? m.color.clone() : new Color(1, 1, 1), map: m.map || null, gradientMap: gradTex(), vertexColors: !!m.vertexColors,
+    transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, side: m.side, alphaMap: m.alphaMap || null });
+  t.name = m.name; return t;
+}
+const OLM = {};
+function outlineMat(w) {
+  const k = Math.round(w * 1000); if (OLM[k]) return OLM[k];
+  const m = new MeshBasicMaterial({ color: new Color('#22161a'), side: BackSide });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uOut = { value: w }; sh.vertexShader = 'uniform float uOut;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * uOut;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += 0.008 * gl_Position.w;'); }; // 껍질을 조금 뒤로 밀어 얼굴 안쪽(코·입)엔 선이 안 비치고 바깥 윤곽만 남게
+  m.customProgramCacheKey = () => 'ol' + k; return (OLM[k] = m);
+}
+function toonify(G) {
+  const outs = [];
+  G.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(toonOf) : toonOf(o.material);
+    if (!o.isSkinnedMesh || !o.visible) return;
+    const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(); if (/lash|eye|teeth|tongue|brow/.test(n) || o.material.transparent) return;
+    outs.push(o);
+  });
+  let maxR = 0; for (const o of outs) { o.geometry.computeBoundingSphere(); maxR = Math.max(maxR, o.geometry.boundingSphere.radius); }
+  for (const o of outs) {
+    if (o.geometry.boundingSphere.radius < maxR * 0.2) continue;
+    const ol = new SkinnedMesh(o.geometry, outlineMat(maxR * 0.0045)); ol.bind(o.skeleton, o.bindMatrix); ol.bindMode = o.bindMode;
+    ol.position.copy(o.position); ol.quaternion.copy(o.quaternion); ol.scale.copy(o.scale); ol.frustumCulled = false; ol.castShadow = false; ol.renderOrder = -1;
+    o.parent.add(ol);
+  }
 }
 // 모델 피부(밝은 편)를 선수 피부색 쪽으로 물들이는 곱셈 색
 function skinTint(hex) { const c = new Color(hex), base = new Color('#e6b48e'); return new Color(Math.min(1.25, c.r / base.r), Math.min(1.25, c.g / base.g), Math.min(1.25, c.b / base.b)); }
