@@ -1756,21 +1756,44 @@ window.BB = window.BB || {};
       }
     }
 
+    // 입체 큰 글씨(점수·덩크·특수기 이름·아이템 이름 등)
+    // [사용자 피드백] "C(아이템) 누르면 버벅임" → 원인: 입체 글씨를 매 프레임 테두리 10여 겹으로 다시 그리고,
+    //  아이템 이름 앞 그림문자(🚀 등)에 굵은 테두리를 그리는 게 아주 느렸다(2D에서도 한 프레임 수십 ms~1초).
+    //  → 글씨 모양을 한 번만 그려 저장해 두고(크기는 12px 단위) 매 프레임은 그림만 붙인다. 그림문자는 테두리 없이.
+    const CT = new Map();
+    const EMOJI = /^((?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)\s*/u;
+    function comicSprite(text, bs, c1, c2) {
+      const m = text.match(EMOJI), emo = m ? m[1] : '', body = m ? text.slice(m[0].length) : text;
+      const dep = Math.max(3, Math.round(bs * 0.1)), c2h = c2.length === 7 ? c2 : '#ffb020';
+      const mc = document.createElement('canvas').getContext('2d'); mc.font = `${bs}px ${FONT}`;
+      const ew = emo ? mc.measureText(emo + ' ').width : 0, tw = mc.measureText(body).width, w = ew + tw + bs * 0.8 + dep, h = bs * 1.9 + dep;
+      const c = document.createElement('canvas'), k = Math.min(3, Math.max(1, K)); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+      const x = c.getContext('2d'); x.scale(k, k); x.translate(bs * 0.4 + ew / 2 + tw / 2 - ew / 2 + ew / 2, h / 2 - dep / 2);
+      const cx = ew / 2; // 글자 몸통 가운데(그림문자 폭의 절반만큼 오른쪽)
+      x.font = `${bs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      if (body) {
+        x.fillStyle = 'rgba(10,5,25,0.45)'; x.fillText(body, cx + dep * 0.6 + 4, dep + 6);
+        x.lineWidth = bs * 0.3;
+        for (let q = dep; q >= 1; q--) { x.strokeStyle = q === dep ? OUT : shadeHex('#ffffff', 0.62 + 0.3 * (1 - q / dep)); x.strokeText(body, cx + q * 0.35, q); }
+        x.strokeStyle = '#ffffff'; x.strokeText(body, cx, 0);
+        x.lineWidth = bs * 0.17;
+        for (let q = dep; q >= 1; q--) { x.strokeStyle = OUT; x.strokeText(body, cx + q * 0.35, q); x.fillStyle = shadeHex(c2h, 0.42 + 0.2 * (1 - q / dep)); x.fillText(body, cx + q * 0.35, q); }
+        x.strokeStyle = OUT; x.strokeText(body, cx, 0);
+        const gr = x.createLinearGradient(0, -bs * 0.5, 0, bs * 0.5); gr.addColorStop(0, c1); gr.addColorStop(0.5, c2); gr.addColorStop(1, shadeHex(c2h, 0.7));
+        x.fillStyle = gr; x.fillText(body, cx, 0);
+        x.save(); x.beginPath(); x.rect(-w, -bs, w * 2, bs * 0.52); x.clip(); x.fillStyle = 'rgba(255,255,255,0.32)'; x.fillText(body, cx, 0); x.restore(); // 윗부분 빛 반사
+      }
+      if (emo) { x.font = `${bs * 0.9}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; x.fillText(emo, cx - tw / 2 - ew / 2, 2); }
+      return { c, w, h, ox: bs * 0.4 + ew / 2 + tw / 2 + ew / 2 - ew / 2, oy: h / 2 - dep / 2 };
+    }
     function comicText(text, x, y, size, c1, c2, rot, alpha, scaleX) {
-      g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale(scaleX || 1, 1); g.globalAlpha = alpha;
-      g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      // [사용자 피드백] "글씨체를 좀 더 입체적으로" → 글자 두께(돌출)를 아래로 쌓고, 겉면에 빛 반사·안쪽 그림자
-      const dep = Math.max(3, Math.round(size * 0.1)), c2h = c2.length === 7 ? c2 : '#ffb020';
-      g.fillStyle = 'rgba(10,5,25,0.45)'; g.fillText(text, dep * 0.6 + 4, dep + 6);
-      g.lineWidth = size * 0.3; g.strokeStyle = '#ffffff';
-      for (let k = dep; k >= 1; k--) { g.strokeStyle = k === dep ? OUT : shadeHex('#ffffff', 0.62 + 0.3 * (1 - k / dep)); g.strokeText(text, k * 0.35, k); }
-      g.strokeStyle = '#ffffff'; g.strokeText(text, 0, 0);
-      g.lineWidth = size * 0.17;
-      for (let k = dep; k >= 1; k--) { g.strokeStyle = OUT; g.strokeText(text, k * 0.35, k); g.fillStyle = shadeHex(c2h, 0.42 + 0.2 * (1 - k / dep)); g.fillText(text, k * 0.35, k); }
-      g.strokeStyle = OUT; g.strokeText(text, 0, 0);
-      const gr = g.createLinearGradient(0, -size * 0.5, 0, size * 0.5); gr.addColorStop(0, c1); gr.addColorStop(0.5, c2); gr.addColorStop(1, shadeHex(c2h, 0.7));
-      g.fillStyle = gr; g.fillText(text, 0, 0);
-      g.save(); g.beginPath(); g.rect(-size * 20, -size, size * 40, size * 0.52); g.clip(); g.fillStyle = 'rgba(255,255,255,0.32)'; g.fillText(text, 0, 0); g.restore(); // 윗부분 빛 반사
+      if (!(alpha > 0.01) || !(size > 1) || !text) return;
+      const bs = Math.max(12, Math.ceil(size / 12) * 12), key = text + '|' + bs + '|' + c1 + '|' + c2 + '|' + Math.min(3, Math.max(1, K)).toFixed(2);
+      let e = CT.get(key);
+      if (!e) { e = comicSprite(text, bs, c1, c2); CT.set(key, e); if (CT.size > 90) CT.delete(CT.keys().next().value); }
+      const sc = size / bs;
+      g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale((scaleX || 1) * sc, sc); g.globalAlpha = alpha;
+      g.drawImage(e.c, -e.ox, -e.oy, e.w, e.h);
       g.restore(); g.globalAlpha = 1;
     }
     function drawBanners(dt) {
