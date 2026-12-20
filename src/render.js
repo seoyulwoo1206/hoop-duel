@@ -133,13 +133,13 @@ window.BB = window.BB || {};
 
     // ── 화면 크기 (고해상도 대응) ─────────────────────────
     // [사용자 피드백] "전체적으로 좀 느림" → 계산은 가볍고(한 프레임 2~4ms) 화면에 칠하는 양이 무겁다(고해상도 화면에서 2560px 넘게).
-    //  실제 프레임 간격이 느리면 캔버스 해상도를 조금씩 낮추고(최저 55%), 한동안 여유가 있으면 천천히 다시 올린다
+    //  실제 프레임 간격이 느리면 캔버스 해상도를 조금씩 낮추고(최저 75%: 너무 낮추면 흐리기만 함), 한동안 여유가 있으면 천천히 다시 올린다
     let RQ = 1, rqT = [], rqGood = 0;
     function autoRes(dtMs) {
       if (!(dtMs > 0 && dtMs < 120)) return;
       rqT.push(dtMs); if (rqT.length < 120) return;
       rqT.sort((a, b) => a - b); const med = rqT[60]; rqT = [];
-      if (med > 19 && RQ > 0.55) { RQ = Math.max(0.55, +(RQ - 0.12).toFixed(2)); rqGood = 0; }
+      if (med > 19 && RQ > 0.75) { RQ = Math.max(0.75, +(RQ - 0.12).toFixed(2)); rqGood = 0; }
       else if (med < 17.4 && RQ < 1) { if (++rqGood >= 4) { RQ = Math.min(1, +(RQ + 0.06).toFixed(2)); rqGood = 0; } } else rqGood = 0;
     }
     function fit() {
