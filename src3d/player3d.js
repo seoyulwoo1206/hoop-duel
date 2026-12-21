@@ -15,15 +15,18 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { decorateHead, athleteBody, paintKit, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
-const BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
+const KMAX = 1.5, BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
 let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, fill = null, cvs = null, curK = 0;
 const figs = {}; // 모양 키 → 3D 선수
 const UP = new Vector3(0, 1, 0), tmpV = new Vector3(), tmpQ = new Quaternion(), tmpM = new Matrix4();
 
 function init() {
   cvs = document.createElement('canvas');
-  try { renderer = new WebGLRenderer({ canvas: cvs, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; return false; }
+  try { renderer = new WebGLRenderer({ canvas: cvs, antialias: true, alpha: true, preserveDrawingBuffer: false }); } catch (e) { renderer = null; return false; }
   renderer.setPixelRatio(1);
+  // [사용자 피드백] "혼자 해도 엄청 끊김" → WebGL 캔버스 크기를 바꾸는 한 번에 0.3~0.9초가 걸려 화면이 멈췄다.
+  //  처음에 가장 큰 크기로 한 번만 만들고, 품질(해상도)은 그리는 영역(viewport) 크기로만 조절한다
+  renderer.setSize(Math.round(BOX_W * KMAX), Math.round(BOX_H * KMAX), false);
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
   // [사용자 피드백] "전체적으로 좀 느림" → 3D 그림자는 끔(선수마다 한 번 더 그리는 비용, 바닥 그림자는 2D로 따로 그림)
@@ -467,13 +470,13 @@ function autoQuality() {
   const now = performance.now(); if (lastF) { const d = now - lastF; if (d < 120) ftimes.push(d); } lastF = now;
   if (ftimes.length >= 90) { ftimes.sort((a, b) => a - b); const med = ftimes[45]; if (med > 21 && QS > 0.6) QS = +(QS - 0.15).toFixed(2); else if (med < 17.6 && QS < 1) QS = Math.min(1, +(QS + 0.05).toFixed(2)); ftimes = []; }
 }
-const pixK = (k) => Math.max(0.6, Math.min(1.5, k || 1) * QS); // 3D 해상도 배율: 화면 배율이 커도 1.5까지
+const pixK = (k) => Math.max(0.6, Math.min(KMAX, k || 1) * QS); // 3D 해상도 배율: 화면 배율이 커도 1.5까지
 function renderPlayer(idx, J, T, ball, opt) {
   if (!renderer && !init()) return null;
   if (idx === 0) autoQuality();
   const K = pixK(opt.K);
-  if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
-  renderer.setScissorTest(false); renderer.setViewport(0, 0, Math.round(BOX_W * K), Math.round(BOX_H * K));
+  const pw = Math.round(BOX_W * K), ph = Math.round(BOX_H * K);
+  renderer.setViewport(0, 0, pw, ph); renderer.setScissor(0, 0, pw, ph); renderer.setScissorTest(true);
   const kitKey = J.look + '|' + T.main + T.dark + T.trim + T.shoe;
   const mn = modelName(J.look); if (opt.real !== false) loadModel(mn);
   const useReal = opt.real !== false && BASE[mn];
@@ -513,7 +516,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   rim.color.setRGB(L[0], L[1], L[2]); rim.intensity = 2.2; rim.position.set(cx - J.f * 400, cy + 200, -380); rim.target.position.set(cx, cy, 0);
   hemi.color.setRGB(0.75 + L[0] * 0.25, 0.75 + L[1] * 0.25, 0.75 + L[2] * 0.25);
   renderer.render(scene, cam);
-  return { canvas: cvs, x: bx, y: by, w: BOX_W, h: BOX_H, ball: ball ? [BALL.position.x, -BALL.position.y] : null };
+  return { canvas: cvs, sx: 0, sy: cvs.height - ph, sw: pw, sh: ph, x: bx, y: by, w: BOX_W, h: BOX_H, ball: ball ? [BALL.position.x, -BALL.position.y] : null };
 }
 function ensureBall() { if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), new MeshPhysicalMaterial({ map: ballTex(), roughness: 0.62, clearcoat: 0.15 })); scene.add(BALL); } }
 // ── 날아가는 공도 3D로: [사용자 피드백] "공이 2D랑 3D를 왔다갔다 함" → 손을 떠난 공도 같은 3D 공으로 그린다 ──
@@ -521,7 +524,6 @@ function ensureBall() { if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), 
 function renderBall(x, y, ang, opt) {
   if (!renderer && !init()) return null;
   const K = pixK(opt && opt.K);
-  if (K !== curK) { curK = K; renderer.setSize(Math.round(BOX_W * K), Math.round(BOX_H * K), false); }
   ensureBall();
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
   const R = 15.5, half = R * 1.3, px = Math.ceil(half * 2 * K);
@@ -558,10 +560,11 @@ function portrait(look, T, size, zoom) {
   const old = [cam.left, cam.right, cam.top, cam.bottom];
   cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
   key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); fill.position.set(cx + 80, cy + 60, 700); fill.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
-  const prevSize = renderer.getSize(new Vector2()); renderer.setSize(size, size, false);
+  const fits = size <= cvs.width && size <= cvs.height, prevSize = fits ? null : renderer.getSize(new Vector2());
+  if (fits) { renderer.setViewport(0, 0, size, size); renderer.setScissor(0, 0, size, size); renderer.setScissorTest(true); } else renderer.setSize(size, size, false);
   renderer.render(scene, cam);
-  const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, 0);
-  renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
+  const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, fits ? cvs.height - size : 0, size, size, 0, 0, size, size);
+  if (!fits) renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
   scene.remove(G); SHOTS[sk] = out; return out;
 }
 BB.R3D = { ready: true, renderPlayer, renderBall, portrait, dbg: LOOKDBG };

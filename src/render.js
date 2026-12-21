@@ -134,13 +134,14 @@ window.BB = window.BB || {};
     // ── 화면 크기 (고해상도 대응) ─────────────────────────
     // [사용자 피드백] "전체적으로 좀 느림" → 계산은 가볍고(한 프레임 2~4ms) 화면에 칠하는 양이 무겁다(고해상도 화면에서 2560px 넘게).
     //  실제 프레임 간격이 느리면 캔버스 해상도를 조금씩 낮추고(최저 75%: 너무 낮추면 흐리기만 함), 한동안 여유가 있으면 천천히 다시 올린다
-    let RQ = 1, rqT = [], rqGood = 0;
+    //  [사용자 피드백] "혼자 해도 엄청 끊김" → 해상도를 올렸다 내렸다 반복하면 바뀔 때마다 배경·관중 170명을 다시 그려 화면이 멈췄다.
+    //  그래서 확실히 느릴 때(2초씩 두 번 연속) 한 단계만 내리고, 다시 올리지는 않는다(창 크기가 바뀔 때만 새로 맞춤)
+    let RQ = 1, rqT = [], rqBad = 0;
     function autoRes(dtMs) {
       if (!(dtMs > 0 && dtMs < 120)) return;
       rqT.push(dtMs); if (rqT.length < 120) return;
       rqT.sort((a, b) => a - b); const med = rqT[60]; rqT = [];
-      if (med > 19 && RQ > 0.75) { RQ = Math.max(0.75, +(RQ - 0.12).toFixed(2)); rqGood = 0; }
-      else if (med < 17.4 && RQ < 1) { if (++rqGood >= 4) { RQ = Math.min(1, +(RQ + 0.06).toFixed(2)); rqGood = 0; } } else rqGood = 0;
+      if (med > 21 && RQ > 0.75) { if (++rqBad >= 2) { RQ = 0.75; rqBad = 0; } } else rqBad = 0;
     }
     function fit() {
       const dpr = Math.min(2, window.devicePixelRatio || 1) * RQ;
@@ -2060,10 +2061,10 @@ window.BB = window.BB || {};
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
-              for (let k = 0; k < A.hist.length; k++) { const hp = A.hist[k]; if (Math.hypot(sx(hp[0]) - sx(p.x), sy(hp[1]) - sy(p.y)) < 6) continue; g.globalAlpha = 0.1 + 0.38 * (k / A.hist.length); g.drawImage(R3.canvas, R3.x + sx(hp[0]) - sx(p.x), R3.y + sy(hp[1]) - sy(p.y), R3.w, R3.h); }
+              for (let k = 0; k < A.hist.length; k++) { const hp = A.hist[k]; if (Math.hypot(sx(hp[0]) - sx(p.x), sy(hp[1]) - sy(p.y)) < 6) continue; g.globalAlpha = 0.1 + 0.38 * (k / A.hist.length); g.drawImage(R3.canvas, R3.sx, R3.sy, R3.sw, R3.sh, R3.x + sx(hp[0]) - sx(p.x), R3.y + sy(hp[1]) - sy(p.y), R3.w, R3.h); }
               g.globalAlpha = 1;
             }
-            g.drawImage(R3.canvas, R3.x, R3.y, R3.w, R3.h);
+            g.drawImage(R3.canvas, R3.sx, R3.sy, R3.sw, R3.sh, R3.x, R3.y, R3.w, R3.h);
             statusFx(p, i, o);
             return;
           }
