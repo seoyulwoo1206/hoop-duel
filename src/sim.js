@@ -138,14 +138,14 @@ window.BB = window.BB || {};
 
   function giveBall(s, i) {
     const b = s.ball, p = s.players[i];
-    b.holder = i; b.state = 'held'; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false;
+    b.holder = i; b.state = 'held'; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false;
     p.xoverT = 0;
     const hp = heldBallPos(s, p); b.x = hp.x; b.y = hp.y; b.vx = 0; b.vy = 0;
   }
 
   function looseBall(s, vx, vy, lockIdx) {
     const b = s.ball;
-    b.holder = -1; b.state = 'loose'; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false;
+    b.holder = -1; b.state = 'loose'; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false;
     if (lockIdx >= 0) b.lock[lockIdx] = Math.round(C.pickupLock / C.dt);
   }
 
@@ -187,16 +187,26 @@ window.BB = window.BB || {};
     const tx = rx + dir * offset;
     const T = C.shotTimeBase + C.shotTimePerM * dist + (kind === 2 ? C.setShotExtraTime : 0);
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
-    b.dunk = false; b.superShot = false; b.noScore = !make; b.rimHits = 0;
+    b.dunk = false; b.superShot = false; b.noScore = !make; b.rimHits = 0; b.bank = -1; b.banked = false;
+    // [사용자 요청 2026-12-21] 뱅크슛: 들어가기로 정해진 중거리 슛 일부는 백보드(림 위)를 맞히고 튕겨 들어간다
+    const bankCh = dist > C.threeDist ? C.bankChance3 : C.bankChance;
+    const bank = make && dist >= C.bankMin && (dist <= C.bankMax || dist > C.threeDist) && rand(s) < bankCh;
     // [버그 수정] 들어가기로 정해진 슛은 날아가는 동안 림·백보드에 걸리지 않게(골밑 아주 가까이서 던진 슛이 림 아래에 맞고 안 들어가던 문제)
     b.sure = make;
     b.x = hp.x; b.y = hp.y;
-    b.vx = (tx - b.x) / T;
-    b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
+    if (bank) { // 백보드의 림 위 지점을 겨냥(닿는 순간 아래 물리에서 림 가운데로 꺾임)
+      const bxHit = rx + dir * (C.boardOffset - C.ballR), yHit = C.rimY + C.bankHitY, Tb = T * 0.92;
+      b.bank = hoop;
+      b.vx = (bxHit - b.x) / Tb;
+      b.vy = (yHit - b.y) / Tb + 0.5 * C.ballGravity * Tb;
+    } else {
+      b.vx = (tx - b.x) / T;
+      b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
+    }
     b.value = p.chargeFrom3 ? 3 : 2;
     b.lock[i] = Math.round(0.25 / C.dt);
     p.charging = 0; p.act = p.onGround ? 'idle' : p.act;
-    s.lastShotInfo = { team: p.team, marker: m, grade, offset, dist, value: b.value, prob, make, kind: kind === 2 ? '제자리' : '점프' };
+    s.lastShotInfo = { team: p.team, marker: m, grade, offset, dist, value: b.value, prob, make, kind: (kind === 2 ? '제자리' : '점프') + (bank ? '·뱅크' : '') };
     emit(s, 'shot', { who: i, grade, value: b.value, fire: onFire });
     if (grade === 'perfect') gainSuper(p, 0.05);
   }
@@ -260,7 +270,8 @@ window.BB = window.BB || {};
       b.x = p.x + p.facing * 0.18; b.y = p.y + C.playerH + 0.12;
       b.vx = (rx - b.x) / T; b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
       b.value = 3; b.lock[i] = Math.round(0.4 / C.dt);
-      p.vy = C.jumpV * p.stats.jump; p.onGround = false; p.act = 'jump';
+      if (p.onGround) { p.vy = C.jumpV * p.stats.jump; p.onGround = false; }
+      p.act = 'jump';
       s.lastShotInfo = { team: p.team, marker: 1, grade: 'perfect', offset: 0, dist: Math.abs(rx - p.x), value: 3, prob: 1, make: true, kind: '무지개' };
     } else if (kind === 'thunder') {
       const rx = rimX(targetHoop(p.team));
@@ -438,10 +449,12 @@ window.BB = window.BB || {};
     }
     if ((pressed & BTN.DASH) && dir) dashDir = dir;
 
-    if (!locked && p.onGround && !p.charging) {
-      // 슈퍼
+    // 특수기: [사용자 요청 2026-12-21] "공중에서도 스킬 써지게" → 땅·공중 모두, 점프슛 게이지를 모으는 중이어도 쓸 수 있다(덩크 중 제외)
+    if (!locked && !p.dunk && (pressed & BTN.SUP) && p.superM >= 1) {
       const SK = SUPERS[p.superKind];
-      if ((pressed & BTN.SUP) && p.superM >= 1 && (hasBall ? !SK.noBall : !SK.needBall)) { startSuper(s, i); return; }
+      if (hasBall ? !SK.noBall : !SK.needBall) { p.charging = 0; startSuper(s, i); return; }
+    }
+    if (!locked && p.onGround && !p.charging) {
       // 점프 / 점프슛 / 덩크 / 블록 점프 (↓도 수비 중에는 블록 점프)
       const upPress = pressed & BTN.UP;
       const downPress = pressed & BTN.DOWN;
@@ -619,6 +632,15 @@ window.BB = window.BB || {};
         let hit = ghost ? false : collideCircle(b, front, C.rimY, 0.03, C.rimBounce) | collideCircle(b, back, C.rimY, 0.03, C.rimBounce);
         // 백보드
         const bx = rx - inward * C.boardOffset;
+        if (b.bank === hoop && b.state === 'flight' && (b.x - (bx + inward * C.ballR)) * inward <= 0) {
+          // 뱅크슛: 백보드에 닿는 순간 반사된 공이 림 한가운데로 떨어지게 속도를 다시 맞춘다
+          b.x = bx + inward * C.ballR;
+          const t2 = clamp((C.boardOffset - C.ballR) / Math.max(0.3, Math.abs(b.vx) * C.boardBounce), 0.16, 0.32);
+          b.vx = (rx - b.x) / t2;
+          b.vy = Math.min((C.rimY - 0.02 - b.y) / t2 + 0.5 * C.ballGravity * t2, -0.5);
+          b.bank = -1; b.banked = true;
+          emit(s, 'rim', { board: true }); emit(s, 'bank', { who: b.shooter });
+        }
         if (!ghost && b.y > C.boardBottom && b.y < C.boardTop && Math.abs(b.x - bx) < C.ballR) {
           b.x = bx + inward * C.ballR; b.vx = -b.vx * C.boardBounce; hit = true;
         }
@@ -667,7 +689,7 @@ window.BB = window.BB || {};
     s.score[team] += pts;
     const scorer = s.players[team];
     gainSuper(scorer, b.dunk ? C.superPerDunk : C.superPerScore);
-    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot });
+    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot, bank: !!b.banked });
     s.phase = 'scored'; s.phaseT = 0; s.scoredHoop = hoop; s.scoredTeam = team;
     b.dunk = false;
   }

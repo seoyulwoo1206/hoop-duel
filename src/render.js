@@ -282,30 +282,34 @@ window.BB = window.BB || {};
       const xL = 0.22, xR = C.courtW - 0.22;
       const quad = (x0, x1, d0, d1) => { b.beginPath(); b.moveTo(fpx(x0, d0), fpy(d0)); b.lineTo(fpx(x1, d0), fpy(d0)); b.lineTo(fpx(x1, d1), fpy(d1)); b.lineTo(fpx(x0, d1), fpy(d1)); b.closePath(); };
       // 페인트존 + 3점 원
+      const threeLines = []; // 3점 라인은 센터 로고 위에 그린다(두 골대 라인이 가운데에서 교차하는 게 보이게)
       for (let hoop = 0; hoop < 2; hoop++) {
         const rx = hoop === 0 ? C.rimInset : C.courtW - C.rimInset, inward = hoop === 0 ? 1 : -1;
         const base = hoop === 0 ? xL : xR;
-        // 이 게임만의 라인: 짧은 페인트존 + 큰 반원(D자). 반원 바깥 끝 = 3점 기준(threeDist)
-        const rc = 1.4, laneEnd = rx + inward * (C.threeDist - rc);
+        // 이 게임만의 라인: 짧은 페인트존 + 큰 D자 3점 라인. D자 바깥 끝 = 3점 기준(threeDist)
+        //  [사용자 피드백 2026-12-21] 3점 라인을 멀리(두 골대의 라인이 코트 가운데에서 교차) → 페인트존은 예전 크기 그대로, 3점 라인만 멀리
+        const rc = 2.0, laneEnd = rx + inward * (C.threeDist - rc), paintEnd = rx + inward * 1.3;
         const T = TEAMS[hoop === 0 ? 1 : 0]; // 그 골대를 지키는 팀 색
         const cx = fpx(laneEnd, 0.53), cy = fpy(0.53), ry = (fpy(0.94) - fpy(0.12)) / 2;
         // 반원 안(2점 구역) 채우기
         b.beginPath(); b.ellipse(cx, cy, rc * PX, ry, 0, -Math.PI / 2, Math.PI / 2, inward < 0);
         b.fillStyle = hexA(T.main, 0.2); b.fill();
         quad(base, laneEnd, 0.12, 0.94); b.fillStyle = hexA(T.main, 0.2); b.fill();
-        quad(base, laneEnd - inward * 0.6, 0.3, 0.76);
+        quad(base, paintEnd, 0.3, 0.76);
         b.fillStyle = hexA(T.main, 0.5); b.fill();
         b.strokeStyle = 'rgba(255,255,255,0.92)'; b.lineWidth = 3; b.stroke();
-        // 3점 라인(굵게, 바깥에 노란 테)
-        b.beginPath(); b.moveTo(fpx(base, 0.12), fpy(0.12)); b.lineTo(fpx(laneEnd, 0.12), fpy(0.12));
-        b.ellipse(cx, cy, rc * PX, ry, 0, -Math.PI / 2, Math.PI / 2, inward < 0);
-        b.lineTo(fpx(base, 0.94), fpy(0.94));
-        b.strokeStyle = 'rgba(255,210,63,0.85)'; b.lineWidth = 7; b.stroke();
-        b.strokeStyle = '#ffffff'; b.lineWidth = 3.5; b.stroke();
-        // 바닥 글씨 "3"
-        b.save(); b.translate(fpx(rx + inward * (C.threeDist + 0.55), 0.53), cy); b.scale(1, 0.45);
-        b.font = `44px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
-        b.fillStyle = 'rgba(255,210,63,0.5)'; b.fillText('3', 0, 0); b.restore();
+        threeLines.push(() => {
+          // 3점 라인(굵게, 바깥에 그 골대를 지키는 팀 색 테)
+          b.beginPath(); b.moveTo(fpx(base, 0.12), fpy(0.12)); b.lineTo(fpx(laneEnd, 0.12), fpy(0.12));
+          b.ellipse(cx, cy, rc * PX, ry, 0, -Math.PI / 2, Math.PI / 2, inward < 0);
+          b.lineTo(fpx(base, 0.94), fpy(0.94));
+          b.strokeStyle = hexA(T.light, 0.85); b.lineWidth = 8; b.stroke();
+          b.strokeStyle = '#ffffff'; b.lineWidth = 3.5; b.stroke();
+          // 바닥 글씨 "3"(라인 바로 바깥)
+          b.save(); b.translate(fpx(rx + inward * (C.threeDist - 0.2), 0.24), fpy(0.24)); b.scale(1, 0.45);
+          b.font = `44px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
+          b.fillStyle = hexA(T.light, 0.55); b.fillText('3', 0, 0); b.restore();
+        });
       }
       b.strokeStyle = 'rgba(255,255,255,0.95)'; b.lineWidth = 3.5;
       quad(xL, xR, 0, 1); b.stroke();
@@ -322,6 +326,7 @@ window.BB = window.BB || {};
       b.fillStyle = '#fff3df'; b.font = `30px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
       b.lineWidth = 7; b.strokeStyle = 'rgba(28,18,48,0.9)'; b.strokeText('HOOP DUEL', 0, 4); b.fillText('HOOP DUEL', 0, 4);
       b.restore();
+      for (const f3 of threeLines) f3();
       // 앞쪽 바깥 띠
       gr = b.createLinearGradient(0, 704, 0, H); gr.addColorStop(0, '#20306b'); gr.addColorStop(1, '#101a42');
       b.fillStyle = gr; b.fillRect(0, 704, W, H - 704);
@@ -1568,7 +1573,8 @@ window.BB = window.BB || {};
               confetti(rc.x, rc.y, 70, 80); cameraFlashes(18); fx.led = { text: kind === 'thunder' ? '★ THUNDER DUNK ★  ' : '★ METEOR SLAM ★  ', color: kind === 'thunder' ? '#5fc8ff' : '#ff8a2a', t: 0 };
             }
             else if (e.dunk) { banner(['덩크!!!', '쾅!!!', '슬램 덩크!!!'][s.tick % 3], '#fff4b0', '#ff8a00', true); cameraFlashes(12); fx.led = { text: '★ DUNK ★  ', color: T.glow, t: 0 }; }
-            else if (e.pts === 3) { banner('3점 슛!!!', '#e8fdff', '#1fb6ff', true, '먼 거리에서!'); confetti(rc.x, rc.y, 40, 40); cameraFlashes(6); fx.led = { text: '★ 3 POINTS ★  ', color: '#4fe3ff', t: 0 }; }
+            else if (e.pts === 3) { banner(e.bank ? '뱅크 3점!!!' : '3점 슛!!!', '#e8fdff', '#1fb6ff', true, e.bank ? '백보드 맞고 3점!' : '먼 거리에서!'); confetti(rc.x, rc.y, 40, 40); cameraFlashes(6); fx.led = { text: '★ 3 POINTS ★  ', color: '#4fe3ff', t: 0 }; }
+            else if (e.bank) { banner('뱅크슛!!', '#f2fff0', '#3fd07a', false, '백보드를 맞고 쏙!'); fx.led = { text: `★ BANK SHOT ★  `, color: '#7dff8a', t: 0 }; }
             else { banner(fx.perfectBall ? '클린 슛!!' : '골!!!', '#fff7c2', '#ffb020', false); fx.led = { text: `★ ${T.tag} +2 ★  `, color: T.glow, t: 0 }; }
             for (let k = 0; k < 14; k++) part({ type: 'spark', x: rc.x + (Math.random() - 0.5) * 30, y: rc.y + 30, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 120, grav: 200, life: 0.5, size: 2, color: '#ffffff' });
             fx.shake = Math.max(fx.shake, e.dunk ? 4 : 3);
@@ -1586,6 +1592,7 @@ window.BB = window.BB || {};
           }
           case 'rim': {
             const h = s.ball.x < C.courtW / 2 ? 0 : 1;
+            if (e.board) { const bxp = sx(rimXOf(h) - (h === 0 ? 1 : -1) * C.boardOffset); sparks(bxp, sy(C.rimY + C.bankHitY), 8, ['#ffffff', '#bfefff'], 200); ring(bxp, sy(C.rimY + C.bankHitY), '#ffffff', 46, 4); }
             fx.net[h].shake = Math.min(1.2, fx.net[h].shake + 0.6); fx.net[h].sway = 0.8;
             sparks(sx(rimXOf(h)), sy(C.rimY), 5, ['#ffd0a0', '#ffffff'], 160);
             break;

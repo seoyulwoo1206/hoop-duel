@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=39';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=40';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
@@ -640,7 +640,7 @@ window.BB = window.BB || {};
     ['runSpeed', '달리기 속도', 1.5, 7, 0.1], ['jumpV', '점프 초속', 4, 10, 0.1], ['gravity', '중력', 6, 30, 0.2],
     ['gaugeFill', '게이지 차는 시간(초)', 0.25, 1.5, 0.05], ['greenCenter', '초록 띠 위치', 0.3, 0.95, 0.01], ['perfectHalf', '초록 띠 반폭', 0.02, 0.2, 0.005],
     ['goodProbNear', '초록 옆 성공률(가까이)', 0, 1, 0.05], ['goodProbFar', '초록 옆 성공률(멀리)', 0, 1, 0.05], ['okProbNear', '노랑 성공률(가까이)', 0, 1, 0.05],
-    ['threeDist', '3점 거리(m)', 1.5, 5, 0.05], ['dunkRange', '덩크 거리(m)', 0.6, 3, 0.05], ['dashSpeed', '대시 속도', 3, 14, 0.25],
+    ['threeDist', '3점 거리(m)', 1.5, 7, 0.05], ['dunkRange', '덩크 거리(m)', 0.6, 3, 0.05], ['dashSpeed', '대시 속도', 3, 14, 0.25],
     ['stealRange', '스틸 거리(m)', 0.4, 1.6, 0.05], ['stealFront', '스틸 성공률(정면)', 0.1, 1, 0.05], ['stunTime', '스틸 당한 경직(초)', 0, 1.5, 0.05],
   ];
   const DEFAULTS = Object.assign({}, C);
