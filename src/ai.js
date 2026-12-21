@@ -287,6 +287,13 @@ window.BB = window.BB || {};
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
+      // 셀프 앨리웁: 골대 쪽으로 대시하는 중, 앞이 비었으면 가끔(같은 대시에서 한 번만 정함)
+      if (me.dashT > 0 && me.onGround && me.facing === toRim && dist > C.dunkRange + 0.2 && dist < C.oopMax - 0.4 && (!opBetween || gap > 1.6)) {
+        if (m.oopDash !== s.tick - (Math.round(C.dashTime / C.dt) - me.dashT)) { m.oopDash = s.tick - (Math.round(C.dashTime / C.dt) - me.dashT); m.oopGo = m.oopPlan || rnd(ai) < 0.35; m.oopPlan = false; }
+        if (m.oopGo) return BTN.UP | (toRim > 0 ? BTN.R : BTN.L);
+      }
+      // 앞이 비었고 앨리웁 거리 조금 밖이면, 가끔 골대 쪽으로 대시해서 앨리웁을 노림
+      if (me.onGround && me.dashCD === 0 && me.act !== 'fake' && (!opBetween || gap > 2.0) && dist > C.oopMax - 0.9 && dist < C.oopMax + 1.4 && rnd(ai) < 0.008) { m.oopDash = -1; m.oopPlan = true; return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L); }
       // 학습형: 상대가 페이크에 속아 떠 있으면 그 틈에 쏘거나 제친다
       if (st.learn && !op.onGround && me.onGround && gap < 1.6 && me.act !== 'fake') { if (dist < C.threeDist + 1.5) return startShot(1); if (me.dashCD === 0) return BTN.DASH | (toRim > 0 ? BTN.R : BTN.L); }
       // 똑똑한 공격(프로·전설): 수비가 바짝 붙고 스틸할 수 있는 상태면 대시로 빠져나감(대시 중엔 스틸 불가)

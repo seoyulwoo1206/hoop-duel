@@ -825,6 +825,13 @@ window.BB = window.BB || {};
         o.footN = [14, -24]; o.footF = [-10, -2]; o.toeN = 0.8; o.toeF = 0.9; // 무릎을 높이 끌어올리고 뒷다리는 뒤로 뻗는 도약
         o.face = 'roar'; o.lean = k < 0.6 ? -0.16 : 0.14; o.tilt = k < 0.6 ? -0.1 : 0.08;
       }
+      // 셀프 앨리웁: 공을 띄운 뒤 두 손을 머리 위로 뻗고 림을 향해 날아오름
+      if (p.oop && !hasBall) {
+        o.snap = true;
+        o.handN = [30, -170]; o.handF = [16, -176];
+        o.footN = [14, -24]; o.footF = [-10, -2]; o.toeN = 0.8; o.toeF = 0.9;
+        o.face = 'roar'; o.lean = -0.12; o.tilt = -0.08;
+      }
       // 번개 돌파: 공을 끼고 몸을 숙여 질주
       if (p.act === 'thunder') {
         o.lean = 0.45; o.hip += 6; o.face = 'roar'; o.snap = true;
@@ -1572,12 +1579,18 @@ window.BB = window.BB || {};
               banner(kind === 'thunder' ? '썬더 덩크!!!' : '메테오 슬램!!!', '#fff1a8', kind === 'thunder' ? '#2fa8ff' : '#ff6a00', true, '★ 특수기 ★');
               confetti(rc.x, rc.y, 70, 80); cameraFlashes(18); fx.led = { text: kind === 'thunder' ? '★ THUNDER DUNK ★  ' : '★ METEOR SLAM ★  ', color: kind === 'thunder' ? '#5fc8ff' : '#ff8a2a', t: 0 };
             }
+            else if (e.alley) { banner('앨리웁!!!', '#f4fff0', '#2fd07a', true, '★ 셀프 앨리웁 ★'); confetti(rc.x, rc.y, 50, 60); cameraFlashes(14); fx.led = { text: '★ ALLEY-OOP ★  ', color: '#7dff8a', t: 0 }; }
             else if (e.dunk) { banner(['덩크!!!', '쾅!!!', '슬램 덩크!!!'][s.tick % 3], '#fff4b0', '#ff8a00', true); cameraFlashes(12); fx.led = { text: '★ DUNK ★  ', color: T.glow, t: 0 }; }
             else if (e.pts === 3) { banner(e.bank ? '뱅크 3점!!!' : '3점 슛!!!', '#e8fdff', '#1fb6ff', true, e.bank ? '백보드 맞고 3점!' : '먼 거리에서!'); confetti(rc.x, rc.y, 40, 40); cameraFlashes(6); fx.led = { text: '★ 3 POINTS ★  ', color: '#4fe3ff', t: 0 }; }
             else if (e.bank) { banner('뱅크슛!!', '#f2fff0', '#3fd07a', false, '백보드를 맞고 쏙!'); fx.led = { text: `★ BANK SHOT ★  `, color: '#7dff8a', t: 0 }; }
             else { banner(fx.perfectBall ? '클린 슛!!' : '골!!!', '#fff7c2', '#ffb020', false); fx.led = { text: `★ ${T.tag} +2 ★  `, color: T.glow, t: 0 }; }
             for (let k = 0; k < 14; k++) part({ type: 'spark', x: rc.x + (Math.random() - 0.5) * 30, y: rc.y + 30, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 120, grav: 200, life: 0.5, size: 2, color: '#ffffff' });
             fx.shake = Math.max(fx.shake, e.dunk ? 4 : 3);
+            break;
+          }
+          case 'oopToss': { // 공을 띄우는 순간: 손에서 위로 바람 줄기
+            const b = s.ball;
+            for (let k = 0; k < 8; k++) part({ type: 'line', x: sx(b.x) + (Math.random() - 0.5) * 20, y: sy(b.y) + 10, vx: (Math.random() - 0.5) * 40, vy: -260 - Math.random() * 120, life: 0.3, size: 2, color: '#ffffff' });
             break;
           }
           case 'slam': {
@@ -2064,7 +2077,7 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 });
+          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop });
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {

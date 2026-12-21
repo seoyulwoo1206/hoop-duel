@@ -26,6 +26,12 @@ window.BB = window.BB || {};
       tip: '덩크는 들어가기 쉽지만, 수비가 같이 뛰면 막힐 수 있어요.',
       bot: 'away', place: (s) => setPos(s, RIM_ME() - 4.0, 1, 0),
       count: (e) => e.type === 'score' && e.team === 0 && e.dunk },
+    { id: 'oop', icon: '🙌', name: '셀프 앨리웁', goal: 2,
+      how: '공을 들고 골대 쪽으로 대시(→ → 또는 Shift+→)하다가, 림에서 1.4~4m 거리에서 ↑',
+      tip: '공을 띄우는 동안 수비가 같이 뛰면 막혀요. 수비를 제친 뒤, 또는 수비가 멀리 있을 때 쓰세요.',
+      bot: 'away', place: (s) => setPos(s, RIM_ME() - 6.0, 1, 0),
+      count: (e) => e.type === 'score' && e.team === 0 && e.alley,
+      fail: (e, s) => e.type === 'shot' && e.who === 0 ? '대시하는 중에 ↑를 눌러야 앨리웁이 돼요' : e.type === 'block' && e.who === 1 ? '막혔어요! 수비가 없는 곳에서' : null },
     { id: 'fake', icon: '🙃', name: '펌프 페이크', goal: 2,
       how: '↓로 슛하는 척 → 수비가 속아 뛰어오르면 그때 ↑로 진짜 슛',
       tip: '이 연습 상대는 슛 동작만 보이면 바로 뛰어요. 수비가 내려오는 동안 쏘면 견제를 받지 않아요.',
@@ -196,6 +202,7 @@ window.BB = window.BB || {};
     block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프!'], ['block', 0, '블록!']],
     item: [['item', 0, '원이 초록이면 C! 효과는 아이템마다 달라요']],
     super: [['super', 0, '게이지가 가득 차면 Z!']],
+    oop: [['dash', 0, '공을 들고 골대 쪽으로 대시'], ['oopToss', 0, '대시 중 ↑ — 공을 림 위로 띄우고'], ['alley', 0, '공중에서 잡아 앨리웁!']],
   };
   function demoInput(D, s, T) {
     const me = s.players[0], bot = s.players[1], hasBall = s.ball.holder === 0, k = ++D.k;
@@ -211,6 +218,7 @@ window.BB = window.BB || {};
         if (!bot.onGround && bot.vy < 1.5) return B.UP;
         return bot.onGround && since % 70 === 30 ? B.DOWN : 0;
       }
+      case 'oop': { if (!hasBall || since < 20) return 0; const d0 = rim - me.x; if (me.dashT === 0 && me.dashCD === 0 && d0 > 3.0 && d0 < 5.2) return B.DASH | B.R; if (me.dashT > 0 && d0 < 3.6) return B.UP | B.R; return B.R; }
       case 'dunk': { if (!hasBall || since < 20) return 0; if (me.dunk) return B.UP; if (rim - me.x > 1.15) return B.R; return B.UP; }
       case 'xover': { if (since < 15) return 0; const c = (since - 15) % 80; return c < 40 ? B.L : B.R; } // 골대 반대쪽으로 끌고 가다가 골대 쪽으로 꺾기
       case 'evade': { if (since < 15) return 0; const c = T.botT % 50; return c >= 44 && c < 50 ? B.L : B.R; }

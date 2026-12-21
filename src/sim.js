@@ -81,7 +81,7 @@ window.BB = window.BB || {};
       dunk: false, dunkT: 0,
       dashT: 0, dashCD: 0, stealCD: 0,
       prevBtn: 0, tapDir: 0, tapT: -999,
-      superM: 0, superTick: -99999, fireT: 0, spinHit: false,
+      superM: 0, superTick: -99999, oop: false, dashEnd: -999, fireT: 0, spinHit: false,
       stats: Object.assign({}, DEFAULT_STATS, stats || {}),
     };
   }
@@ -138,14 +138,14 @@ window.BB = window.BB || {};
 
   function giveBall(s, i) {
     const b = s.ball, p = s.players[i];
-    b.holder = i; b.state = 'held'; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false;
+    b.holder = i; b.state = 'held'; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false;
     p.xoverT = 0;
     const hp = heldBallPos(s, p); b.x = hp.x; b.y = hp.y; b.vx = 0; b.vy = 0;
   }
 
   function looseBall(s, vx, vy, lockIdx) {
     const b = s.ball;
-    b.holder = -1; b.state = 'loose'; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false;
+    b.holder = -1; b.state = 'loose'; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false;
     if (lockIdx >= 0) b.lock[lockIdx] = Math.round(C.pickupLock / C.dt);
   }
 
@@ -187,7 +187,7 @@ window.BB = window.BB || {};
     const tx = rx + dir * offset;
     const T = C.shotTimeBase + C.shotTimePerM * dist + (kind === 2 ? C.setShotExtraTime : 0);
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
-    b.dunk = false; b.superShot = false; b.noScore = !make; b.rimHits = 0; b.bank = -1; b.banked = false;
+    b.dunk = false; b.superShot = false; b.noScore = !make; b.rimHits = 0; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false;
     // [사용자 요청 2026-12-21] 뱅크슛: 들어가기로 정해진 중거리 슛 일부는 백보드(림 위)를 맞히고 튕겨 들어간다
     const bankCh = dist > C.threeDist ? C.bankChance3 : C.bankChance;
     const bank = make && dist >= C.bankMin && (dist <= C.bankMax || dist > C.threeDist) && rand(s) < bankCh;
@@ -239,6 +239,25 @@ window.BB = window.BB || {};
     p.dunk = true; p.dunkT = 0; p.act = 'dunk';
     p.charging = 1; p.chargeT = 0; p.marker = 0; p.chargeFrom3 = false; p.greenHalf = C.perfectHalf;
     emit(s, 'jump', { who: i, dunk: true });
+  }
+
+  // 셀프 앨리웁: 공을 림 앞 위(정점에서 손이 닿는 곳)로 띄우고, 같은 시간에 정점에 닿도록 뛰어오른다
+  function startOop(s, i) {
+    const p = s.players[i], b = s.ball;
+    const rx = rimX(targetHoop(p.team)), dir = Math.sign(rx - p.x) || towardTarget(p.team);
+    const vy = C.jumpV * C.dunkJumpMul * p.stats.jump * springK(p), tA = vy / C.gravity;
+    const px = rx - dir * 0.3;
+    const hp = heldBallPos(s, p);
+    p.facing = dir; p.vy = vy; p.onGround = false; p.act = 'dunk'; p.oop = true; p.dunk = false; p.charging = 0; p.dashT = 0;
+    p.vx = (px - p.x) / tA;
+    const cx = px + dir * 0.15, cy = vy * vy / (2 * C.gravity) + C.playerH + C.handReach * 0.7;
+    b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false; b.dunk = false; b.superShot = false;
+    b.noScore = true; b.sure = false; b.rimHits = 0; b.bank = -1; b.banked = false; b.value = 2; b.oop = i; b.alley = false; b.rainbow = false; b.magnet = -1;
+    b.x = hp.x; b.y = hp.y;
+    b.vx = (cx - b.x) / tA; b.vy = (cy - b.y) / tA + 0.5 * C.ballGravity * tA;
+    b.lock[i] = Math.round((tA + 0.4) / C.dt); // 일반 줍기는 막고, 잡기는 아래 앨리웁 판정으로
+    s.lastShotInfo = { team: p.team, marker: 0, grade: 'oop', offset: 0, dist: Math.abs(rx - p.x), value: 2, prob: 1, make: true, kind: '앨리웁' };
+    emit(s, 'jump', { who: i, dunk: true }); emit(s, 'oopToss', { who: i });
   }
 
   // 메테오(그리고 번개 돌파의 마무리): 림으로 날아가 내리꽂기
@@ -460,7 +479,11 @@ window.BB = window.BB || {};
       const downPress = pressed & BTN.DOWN;
       if (hasBall && upPress) {
         const dist = Math.abs(rimX(targetHoop(p.team)) - p.x);
-        if (dist <= C.dunkRange + (has(p, 'dunker') ? 0.45 : 0) + (p.springT > 0 ? 0.6 : 0)) startDunk(s, i); else startCharge(s, i, 1);
+        const toward = (Math.sign(rimX(targetHoop(p.team)) - p.x) || p.facing) === p.facing;
+        const dashing = p.dashT > 0 || s.tick - (p.dashEnd | 0) <= Math.round(C.oopGrace / dt);
+        if (dist <= C.dunkRange + (has(p, 'dunker') ? 0.45 : 0) + (p.springT > 0 ? 0.6 : 0)) startDunk(s, i);
+        else if (dashing && toward && dist <= C.oopMax) startOop(s, i);
+        else startCharge(s, i, 1);
         return;
       }
       if (hasBall && (pressed & BTN.ACT)) { startCharge(s, i, 2); return; }
@@ -524,7 +547,7 @@ window.BB = window.BB || {};
       }
       if (!hasBall) { p.act = 'idle'; p.actT = 0; }
     } else if (isDashing) {
-      p.dashT--;
+      p.dashT--; if (p.dashT === 0) p.dashEnd = s.tick;
       p.vx = p.facing * C.dashSpeed * p.stats.speed * (p.spdT > 0 ? 1.2 : 1);
       if (p.dashT === 0) p.vx = p.facing * Math.min(Math.abs(p.vx), C.runSpeed * p.stats.speed); // 대시 끝: 관성으로 더 미끄러지지 않게
     } else if (p.onGround) {
@@ -558,6 +581,18 @@ window.BB = window.BB || {};
       p.x += p.vx * dt; p.y += p.vy * dt;
     }
 
+    // 셀프 앨리웁: 정점 근처에서 손에 공이 닿으면 잡아서 바로 내리꽂기. 공이 막히거나 다른 데로 가면 끝
+    if (p.oop) {
+      if (b.oop === i && b.holder < 0 && b.state === 'flight' && !p.onGround) {
+        const hx = p.x + p.facing * 0.15, hy = p.y + C.playerH + C.handReach * 0.7;
+        if (p.vy <= 2.2 && Math.hypot(b.x - hx, b.y - hy) < C.oopCatchR) {
+          p.oop = false; b.oop = -1;
+          giveBall(s, i); b.alley = true;
+          slamDunk(s, i, false);
+          emit(s, 'alley', { who: i });
+        }
+      } else p.oop = false;
+    }
     // 덩크: 정점에서 꽂기
     if (p.dunk && hasBall && p.vy <= 0) slamDunk(s, i, false);
     if (p.act === 'super' && hasBall) {
@@ -569,7 +604,7 @@ window.BB = window.BB || {};
     if (p.y <= 0 && !p.onGround) {
       p.y = 0; p.vy = 0; p.onGround = true;
       if (p.charging && hasBall && !p.dunk) releaseShot(s, i, 1);
-      p.dunk = false; p.charging = 0;
+      p.dunk = false; p.charging = 0; p.oop = false;
       if (p.act === 'jump' || p.act === 'dunk' || p.act === 'super' || p.act === 'hang') p.act = 'idle';
       p.vx *= 0.4;
       emit(s, 'land', { who: i });
@@ -692,7 +727,7 @@ window.BB = window.BB || {};
     // [사용자 피드백 2026-12-21] 자석 손·얼음 땡·불꽃 손·회오리는 특수기 자체로 득점하지 않아 '특수기로 득점' 목표를 못 했다
     //  → 특수기를 쓰고 C.superScoreWindow초 안에 넣은 골도 특수기 득점으로 센다(superAfter)
     const afterSup = !b.superShot && (scorer.superTick | 0) > -99999 && s.tick - scorer.superTick <= Math.round(C.superScoreWindow / C.dt);
-    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot, superAfter: afterSup, bank: !!b.banked });
+    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot, superAfter: afterSup, bank: !!b.banked, alley: !!b.alley });
     s.phase = 'scored'; s.phaseT = 0; s.scoredHoop = hoop; s.scoredTeam = team;
     b.dunk = false;
   }
