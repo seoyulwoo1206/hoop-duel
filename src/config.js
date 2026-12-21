@@ -117,7 +117,8 @@ BB.CONFIG = {
   superPerSteal: 0.2,
   superPerBlock: 0.25,
   superFlightTime: 0.85,
-  superFreeze: 1.0,      // 특수기 발동 순간 시간이 멈추는 길이(초). 이후 특수기가 끝날 때까지 시계 정지
+  superFreeze: 1.0,
+  superScoreWindow: 6,   // 특수기를 쓰고 이 시간(초) 안에 넣은 골도 '특수기 득점'(커리어 목표·미션)      // 특수기 발동 순간 시간이 멈추는 길이(초). 이후 특수기가 끝날 때까지 시계 정지
   // 특수기별 값 (모두 이 게임만의 설계) [추정]
   rainbowTime: 1.75,     // 무지개 슛 비행시간
   thunderSpeed: 12.5,    // 번개 돌파 질주 속도

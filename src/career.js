@@ -145,7 +145,7 @@ window.BB = window.BB || {};
     hold10: { t: '상대를 10점 이하로 막기', ok: (m) => m.allowed <= 10 },
     nosteal: { t: '한 번도 공을 안 뺏기기', ok: (m) => m.stolen === 0 },
     ankle1: { t: '대시·크로스오버로 스틸 피하기', ok: (m) => m.ankles >= 1 },
-    superScore: { t: '특수기로 득점', ok: (m) => m.superScore >= 1 },
+    superScore: { t: '특수기 쓰고 6초 안에 득점', ok: (m) => m.superScore >= 1 },
     score16: { t: '16점 이상 넣기', ok: (m) => m.points >= 16 },
     fake2: { t: '펌프 페이크 2번 쓰기', ok: (m) => m.fakes >= 2 },
     comeback: { t: '5점 이상 뒤지다가 역전승', ok: (m) => m.won && m.maxDeficit >= 5 },
@@ -345,9 +345,26 @@ window.BB = window.BB || {};
     while (out.length < n && pool.length) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; out.push(pool.splice((h >>> 0) % pool.length, 1)[0]); }
     return out;
   }
+  // 데일리도 지금 할 수 없는 것은 뽑지 않는다: 랭크(Lv 5 전), 아이템(장착 안 함), 도장 별(거의 다 모음)
+  function dailyPossible(k, d) {
+    if (k === 'rank1') return d.level >= RANK_LEVEL;
+    if (k === 'item3') return hasItem(d);
+    if (k === 'star2') return (d.stats.starsTotal | 0) <= ALL_STAGES.length * 3 - 2;
+    return true;
+  }
   function dailyState() {
     const d = load(), day = today();
-    if (d.daily.date !== day) d.daily = { date: day, picks: seededPick('daily:' + day, Object.keys(DAILY), 3), prog: {}, claimed: [], bonus: false };
+    const pool = () => Object.keys(DAILY).filter((k) => dailyPossible(k, d));
+    if (d.daily.date !== day) d.daily = { date: day, picks: seededPick('daily:' + day, pool(), 3), prog: {}, claimed: [], bonus: false };
+    else {
+      // 이미 뽑힌 오늘 미션 중 시작도 안 했고 지금 할 수 없는 것은 할 수 있는 것으로 바꿔 준다
+      const ds = d.daily, bad = ds.picks.filter((k) => !dailyPossible(k, d) && !(ds.prog[k] > 0) && ds.claimed.indexOf(k) < 0);
+      if (bad.length) {
+        const extra = seededPick('daily2:' + day, pool().filter((k) => ds.picks.indexOf(k) < 0), bad.length);
+        ds.picks = ds.picks.map((k) => (bad.indexOf(k) >= 0 && extra.length ? extra.shift() : k));
+        save();
+      }
+    }
     return d.daily;
   }
 
@@ -385,11 +402,15 @@ window.BB = window.BB || {};
     }
     return null;
   }
+  // [사용자 피드백 2026-12-21] 조건을 채울 수 없는 목표가 뽑히지 않게(별 3개를 못 받는 일 방지): 지금 장비로 가능한 것만
+  //  - 아이템 2번 쓰기: 아이템을 장착했을 때만
+  const hasItem = (d) => !!(d.item && d.items[d.item]);
+  function goalPossible(k, d) { return k !== 'item2' || hasItem(d); }
   function goalsFor(st) {
     const d = load();
-    const sg = STYLE_GOALS[st.style] || [];
+    const sg = (STYLE_GOALS[st.style] || []).filter((k) => goalPossible(k, d));
     const pick = seededPick(st.id + ':' + d.matchNo + ':' + d.goalSeed, sg, 1);
-    const rest = seededPick('g' + st.id + ':' + d.matchNo + ':' + d.goalSeed, GENERAL_GOALS.filter((k) => pick.indexOf(k) < 0), 2);
+    const rest = seededPick('g' + st.id + ':' + d.matchNo + ':' + d.goalSeed, GENERAL_GOALS.filter((k) => pick.indexOf(k) < 0 && goalPossible(k, d)), 2);
     return pick.concat(rest);
   }
 
@@ -435,7 +456,7 @@ window.BB = window.BB || {};
     for (const e of events) {
       if (e.type === 'shot' && e.who === me && e.grade === 'perfect') m.perfect++;
       else if (e.type === 'score') {
-        if (e.team === me) { m.my += e.pts; if (e.dunk) m.dunks++; if (e.pts === 3) m.threes++; if (e.super) m.superScore++; }
+        if (e.team === me) { m.my += e.pts; if (e.dunk) m.dunks++; if (e.pts === 3) m.threes++; if (e.super || e.superAfter) m.superScore++; }
         else m.opp += e.pts;
         m.maxDeficit = Math.max(m.maxDeficit, m.opp - m.my);
       } else if (e.type === 'block') { if (e.who === me) m.blocks++; else m.blocked++; }

@@ -81,7 +81,7 @@ window.BB = window.BB || {};
       dunk: false, dunkT: 0,
       dashT: 0, dashCD: 0, stealCD: 0,
       prevBtn: 0, tapDir: 0, tapT: -999,
-      superM: 0, fireT: 0, spinHit: false,
+      superM: 0, superTick: -99999, fireT: 0, spinHit: false,
       stats: Object.assign({}, DEFAULT_STATS, stats || {}),
     };
   }
@@ -256,7 +256,7 @@ window.BB = window.BB || {};
   function startSuper(s, i) {
     const p = s.players[i], b = s.ball, o = s.players[1 - i];
     const kind = p.superKind;
-    p.superM = 0; p.charging = 0;
+    p.superM = 0; p.charging = 0; p.superTick = s.tick;
     // 원본처럼 특수기를 쓰는 순간 잠깐 시간이 멈춘다(연출). 그동안 아무도 움직이지 않고 시계도 멈춤
     s.freezeT = Math.round(C.superFreeze / C.dt); s.freezeBy = i; s.freezeKind = kind;
     emit(s, 'super', { who: i, kind });
@@ -689,7 +689,10 @@ window.BB = window.BB || {};
     s.score[team] += pts;
     const scorer = s.players[team];
     gainSuper(scorer, b.dunk ? C.superPerDunk : C.superPerScore);
-    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot, bank: !!b.banked });
+    // [사용자 피드백 2026-12-21] 자석 손·얼음 땡·불꽃 손·회오리는 특수기 자체로 득점하지 않아 '특수기로 득점' 목표를 못 했다
+    //  → 특수기를 쓰고 C.superScoreWindow초 안에 넣은 골도 특수기 득점으로 센다(superAfter)
+    const afterSup = !b.superShot && (scorer.superTick | 0) > -99999 && s.tick - scorer.superTick <= Math.round(C.superScoreWindow / C.dt);
+    emit(s, 'score', { team, pts, dunk: !!b.dunk, super: !!b.superShot, superAfter: afterSup, bank: !!b.banked });
     s.phase = 'scored'; s.phaseT = 0; s.scoredHoop = hoop; s.scoredTeam = team;
     b.dunk = false;
   }
