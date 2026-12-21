@@ -207,6 +207,9 @@
   .ladder .lrow { display:grid; grid-template-columns: 34px 90px 1fr auto; gap:6px; align-items:center; padding:6px 8px; margin-bottom:5px; border-radius:10px; background:#1a1d48; border:2px solid transparent; font-size:12px; }
   .ladder .lrow.cur { border-color:var(--tc); box-shadow:0 0 12px color-mix(in srgb, var(--tc) 50%, transparent); } .ladder .lrow b { color:var(--tc); font-size:14px; } .ladder .li { font-size:22px; } .ladder .lrow.got .lr { color:#7dff8a; }
   .msec { margin-bottom:10px; }
+  .claimall { display:flex; justify-content:center; margin:2px 0 10px; }
+  .claimall button { animation: claimPulse 1.2s ease-in-out infinite; }
+  @keyframes claimPulse { 50% { transform: scale(1.05); box-shadow:0 0 16px rgba(255,210,63,0.6); } }
   .dgrid { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; }
   .dcard { background:#1a1d48; border:2px solid #343a85; border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:4px; font-size:13px; }
   .dcard.ready, .mcard.ready { border-color:var(--gold); box-shadow:0 0 12px rgba(255,210,63,0.35); } .dcard.claimed, .mcard.claimed { opacity:0.55; } .dcard.bonus { background:#2a2350; }
@@ -458,20 +461,20 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=40"></script>
-<script src="src/sim.js?v=40"></script>
-<script src="src/ai.js?v=40"></script>
-<script src="src/career.js?v=40"></script>
-<script src="src/netcode.js?v=40"></script>
-<script src="src/online.js?v=40"></script>
-<script src="src/input.js?v=40"></script>
-<script src="src/audio.js?v=40"></script>
-<script src="src/render.js?v=40"></script>
-<script src="src/train.js?v=40"></script>
-<script src="src/screens.js?v=40"></script>
-<script src="src/careerui.js?v=40"></script>
-<script src="src/story.js?v=40"></script>
-<script src="src/dev.js?v=40"></script>
+<script src="src/config.js?v=41"></script>
+<script src="src/sim.js?v=41"></script>
+<script src="src/ai.js?v=41"></script>
+<script src="src/career.js?v=41"></script>
+<script src="src/netcode.js?v=41"></script>
+<script src="src/online.js?v=41"></script>
+<script src="src/input.js?v=41"></script>
+<script src="src/audio.js?v=41"></script>
+<script src="src/render.js?v=41"></script>
+<script src="src/train.js?v=41"></script>
+<script src="src/screens.js?v=41"></script>
+<script src="src/careerui.js?v=41"></script>
+<script src="src/story.js?v=41"></script>
+<script src="src/dev.js?v=41"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -482,6 +485,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=40"></script>
+<script src="src/main.js?v=41"></script>
 </body>
 </html>

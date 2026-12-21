@@ -608,6 +608,26 @@ window.BB = window.BB || {};
     const s = missionState(ms); if (!s.ready) return false;
     d.missions[id] = s.got + 1; d.coins += s.reward.coins; d.tokens += s.reward.tokens; save(); return true;
   }
+  // [사용자 요청 2026-12-21] "미션 보상 모두 받기" → 받을 수 있는 데일리·보너스·미션(여러 단계가 쌓였으면 전부)을 한 번에
+  function claimableCount() {
+    const ds = dailyState();
+    let n = ds.picks.filter((k) => ds.claimed.indexOf(k) < 0 && (ds.prog[k] || 0) >= DAILY[k].n).length;
+    const dailyAll = ds.claimed.length + n === ds.picks.length;
+    if (!ds.bonus && dailyAll) n++;
+    const d = load();
+    for (const ms of MISSIONS) { const val = d.stats[ms.stat] | 0; for (let g = d.missions[ms.id] | 0; g < ms.tiers.length && val >= ms.tiers[g]; g++) n++; }
+    return n;
+  }
+  function claimAll() {
+    const d = load(), ds = dailyState(), before = { coins: d.coins, tokens: d.tokens, xp: d.xp, level: d.level };
+    const out = { count: 0, levelUps: [] };
+    for (const k of ds.picks.slice()) { const r = claimDaily(k); if (r) { out.count++; out.levelUps.push(...r.levelUps); } }
+    if (claimDailyBonus()) out.count++;
+    for (const ms of MISSIONS) while (claimMission(ms.id)) out.count++;
+    const a = load();
+    out.coins = a.coins - before.coins; out.tokens = a.tokens - before.tokens;
+    return out;
+  }
   function attendState() {
     const d = load(), day = today();
     return { claimedToday: d.attend.last === day, days: d.attend.days, idx: d.attend.days % 7 };
@@ -649,7 +669,7 @@ window.BB = window.BB || {};
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };

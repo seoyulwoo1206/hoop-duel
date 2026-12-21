@@ -180,8 +180,10 @@ window.BB = window.BB || {};
 
   // ── 미션(데일리 + 단계형) ─────────────────────────────
   function renderMission(B, d) {
-    const CR = BB.Career, ds = CR.dailyState();
-    let h = `<div class="msec"><h3>📅 오늘의 미션 <span class="dim">${esc(ds.date)} · 도장·랭크 경기에서 진행 · 매일 바뀜</span></h3><div class="dgrid">`;
+    const CR = BB.Career, ds = CR.dailyState(), nReady = CR.claimableCount();
+    let h = nReady ? `<div class="claimall"><button class="primary big" id="btnClaimAll">🎁 보상 모두 받기 (${nReady}개)</button></div>` : '';
+    h += `<div class="msec"><h3>📅 오늘의 미션`;
+    h += ` <span class="dim">${esc(ds.date)} · 도장·랭크 경기에서 진행 · 매일 바뀜</span></h3><div class="dgrid">`;
     for (const k of ds.picks) {
       const M = CR.DAILY[k], p = ds.prog[k] || 0, done = p >= M.n, cl = ds.claimed.indexOf(k) >= 0;
       h += `<div class="dcard ${cl ? 'claimed' : done ? 'ready' : ''}"><b>${esc(M.t)}</b><div class="pbar"><i style="width:${Math.min(100, p / M.n * 100)}%"></i></div><div class="dim">${p} / ${M.n}</div>
@@ -202,6 +204,10 @@ window.BB = window.BB || {};
     B.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => { const r = CR.claimDaily(b.dataset.daily); say(r ? '보상을 받았어요' + (r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps.pop()}` : '') : ''); }));
     const bb = $('btnDBonus'); if (bb) bb.addEventListener('click', () => say(CR.claimDailyBonus() ? '보너스를 받았어요! 내일 또 만나요' : ''));
     B.querySelectorAll('[data-mission]').forEach((b) => b.addEventListener('click', () => say(CR.claimMission(b.dataset.mission) ? '미션 보상을 받았어요' : '')));
+    const ca = $('btnClaimAll'); if (ca) ca.addEventListener('click', () => {
+      const r = CR.claimAll();
+      say(r.count ? `보상 ${r.count}개를 받았어요: +${r.coins}c${r.tokens ? ` · +${r.tokens}🎟` : ''}${r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps[r.levelUps.length - 1]}` : ''}` : '');
+    });
   }
 
   // ── 출석 ─────────────────────────────────────────
