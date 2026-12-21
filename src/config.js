@@ -65,20 +65,23 @@ BB.CONFIG = {
   //   가까우면 퍼펙트가 아니어도 잘 들어가게" → 초록 띠는 적당히, 대신 노랑·빨강 성공률을 거리별로
   perfectHalf: 0.06,     // 골밑 근처 초록 띠 반폭 (게이지 0.72초 기준 약 86ms 창)
   perfectHalfFar: 0.035, // 먼 거리(perfectFarDist 이상) 초록 띠 반폭 (약 50ms 창) — 사이는 거리 비례
-  perfectSafeDist: 5.4,  // 이 거리까지는 초록이면 반드시 성공(3점 라인 바로 바깥까지)
-  perfectFarDist: 8.0,   // 이 거리 이상: 초록 성공률이 perfectProbFar로 떨어짐(하프코트 ≈ 4.7m, 반대편 ≈ 9m)
-  perfectProbFar: 0.35,
-  // 초록을 벗어났을 때 성공 확률 (성공 여부를 먼저 정하고 궤적을 맞춤)
-  // 거리별: nearDist 이하에서는 Near 값, perfectFarDist 이상에서는 Far 값, 사이는 거리 비례
-  nearDist: 1.5,
+  perfectFarDist: 8.0,   // 이 거리 이상에서 초록 띠가 가장 좁음
+  // 타이밍 등급 (성공 여부를 먼저 정하고 궤적을 맞춤). 등급별 성공률은 아래 야투율 표(fg…)
   goodBandMul: 2.2,      // 초록 반폭의 2.2배 안(초록 바로 옆 노랑)
-  goodProbNear: 0.85, goodProbFar: 0.12,
-  okBandMul: 3.6,        // 3.6배 안(노랑 바깥쪽)
-  okProbNear: 0.55, okProbFar: 0.02,
-  badProbNear: 0.25,     // 그 밖(빨강): 골밑에서만 조금 들어가고
-  badZeroDist: 3.5,      //   이 거리부터는 0
-  contestPerfect: 0.15,  // 수비가 1m 안에 붙어 있을 때 성공률 감소 (초록)
-  contestOther: 0.35,    //                                    (초록 밖)
+  okBandMul: 3.6,        // 3.6배 안(노랑 바깥쪽), 그 밖은 빨강
+  // ── 야투율 [사용자 요청 2026-12-21] "농구 실제 비율 고려, 실제보다는 좀 더 잘 들어가게" ──
+  //  NBA 기록(오픈 3점 약 38%, 바짝 붙은 3점 약 30%, 골밑 마무리 60~70%대)의 '위치별 순서와 차이'를 따르되,
+  //  타이밍 실력이 크게 작용하게: 초록=잘 던지는 선수의 오픈 슛, 초록 옆 노랑≈리그 평균보다 조금 위
+  //  게임 거리 → 실제 거리는 약 ×1.37 (게임 3점 라인 5.3m ≈ 실제 7.24m)
+  fgDist:    [1.4,  2.4,  5.3,  6.3,  8.0,  11.0], // 림에서 거리: 골밑 끝 · 페인트 끝 · 3점 라인 · 먼 3점 · 하프코트 너머
+  fgPerfect: [0.96, 0.9,  0.8,  0.7,  0.48, 0.12],
+  fgGood:    [0.78, 0.62, 0.5,  0.42, 0.24, 0.04],
+  fgOk:      [0.52, 0.4,  0.3,  0.2,  0.09, 0.01],
+  fgBad:     [0.25, 0.12, 0.05, 0.02, 0.01, 0],
+  paintDist: 2.4,        // 야투 기록에서 '골밑'으로 세는 거리
+  contestNear: 1.0, contestNearMul: 0.85, // 수비가 1m 안: ×0.85
+  contestTight: 0.55, contestTightMul: 0.75, //    0.55m 안(바짝): ×0.75 (실제 오픈 38% → 붙으면 30%와 비슷한 비율)
+  fadeProbMul: 0.92,     // 페이더웨이는 조금 덜 들어감(견제 무시 대신)
   boardBounce: 0.5,      // 백보드 반발
   // 뱅크슛: 들어가기로 정해진 중거리 슛 중 일부는 백보드에 맞고 들어간다 [사용자 요청 2026-12-21]
   bankMin: 1.2, bankMax: 4.6, // 이 거리(m) 사이에서
@@ -105,11 +108,11 @@ BB.CONFIG = {
   // 더블 클러치: 덩크하러 뛰어오르는 중 ↓ → 공을 허리 아래로 내렸다가 반대 손 레이업(공중에서 공 위치를 바꿔 블록을 피함)
   clutchTime: 0.24,      //   공을 내렸다가 올려 놓기까지
   clutchFlight: 0.5,     //   레이업 비행시간
-  clutchProb: 0.76,
+  clutchProb: 0.68,      //   (실제 레이업 성공률 수준보다 조금 높게)
   // 유로 스텝: 골대 쪽 대시 중 ↓ → 한쪽으로 디뎠다가 반대쪽으로 두 번째 스텝(수비를 비켜 감)
   euroTime: 0.3, euroSpeed: 1.05, euroRange: 1.7, euroChance: 0.6, euroTrip: 0.5, euroBuff: 0.9,
   // 플로터(티어드롭): 골대로 달리며 X, 림에서 dunkRange~floaterMax → 높이 띄워 블록 손 위로(블록 불가)
-  floaterMax: 3.4, floaterTime: 1.0, floaterProbNear: 0.78, floaterProbFar: 0.55,
+  floaterMax: 3.4, floaterTime: 1.0, floaterProbNear: 0.64, floaterProbFar: 0.48, // 실제 플로터 약 45%보다 조금 높게
   // 페이더웨이: 골대 반대쪽 방향키 + ↑ → 뒤로 물러나며 점프슛(수비 견제 무시, 초록 띠는 좁아짐)
   fadeVx: 2.2, fadeGreenMul: 0.8,
   // 뱅크슛 조준: 점프슛을 놓는 순간 ↓를 누르고 있으면 백보드를 노림(bankMin~bankMax, 초록 밖 성공률 +)

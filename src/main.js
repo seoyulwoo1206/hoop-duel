@@ -286,6 +286,12 @@ window.BB = window.BB || {};
     { const done = BB.Train.load(); for (const [id, cats] of [['trainSub', ['basic', 'move']], ['shotSub', ['shot']]]) { const L = BB.Train.LESSONS.filter((l) => cats.indexOf(l.cat) >= 0), n = L.filter((l) => done[l.id]).length; if (n) $(id).textContent = n >= L.length ? '모두 완료! 언제든 다시 연습' : `${n}/${L.length} 완료 · 다음: ${L.find((l) => !done[l.id]).name}`; } }
     $('careerSub').textContent = d.stats.games ? `이어하기 · Lv ${d.level} · 별 ${stars} · ${CR.rankInfo(d.rank).label}` : '도장깨기 · 랭크 리그 · 매일 미션';
   }
+  // 야투 기록 표: 양쪽 선수의 골밑·미들·3점 성공/시도와 전체 야투율
+  function fgHTML(s) {
+    const cell = (m, a) => (a ? `${m}/${a}` : '-');
+    const row = (t) => { const f = s.fg[t], m = f[1] + f[3] + f[5], a = f[0] + f[2] + f[4]; return `<tr><td>${esc((app.view && app.view.names && app.view.names[t]) || (t ? '상대' : '나'))}</td><td><b>${a ? Math.round(m / a * 100) + '%' : '-'}</b> <span class="dim">${m}/${a}</span></td><td>${cell(f[1], f[0])}</td><td>${cell(f[3], f[2])}</td><td>${cell(f[5], f[4])}</td></tr>`; };
+    return `<div class="fgbox"><table><tr><th></th><th>야투율</th><th>골밑</th><th>미들</th><th>3점</th></tr>${row(0)}${row(1)}</table></div>`;
+  }
   function showResult() {
     if (app.screen === 'result') return;
     app.screen = 'result';
@@ -322,6 +328,7 @@ window.BB = window.BB || {};
       btns.again.textContent = '다시 하기 (Enter)'; btns.menu.textContent = '나가기 (Esc)';
     }
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
+    if (app.mode !== 'train' && s.fg) detail.innerHTML += fgHTML(s);
     if (learned) detail.innerHTML += `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`;
     app.hl = buildHighlights();
     $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
@@ -650,7 +657,7 @@ window.BB = window.BB || {};
   const TUNE = [
     ['runSpeed', '달리기 속도', 1.5, 7, 0.1], ['jumpV', '점프 초속', 4, 10, 0.1], ['gravity', '중력', 6, 30, 0.2],
     ['gaugeFill', '게이지 차는 시간(초)', 0.25, 1.5, 0.05], ['greenCenter', '초록 띠 위치', 0.3, 0.95, 0.01], ['perfectHalf', '초록 띠 반폭', 0.02, 0.2, 0.005],
-    ['goodProbNear', '초록 옆 성공률(가까이)', 0, 1, 0.05], ['goodProbFar', '초록 옆 성공률(멀리)', 0, 1, 0.05], ['okProbNear', '노랑 성공률(가까이)', 0, 1, 0.05],
+    ['contestNearMul', '수비 1m 안 성공률 배율', 0.3, 1, 0.05], ['contestTightMul', '바짝 붙은 수비 배율', 0.3, 1, 0.05], ['fadeProbMul', '페이더웨이 배율', 0.5, 1, 0.02],
     ['threeDist', '3점 거리(m)', 1.5, 7, 0.05], ['dunkRange', '덩크 거리(m)', 0.6, 3, 0.05], ['dashSpeed', '대시 속도', 3, 14, 0.25],
     ['stealRange', '스틸 거리(m)', 0.4, 1.6, 0.05], ['stealFront', '스틸 성공률(정면)', 0.1, 1, 0.05], ['stunTime', '스틸 당한 경직(초)', 0, 1.5, 0.05],
   ];

@@ -1,16 +1,44 @@
-// 패치 공고: 업데이트 뒤 첫 화면에서 한 번 띄우고, 첫 화면의 '📢 패치 노트' 버튼으로 다시 볼 수 있다.
-// [사용자 요청 2026-12-21] "밸런스 패치 공고해 줘"
+// 업데이트 소식(뉴스): 새 소식이 있으면 첫 화면에서 한 번 자동으로 띄우고, 첫 화면의 '📰 업데이트 소식' 버튼으로 언제든 다시 본다.
+// [사용자 요청 2026-12-21] "밸런스 패치 공고해 줘", "항상 크게 패치를 하면 공고를 올려 줘", "업데이트 소식 전하는 창, 뉴스처럼"
+//  → 새 패치는 NEWS 맨 앞에 추가한다(맨 앞 id가 바뀌면 다시 자동으로 뜸).
 window.BB = window.BB || {};
 (function () {
   const C = BB.CONFIG;
-  const NOTES = [
+  const pc = (v) => Math.round(v * 100) + '%';
+  const NEWS = [
     {
-      id: '2026-12-21', title: '12월 21일 밸런스 패치', sub: '새 기술 5개 · 슛 교실 · 대시·자석 손 너프 · AI 수비 수정',
+      id: '2026-12-21c', date: '12월 21일', tag: '밸런스', title: '실제 농구 야투율 반영',
+      sub: '위치·동작·수비 거리에 따라 슛 성공률이 달라져요 · 결과 화면에 야투 기록',
+      sections: [
+        { h: '🏀 위치별 성공률', note: 'NBA 기록(오픈 3점 약 38%, 바짝 붙은 수비 앞 약 30%, 골밑 마무리 60~70%대)의 순서와 차이를 따르되, 게임이라 실제보다 잘 들어가게 맞췄어요.',
+          table: { head: ['위치', '초록', '노랑(초록 옆)', '노랑(바깥)', '빨강'], rows: [
+            ['골밑 (덩크 거리 끝)', 0], ['페인트 끝', 1], ['3점 라인', 2], ['먼 3점', 3], ['하프코트 근처', 4],
+          ].map(([n, k]) => [n, pc(C.fgPerfect[k]), pc(C.fgGood[k]), pc(C.fgOk[k]), pc(C.fgBad[k])]) } },
+        { h: '🛡️ 수비 거리', items: [
+          ['수비 1m 안', `성공률 ×${C.contestNearMul}`],
+          ['바짝 붙음 (0.55m 안)', `성공률 ×${C.contestTightMul}`],
+          ['견제 무시', '페이더웨이 · 펌프 페이크 직후 · 유로 스텝 직후 · 불꽃 손 · 응원 메가폰'],
+        ] },
+        { h: '🤸 동작별', items: [
+          ['덩크 · 앨리웁', '그대로 확실해요(대신 블록이 변수)'],
+          ['더블 클러치', `${pc(C.clutchProb)} (76%에서 조정)`],
+          ['플로터', `${pc(C.floaterProbFar)}~${pc(C.floaterProbNear)} (55~78%에서 조정)`],
+          ['페이더웨이', `같은 위치 점프슛의 ×${C.fadeProbMul}, 견제 무시`],
+          ['불꽃 손 · 조준경 · 클러치 카드', '예전처럼 초록이면 무조건 성공'],
+        ] },
+        { h: '📊 새 기능', items: [
+          ['야투 기록', '경기가 끝나면 결과 화면에 양쪽 선수의 골밑 · 미들 · 3점 성공/시도와 야투율이 나와요.'],
+        ] },
+      ],
+    },
+    {
+      id: '2026-12-21b', date: '12월 21일', tag: '새 기술', title: '새 기술 5개 · 밸런스 패치',
+      sub: '새 기술 5개 · 슛 교실 · 대시·자석 손 너프 · AI 수비 수정',
       sections: [
         { h: '🆕 새 기술', items: [
-          ['🔄 더블 클러치', '덩크 점프 중 ↓ → 공을 허리 아래로 내렸다가 반대 손 레이업. 레이업은 블록할 수 없고 약 76% 들어가요.'],
+          ['🔄 더블 클러치', '덩크 점프 중 ↓ → 공을 허리 아래로 내렸다가 반대 손 레이업. 레이업은 블록할 수 없어요.'],
           ['🐍 유로 스텝', '골대 쪽으로 대시하다가 ↓ → 두 걸음으로 비켜 가요. 앞을 막은 수비가 60% 확률로 휘청, 0.9초 동안 슛 견제 무시.'],
-          ['🪶 플로터', '골대로 달리면서 X (림에서 1.4~3.4m) → 공을 높이 띄워 블록 손 위로. 블록 불가, 거리별 55~78%.'],
+          ['🪶 플로터', '골대로 달리면서 X (림에서 1.4~3.4m) → 공을 높이 띄워 블록 손 위로. 블록 불가.'],
           ['↩️ 페이더웨이', '골대 반대쪽 방향키를 누른 채 ↑ → 뒤로 물러나며 점프슛. 수비 견제 무시, 대신 초록 칸이 20% 좁아요.'],
           ['🪞 뱅크슛 조준', '점프슛을 뗄 때 ↓를 누르고 있으면 백보드를 노려요(림에서 1.2~4.6m). 초록 밖이어도 +12%, 들어가면 반드시 백보드를 맞고 쏙.'],
         ] },
@@ -26,21 +54,62 @@ window.BB = window.BB || {};
         ] },
       ],
     },
+    {
+      id: '2026-12-21a', date: '12월 21일', tag: '새 기술', title: '셀프 앨리웁 추가',
+      sub: '공을 들고 골대로 대시하는 중 ↑',
+      sections: [{ h: '🙌 셀프 앨리웁', items: [
+        ['쓰는 법', '공을 들고 골대 쪽으로 대시하다가 림에서 1.4~4m 거리에서 ↑'],
+        ['동작', '공을 림 위로 띄우고 뛰어올라 공중에서 잡아 내리꽂아요(덩크 2점). 공이 올라가는 동안 수비가 같이 뛰면 막혀요.'],
+      ] }],
+    },
+    {
+      id: '2026-12-21w', date: '12월 21일', tag: '커리어', title: '주간 순위 · 미션 보상 모두 받기',
+      sub: '가상 선수 29명과 겨루는 주간 리그',
+      sections: [{ h: '🏆 커리어', items: [
+        ['주간 순위', '이번 주 도장·랭크 경기 포인트로 가상 선수 29명과 순위 경쟁. 월요일 0시 마감, 순위에 따라 코인·토큰 보상.'],
+        ['보상 모두 받기', '미션 탭 맨 위 버튼 하나로 받을 수 있는 보상을 한 번에.'],
+        ['미션 정리', '조건을 채울 수 없는 목표·미션은 뽑히지 않아요. 특수기 득점은 "특수기 쓰고 6초 안에 득점"으로.'],
+      ] }],
+    },
+    {
+      id: '2026-12-21s', date: '12월 21일', tag: '경기', title: '뱅크슛 · 공중 특수기 · 3점 라인 이동',
+      sub: '끊김 해결도 함께',
+      sections: [{ h: '🏀 경기', items: [
+        ['뱅크슛', '들어가는 중거리 슛 일부가 백보드를 맞고 들어가요.'],
+        ['공중 특수기', '점프 중·슛 게이지를 모으는 중에도 Z로 특수기를 쓸 수 있어요.'],
+        ['3점 라인', '골대에서 더 멀리. 두 골대의 3점 라인이 코트 가운데에서 교차해요.'],
+        ['끊김 해결', '3D 선수 화면과 화면 해상도 자동 조절 때문에 생기던 끊김을 고쳤어요.'],
+      ] }],
+    },
   ];
   const KEY = 'hd_patch_seen';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function html(n) {
-    return `<div class="pn-head"><div class="pn-badge">📢 패치 공고</div><div class="pn-title">${esc(n.title)}</div><div class="pn-sub">${esc(n.sub)}</div></div>` +
-      n.sections.map((s) => `<div class="pn-sec"><h3>${esc(s.h)}</h3>${s.items.map(([a, b]) => `<div class="pn-item"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}</div>`).join('');
+  let openId = NEWS[0].id;
+  function article(n) {
+    return n.sections.map((s) => `<div class="pn-sec"><h3>${esc(s.h)}</h3>` +
+      (s.note ? `<div class="pn-note">${esc(s.note)}</div>` : '') +
+      (s.table ? `<table class="pn-tab"><tr>${s.table.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${s.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '') +
+      (s.items || []).map(([a, b]) => `<div class="pn-item"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('') + '</div>').join('');
   }
+  function render() {
+    const seen = lastSeen();
+    document.getElementById('pnBody').innerHTML = `<div class="pn-head"><div class="pn-title">📰 업데이트 소식</div><div class="pn-sub">후프 듀얼의 새 기능과 밸런스 변경을 알려 드려요</div></div>` +
+      NEWS.map((n, k) => {
+        const on = n.id === openId, isNew = seen !== null && NEWS.findIndex((q) => q.id === seen) > k || seen === null && k === 0;
+        return `<div class="pn-card${on ? ' on' : ''}" data-news="${n.id}"><div class="pn-row"><span class="pn-date">${esc(n.date)}</span><span class="pn-tag">${esc(n.tag)}</span>${isNew ? '<span class="pn-new">NEW</span>' : ''}<b>${esc(n.title)}</b><span class="pn-more">${on ? '▲' : '▼'}</span></div><div class="pn-s">${esc(n.sub)}</div>${on ? `<div class="pn-art">${article(n)}</div>` : ''}</div>`;
+      }).join('');
+    document.querySelectorAll('[data-news]').forEach((el) => el.querySelector('.pn-row').addEventListener('click', () => { openId = openId === el.dataset.news ? '' : el.dataset.news; render(); }));
+  }
+  function lastSeen() { try { const v = localStorage.getItem(KEY); return v === '2026-12-21' ? '2026-12-21b' : v; } catch (e) { return NEWS[0].id; } } // (첫 공고의 옛 id)
   function show() {
     const el = document.getElementById('patchNote'); if (!el) return;
-    document.getElementById('pnBody').innerHTML = html(NOTES[0]);
+    openId = NEWS[0].id; render();
     el.classList.remove('hidden');
-    try { localStorage.setItem(KEY, NOTES[0].id); } catch (e) { /* 저장 불가 */ }
+    document.getElementById('pnBody').scrollTop = 0;
+    try { localStorage.setItem(KEY, NEWS[0].id); } catch (e) { /* 저장 불가 */ }
   }
   function hide() { const el = document.getElementById('patchNote'); if (el) el.classList.add('hidden'); }
   function isOpen() { const el = document.getElementById('patchNote'); return !!el && !el.classList.contains('hidden'); }
-  function unseen() { try { return localStorage.getItem(KEY) !== NOTES[0].id; } catch (e) { return false; } }
-  BB.Patch = { NOTES, show, hide, isOpen, unseen };
+  function unseen() { return lastSeen() !== NEWS[0].id; }
+  BB.Patch = { NEWS, show, hide, isOpen, unseen };
 })();

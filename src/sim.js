@@ -101,6 +101,7 @@ window.BB = window.BB || {};
       ball: { x: C.courtW / 2, y: 1.2, vx: 0, vy: 0, holder: -1, state: 'dead', shooter: -1, value: 2,
               flightT: 0, touched: false, lock: [0, 0], superShot: false, lastShot: null, magnet: -1, sure: false, behind: false, noScore: false, rainbow: false },
       events: [],
+      fg: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
       lastShotInfo: null,
     };
     placeTipoff(s);
@@ -142,17 +143,28 @@ window.BB = window.BB || {};
 
   function giveBall(s, i) {
     const b = s.ball, p = s.players[i];
-    b.holder = i; b.state = 'held'; b.touchKind = ''; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
+    b.holder = i; b.state = 'held'; b.touchKind = ''; b.fgZone = -1; b.shooter = -1; b.touched = false; b.superShot = false; b.rainbow = false; b.behind = false; b.noScore = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
     p.xoverT = 0;
     const hp = heldBallPos(s, p); b.x = hp.x; b.y = hp.y; b.vx = 0; b.vy = 0;
   }
 
   function looseBall(s, vx, vy, lockIdx) {
     const b = s.ball;
-    b.holder = -1; b.state = 'loose'; b.touchKind = ''; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
+    b.holder = -1; b.state = 'loose'; b.touchKind = ''; b.fgZone = -1; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
     if (lockIdx >= 0) b.lock[lockIdx] = Math.round(C.pickupLock / C.dt);
   }
 
+  // 거리별 성공률 표 보간
+  function fgAt(tab, dist) {
+    const D = C.fgDist;
+    if (dist <= D[0]) return tab[0];
+    for (let k = 1; k < D.length; k++) if (dist <= D[k]) { const u = (dist - D[k - 1]) / (D[k] - D[k - 1]); return tab[k - 1] + (tab[k] - tab[k - 1]) * u; }
+    return tab[tab.length - 1];
+  }
+  // 야투 기록(결과 화면): 팀마다 [골밑 시도, 성공, 미들 시도, 성공, 3점 시도, 성공]
+  //  (덩크하러 뛴 순간 시도로 세서 블록당한 덩크도 실패로 남김. 같은 공으로 동작을 바꾸면(덩크→슛, 덩크→더블 클러치) 시도를 옮김)
+  function fgAtt(s, i, zone) { if (!s.fg) s.fg = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; const b = s.ball; if (b.fgZone >= 0 && b.fgBy === i) s.fg[i][b.fgZone * 2]--; s.fg[i][zone * 2]++; b.fgZone = zone; b.fgBy = i; }
+  const zoneOf = (dist, three) => (three ? 2 : dist <= C.paintDist ? 0 : 1);
   // ── 슛 발사 ────────────────────────────────────────
   function releaseShot(s, i, kind) {
     const p = s.players[i], b = s.ball, opp = s.players[1 - i];
@@ -166,23 +178,25 @@ window.BB = window.BB || {};
     const perfect = (p.greenHalf || C.perfectHalf) * (0.85 + 0.15 * p.stats.shot);
     const ad = Math.abs(d);
     let grade, prob;
-    // 초록이어도 멀수록 확실하지 않다: 3점 원 근처까지는 100%, 하프코트 쪽으로 갈수록 떨어짐
+    // [사용자 요청 2026-12-21] "농구 실제 비율(야투율) 고려, 게임이니까 실제보다 조금 더 잘 들어가게"
+    //  → 위치(거리)별 성공률 표(C.fgDist·fgPerfect…)를 타이밍 등급마다 따로 두고 거리로 보간. 수비 거리에 따라 견제
+    //  불꽃 손·조준경·클러치(능력)는 예전처럼 '초록이면 무조건 성공'
     const onFire = p.fireT > 0, scoped = p.scopeOn;
     p.scopeOn = false;
-    const farK = onFire || scoped || (has(p, 'clutch') && s.clock <= 15 && !s.overtime) ? 0 : clamp((dist - C.perfectSafeDist) / (C.perfectFarDist - C.perfectSafeDist), 0, 1);
-    // 퍼펙트가 아니어도 가까울수록 잘 들어간다: near(≤nearDist) 값에서 far(≥perfectFarDist) 값으로 거리 비례
-    const nearK = 1 - clamp((dist - C.nearDist) / (C.perfectFarDist - C.nearDist), 0, 1);
-    const byDist = (near, far) => far + (near - far) * nearK;
-    if (ad <= perfect) { grade = 'perfect'; prob = 1 - (1 - C.perfectProbFar) * farK; }
-    else if (ad <= perfect * C.goodBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.goodProbNear, C.goodProbFar); }
-    else if (ad <= perfect * C.okBandMul) { grade = d < 0 ? 'early' : 'late'; prob = byDist(C.okProbNear, C.okProbFar); }
-    else { grade = d < 0 ? 'early' : 'late'; prob = C.badProbNear * (1 - clamp((dist - C.nearDist) / (C.badZeroDist - C.nearDist), 0, 1)); }
+    const sureGreen = onFire || scoped || (has(p, 'clutch') && s.clock <= 15 && !s.overtime);
+    if (ad <= perfect) { grade = 'perfect'; prob = sureGreen ? 1 : fgAt(C.fgPerfect, dist); }
+    else if (ad <= perfect * C.goodBandMul) { grade = d < 0 ? 'early' : 'late'; prob = fgAt(C.fgGood, dist); }
+    else if (ad <= perfect * C.okBandMul) { grade = d < 0 ? 'early' : 'late'; prob = fgAt(C.fgOk, dist); }
+    else { grade = d < 0 ? 'early' : 'late'; prob = fgAt(C.fgBad, dist); }
+    if (p.fade) prob *= C.fadeProbMul; // 페이더웨이: 몸이 뒤로 빠져 조금 덜 들어감(대신 견제 무시)
     if (grade !== 'perfect' && p.hopeT > 0) prob = Math.min(1, prob + 0.15); // 응원 메가폰
     // 뱅크슛 조준(↓를 누른 채 슛): 백보드를 쓰면 초록 밖이어도 조금 더 잘 들어간다
     const bankOK = p.bankAim && dist >= C.bankMin && dist <= C.bankMax;
     if (bankOK && grade !== 'perfect') prob = Math.min(1, prob + C.bankAimBonus);
-    const contested = Math.abs(opp.x - p.x) < 1.0 && !(p.fakeBuff > 0) && !onFire && !(p.hopeT > 0) && !p.fade; // 페이더웨이: 뒤로 물러나며 쏴서 견제를 받지 않음
-    if (contested) prob *= grade === 'perfect' ? 1 - C.contestPerfect : 1 - C.contestOther;
+    // 수비 견제: 실제 기록처럼 수비가 가까울수록 떨어짐(공중에 뜬 수비·블록 시도는 따로)
+    const gapO = Math.abs(opp.x - p.x);
+    const contested = gapO < C.contestNear && !(p.fakeBuff > 0) && !onFire && !(p.hopeT > 0) && !p.fade; // 페이더웨이: 뒤로 물러나며 쏴서 견제를 받지 않음
+    if (contested && !(sureGreen && grade === 'perfect')) prob *= gapO < C.contestTight ? C.contestTightMul : C.contestNearMul;
     prob = Math.min(1, prob * p.stats.shot);
     const make = rand(s) < prob;
     let offset;
@@ -211,6 +225,7 @@ window.BB = window.BB || {};
       b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
     }
     b.value = p.chargeFrom3 ? 3 : 2;
+    fgAtt(s, i, zoneOf(dist, b.value === 3));
     b.lock[i] = Math.round(0.25 / C.dt);
     p.charging = 0; p.act = p.onGround ? 'idle' : p.act;
     s.lastShotInfo = { team: p.team, marker: m, grade, offset, dist, value: b.value, prob, make, kind: (kind === 2 ? '제자리' : p.fade ? '페이더웨이' : '점프') + (bank ? '·뱅크' : '') };
@@ -231,6 +246,7 @@ window.BB = window.BB || {};
     b.dunk = false; b.superShot = false; b.noScore = !make; b.sure = make; b.rimHits = 0; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
     b.x = hp.x; b.y = hp.y; b.vx = (tx - b.x) / T; b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
     b.value = 2; b.lock[i] = Math.round(0.25 / C.dt); b.touchKind = kind;
+    fgAtt(s, i, zoneOf(dist, false));
     p.charging = 0; p.dunk = false;
     s.lastShotInfo = { team: p.team, marker: 0, grade: kind, offset, dist, value: 2, prob, make, kind: kind === 'clutch' ? '더블 클러치' : '플로터' };
     b.floater = true; // 레이업 계열은 블록 손 위·옆으로 피해 가므로 날아가는 동안 블록되지 않음
@@ -262,7 +278,7 @@ window.BB = window.BB || {};
     p.facing = dir;
     p.vy = vy; p.onGround = false;
     p.vx = (rx - dir * 0.3 - p.x) / tApex;
-    p.dunk = true; p.dunkT = 0; p.act = 'dunk';
+    p.dunk = true; p.dunkT = 0; p.act = 'dunk'; fgAtt(s, i, 0);
     p.charging = 1; p.chargeT = 0; p.marker = 0; p.chargeFrom3 = false; p.greenHalf = C.perfectHalf;
     emit(s, 'jump', { who: i, dunk: true });
   }
@@ -281,6 +297,7 @@ window.BB = window.BB || {};
     b.noScore = true; b.sure = false; b.rimHits = 0; b.bank = -1; b.banked = false; b.value = 2; b.oop = i; b.alley = false; b.rainbow = false; b.magnet = -1;
     b.x = hp.x; b.y = hp.y;
     b.vx = (cx - b.x) / tA; b.vy = (cy - b.y) / tA + 0.5 * C.ballGravity * tA;
+    b.fgZone = -1; fgAtt(s, i, 0);
     b.lock[i] = Math.round((tA + 0.4) / C.dt); // 일반 줍기는 막고, 잡기는 아래 앨리웁 판정으로
     s.lastShotInfo = { team: p.team, marker: 0, grade: 'oop', offset: 0, dist: Math.abs(rx - p.x), value: 2, prob: 1, make: true, kind: '앨리웁' };
     emit(s, 'jump', { who: i, dunk: true }); emit(s, 'oopToss', { who: i });
@@ -296,6 +313,7 @@ window.BB = window.BB || {};
     p.vx = (rx - dir * 0.3 - p.x) / T;
     p.vy = (targetY - p.y) / T + 0.5 * C.gravity * T;
     p.charging = 0;
+    if (s.ball.holder === i) fgAtt(s, i, 0);
   }
 
   function startSuper(s, i) {
@@ -314,7 +332,7 @@ window.BB = window.BB || {};
       b.dunk = false; b.superShot = true; b.rainbow = true; b.noScore = false; b.sure = true;
       b.x = p.x + p.facing * 0.18; b.y = p.y + C.playerH + 0.12;
       b.vx = (rx - b.x) / T; b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
-      b.value = 3; b.lock[i] = Math.round(0.4 / C.dt);
+      b.value = 3; b.lock[i] = Math.round(0.4 / C.dt); fgAtt(s, i, 2);
       if (p.onGround) { p.vy = C.jumpV * p.stats.jump; p.onGround = false; }
       p.act = 'jump';
       s.lastShotInfo = { team: p.team, marker: 1, grade: 'perfect', offset: 0, dist: Math.abs(rx - p.x), value: 3, prob: 1, make: true, kind: '무지개' };
@@ -658,7 +676,7 @@ window.BB = window.BB || {};
         const hx = p.x + p.facing * 0.15, hy = p.y + C.playerH + C.handReach * 0.7;
         if (p.vy <= 2.2 && Math.hypot(b.x - hx, b.y - hy) < C.oopCatchR) {
           p.oop = false; b.oop = -1;
-          giveBall(s, i); b.alley = true;
+          giveBall(s, i); b.alley = true; b.fgZone = 0; b.fgBy = i; // (시도는 공을 띄울 때 이미 셈)
           slamDunk(s, i, false);
           emit(s, 'alley', { who: i });
         }
@@ -794,6 +812,8 @@ window.BB = window.BB || {};
     const team = hoop === 1 ? 0 : 1; // 오른쪽(1) 골대에 넣으면 0팀 득점
     const pts = b.dunk ? 2 : b.value;
     s.score[team] += pts;
+    if (!(b.fgZone >= 0 && b.fgBy === team)) fgAtt(s, team, b.value === 3 ? 2 : 0); // 튕긴 공이 들어간 경우(팁인) 등: 골밑 시도·성공으로
+    s.fg[team][b.fgZone * 2 + 1]++;
     const scorer = s.players[team];
     gainSuper(scorer, b.dunk ? C.superPerDunk : C.superPerScore);
     // [사용자 피드백 2026-12-21] 자석 손·얼음 땡·불꽃 손·회오리는 특수기 자체로 득점하지 않아 '특수기로 득점' 목표를 못 했다
@@ -832,6 +852,7 @@ window.BB = window.BB || {};
           p.facing = Math.sign(rx - p.x) || towardTarget(p.team);
           p.dunk = true; p.dunkT = 0; p.charging = 1; p.chargeT = 0; p.marker = 0; p.chargeFrom3 = false; p.greenHalf = C.perfectHalf;
           p.act = 'dunk'; p.vx = (rx - p.facing * 0.3 - p.x) / 0.2; p.vy = Math.max(p.vy, 1.6);
+          fgAtt(s, best, 0);
           emit(s, 'putback', { who: best });
         }
       }

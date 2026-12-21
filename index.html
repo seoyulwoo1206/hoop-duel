@@ -104,7 +104,13 @@
   .card.home { width:min(760px,92%); }
   .pnbtn { margin-top:6px; font-size:13px; padding:5px 12px; } .pnbtn .new { color:#ff5d5d; font-weight:900; margin-left:4px; }
   #patchNote { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; background:rgba(4,4,16,0.6); backdrop-filter:blur(3px); }
-  #patchNote .card { width:min(680px,92%); text-align:left; padding:16px 22px; }
+  #patchNote .card { width:min(720px,92%); text-align:left; padding:16px 22px; }
+  .pn-card { border:2px solid rgba(201,207,245,0.35); border-radius:14px; padding:8px 12px; margin:8px 0; background:rgba(10,12,40,0.5); } .pn-card.on { border-color:var(--gold); background:rgba(30,30,80,0.7); }
+  .pn-row { display:flex; align-items:center; gap:8px; cursor:pointer; } .pn-row b { font-size:16px; flex:1; } .pn-more { opacity:0.7; font-size:12px; }
+  .pn-date { font-size:12px; opacity:0.75; } .pn-tag { font-size:11px; font-weight:900; background:#2f6fb0; border-radius:999px; padding:1px 8px; } .pn-new { font-size:11px; font-weight:900; background:#ff5d5d; border-radius:999px; padding:1px 8px; }
+  .pn-s { font-size:12.5px; opacity:0.8; margin-top:2px; } .pn-note { font-size:12.5px; opacity:0.85; margin-bottom:6px; line-height:1.45; }
+  .pn-tab { border-collapse:collapse; width:100%; font-size:13px; margin:4px 0 6px; } .pn-tab th, .pn-tab td { border:1px solid rgba(201,207,245,0.25); padding:3px 6px; text-align:center; } .pn-tab th { background:rgba(255,210,63,0.15); } .pn-tab td:first-child { text-align:left; }
+  .fgbox { font-size:12.5px; margin:6px 0 4px; } .fgbox table { border-collapse:collapse; margin:0 auto; } .fgbox th, .fgbox td { padding:2px 8px; border-bottom:1px solid rgba(201,207,245,0.2); } .fgbox th { opacity:0.75; font-weight:700; }
   .pn-head { text-align:center; margin-bottom:8px; } .pn-badge { display:inline-block; background:#ff5d5d; color:#fff; font-weight:900; border-radius:999px; padding:2px 12px; font-size:13px; }
   .pn-title { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:30px; color:var(--gold); margin-top:4px; } .pn-sub { font-size:13px; opacity:0.85; }
   .pn-sec h3 { margin:12px 0 4px; font-size:17px; border-bottom:1px solid rgba(201,207,245,0.3); padding-bottom:3px; }
@@ -330,7 +336,7 @@
         <tr><td>골대로 대시 중 ↓</td><td>유로 스텝</td><td>골대로 달리며 X</td><td>플로터 <span class="dim">(1.4~3.4m)</span></td></tr>
         <tr><td>골대 반대 방향키 + ↑</td><td>페이더웨이</td><td>슛 뗄 때 ↓ 누르고</td><td>뱅크슛 조준</td></tr>
       </table>
-      <button id="btnPatch" class="pnbtn">📢 패치 노트<span class="new" id="pnNew"></span></button>
+      <button id="btnPatch" class="pnbtn">📰 업데이트 소식<span class="new" id="pnNew"></span></button>
     </div>
   </div>
 
@@ -496,21 +502,21 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=45"></script>
-<script src="src/sim.js?v=45"></script>
-<script src="src/ai.js?v=45"></script>
-<script src="src/career.js?v=45"></script>
-<script src="src/netcode.js?v=45"></script>
-<script src="src/online.js?v=45"></script>
-<script src="src/input.js?v=45"></script>
-<script src="src/audio.js?v=45"></script>
-<script src="src/render.js?v=45"></script>
-<script src="src/train.js?v=45"></script>
-<script src="src/patchnotes.js?v=45"></script>
-<script src="src/screens.js?v=45"></script>
-<script src="src/careerui.js?v=45"></script>
-<script src="src/story.js?v=45"></script>
-<script src="src/dev.js?v=45"></script>
+<script src="src/config.js?v=46"></script>
+<script src="src/sim.js?v=46"></script>
+<script src="src/ai.js?v=46"></script>
+<script src="src/career.js?v=46"></script>
+<script src="src/netcode.js?v=46"></script>
+<script src="src/online.js?v=46"></script>
+<script src="src/input.js?v=46"></script>
+<script src="src/audio.js?v=46"></script>
+<script src="src/render.js?v=46"></script>
+<script src="src/train.js?v=46"></script>
+<script src="src/patchnotes.js?v=46"></script>
+<script src="src/screens.js?v=46"></script>
+<script src="src/careerui.js?v=46"></script>
+<script src="src/story.js?v=46"></script>
+<script src="src/dev.js?v=46"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -521,6 +527,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=45"></script>
+<script src="src/main.js?v=46"></script>
 </body>
 </html>
