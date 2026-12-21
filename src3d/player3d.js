@@ -348,7 +348,7 @@ function toonOf(m, hair) {
   t.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition); float rf = 1.0 - max(dot(normal, vd), 0.0); float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += diffuseColor.rgb * (0.03 + 0.22 * (1.0 - smoothstep(0.08, 0.45, lum)) + smoothstep(0.55, 0.8, rf) * 0.22) + vec3(smoothstep(0.7, 0.88, rf) * 0.06); }'); }; // 바탕을 살짝 밝히고 윤곽 안쪽에 빛 테두리(게임 캐릭터처럼 또렷하게)
   if (hair) { // 만화 머리카락: 결 무늬 없이 단색(투명도만 남김) + 위쪽에 반짝이는 광택 띠
     const base = t.onBeforeCompile;
-    t.onBeforeCompile = (sh) => { base(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = diffuse;').replace('#include <lights_fragment_begin>', '{ float ring = smoothstep(0.3, 0.45, normal.y) * (1.0 - smoothstep(0.6, 0.75, normal.y)) * smoothstep(0.05, 0.35, normal.z); totalEmissiveRadiance += vec3(0.9, 0.93, 1.0) * ring * 0.22; }\n#include <lights_fragment_begin>'); };
+    t.onBeforeCompile = (sh) => { base(sh); sh.fragmentShader = sh.fragmentShader.replace('0.03 + 0.22 * (1.0 - smoothstep(0.08, 0.45, lum))', '0.0').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = diffuse;').replace('#include <lights_fragment_begin>', '{ float ring = smoothstep(0.3, 0.45, normal.y) * (1.0 - smoothstep(0.6, 0.75, normal.y)) * smoothstep(0.05, 0.35, normal.z); totalEmissiveRadiance += vec3(0.9, 0.93, 1.0) * ring * 0.22; }\n#include <lights_fragment_begin>'); };
     t.customProgramCacheKey = () => 'toonhair';
   } else t.customProgramCacheKey = () => 'toonrim';
   t.name = m.name; return t;
@@ -364,9 +364,9 @@ function toonify(G, ch) {
   const outs = [];
   G.traverse((o) => {
     if (!o.isMesh) return;
-    const nm0 = (o.name + ' ' + (o.material.name || '')).toLowerCase(), hair = !!o.userData.hair || (/hair/.test(nm0) && !/lash/.test(nm0));
+    const nm0 = (o.name + ' ' + (o.material.name || '')).toLowerCase(), hair = (!!o.userData.hair || (/hair/.test(nm0) && !/lash/.test(nm0))) && !(ch && o.userData.hair && /afro|curly|dreads/.test(ch.style)); // 아프로·곱슬·드레드는 가닥 결을 살려 둠(단색이면 헬멧처럼 보임)
     o.material = Array.isArray(o.material) ? o.material.map((m) => toonOf(m, hair)) : toonOf(o.material, hair);
-    if (hair && !o.userData.hair && ch && !Array.isArray(o.material) && o.material.isMeshToonMaterial) o.material.color = new Color(ch.hair).multiplyScalar(0.8); // 모델 머리카락: 결 그림 없이 선수 머리색
+    if (hair && !o.userData.hair && ch && !Array.isArray(o.material) && o.material.isMeshToonMaterial) o.material.color = new Color(ch.hair).multiplyScalar(0.55); // 모델 머리카락: 결 그림 없이 선수 머리색
     if (!o.isSkinnedMesh || !o.visible) return;
     const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(); if (/lash|eye|teeth|tongue|brow/.test(n) || o.material.transparent) return;
     outs.push(o);
