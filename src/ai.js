@@ -249,7 +249,9 @@ window.BB = window.BB || {};
     if (ai.prof) observe(ai, s);
     let out = thinkRaw(ai, s);
     if (wantItem(ai, s)) out |= BTN.ITEM;
-    if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & EDGE);
+    // 수비 손 들기(↓)는 계속 누르고 있어야 하므로 상대가 공을 가졌을 때는 떼지 않는다
+    const edge = s.ball.holder === 1 - ai.team ? EDGE & ~BTN.DOWN : EDGE;
+    if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & edge);
     ai.mem.last = out;
     return out;
   }
@@ -282,7 +284,8 @@ window.BB = window.BB || {};
         m.bankAim = kind === 1 && dist >= C.bankMin + 0.3 && dist <= C.bankMax && rnd(ai) < 0.3;
         // 수비가 바짝 붙어 있으면 가끔 페이더웨이(골대 반대 방향키 + ↑)
         if (kind === 1 && gap < 1.0 && dist > C.dunkRange + 0.8 && dist < C.threeDist + 0.5 && rnd(ai) < 0.45) return BTN.UP | (toRim > 0 ? BTN.L : BTN.R);
-        return kind === 2 ? BTN.ACT : BTN.UP;
+        // 손 든 수비가 앞에 있으면 X슛을 못 쏘므로 점프슛으로
+        return kind === 2 && !(op.hands && gap < C.guardRange) ? BTN.ACT : BTN.UP;
       };
       // 특수기
       if (me.superM >= 1 && me.onGround && !BB.SUPERS[me.superKind].noBall) {
@@ -370,6 +373,12 @@ window.BB = window.BB || {};
       } else if (op.act === 'fake') {
         if (m.react < 0) { m.react = s.tick; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
       } else m.react = -1;
+      // [사용자 요청 2026-12-21] 손 들기(↓): 슛 거리 안의 상대 앞에 붙으면 손을 들어 슛을 방해(난이도가 높을수록 자주)
+      if (b.holder === 1 - i && me.onGround) {
+        const ahead = (me.x - op.x) * toDef;
+        if (s.tick % 30 === 0) m.handsGo = rnd(ai) < 0.25 + st.blockRate * 0.6;
+        if (m.handsGo && ahead > 0 && ahead < C.guardRange - 0.1 && opDist < C.threeDist + 1.8) btn |= BTN.DOWN;
+      }
       // 스틸
       if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
       return btn;
@@ -378,6 +387,8 @@ window.BB = window.BB || {};
     // ── 루즈볼 / 슛 비행 중 ──
     m.react = -1;
     if (b.state === 'flight' && b.shooter === 1 - i) {
+      // 플로터·더블 클러치(레이업 계열): 올라가는 공이 가까우면 타이밍 맞춰 블록 점프
+      if (b.floater && b.vy > 0 && me.onGround && Math.abs(b.x - me.x) < 1.0 && b.y > C.playerH && rnd(ai) < st.blockRate * 0.35) return BTN.UP;
       // 리바운드 자리로
       const drx = BB.Sim.rimX(defHoop);
       move(drx + (drx < C.courtW / 2 ? 1 : -1) * 0.9 - me.x);

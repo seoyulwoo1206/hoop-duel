@@ -150,7 +150,7 @@ window.BB = window.BB || {};
 
   function looseBall(s, vx, vy, lockIdx) {
     const b = s.ball;
-    b.holder = -1; b.state = 'loose'; b.touchKind = ''; b.fgZone = -1; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
+    b.holder = -1; b.state = 'loose'; b.touchKind = ''; b.rimLive = false; b.fgZone = -1; b.vx = vx; b.vy = vy; b.value = 2; b.dunk = false; b.behind = false; b.noScore = false; b.rainbow = false; b.superShot = false; b.magnet = -1; b.sure = false; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
     if (lockIdx >= 0) b.lock[lockIdx] = Math.round(C.pickupLock / C.dt);
   }
 
@@ -164,6 +164,22 @@ window.BB = window.BB || {};
   // 야투 기록(결과 화면): 팀마다 [골밑 시도, 성공, 미들 시도, 성공, 3점 시도, 성공]
   //  (덩크하러 뛴 순간 시도로 세서 블록당한 덩크도 실패로 남김. 같은 공으로 동작을 바꾸면(덩크→슛, 덩크→더블 클러치) 시도를 옮김)
   function fgAtt(s, i, zone) { if (!s.fg) s.fg = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; const b = s.ball; if (b.fgZone >= 0 && b.fgBy === i) s.fg[i][b.fgZone * 2]--; s.fg[i][zone * 2]++; b.fgZone = zone; b.fgBy = i; }
+  // [사용자 요청 2026-12-21] 수비 손 들기(↓): 손 든 수비가 내 앞(골대 쪽) C.guardRange 안에 있으면 X슛 불가·점프슛 초록 좁아짐
+  function handsOn(s, i) {
+    const p = s.players[i], o = s.players[1 - i];
+    if (!o.hands || !o.onGround) return false;
+    const toRim = Math.sign(rimX(targetHoop(p.team)) - p.x) || towardTarget(p.team);
+    const ahead = (o.x - p.x) * toRim;
+    return ahead > -0.3 && ahead < C.guardRange;
+  }
+  // [버그 수정 2026-12-21] "골대에서 슛하는데 들어간다": 림 바로 밑(위로 똑바로 던지는 슛)·백보드 뒤에서 던진 슛은 거의/전혀 안 들어감
+  function underRimCap(p, prob) {
+    const rx = rimX(targetHoop(p.team)), inward = targetHoop(p.team) === 0 ? 1 : -1;
+    const side = (p.x - rx) * inward; // +: 코트 쪽, -: 백보드 쪽
+    if (side < -(C.boardOffset - 0.05)) return 0;            // 백보드 뒤
+    if (Math.abs(side) < C.underRimDist) return Math.min(prob, C.underRimProb); // 림 바로 밑
+    return prob;
+  }
   const zoneOf = (dist, three) => (three ? 2 : dist <= C.paintDist ? 0 : 1);
   // ── 슛 발사 ────────────────────────────────────────
   function releaseShot(s, i, kind) {
@@ -197,7 +213,7 @@ window.BB = window.BB || {};
     const gapO = Math.abs(opp.x - p.x);
     const contested = gapO < C.contestNear && !(p.fakeBuff > 0) && !onFire && !(p.hopeT > 0) && !p.fade; // 페이더웨이: 뒤로 물러나며 쏴서 견제를 받지 않음
     if (contested && !(sureGreen && grade === 'perfect')) prob *= gapO < C.contestTight ? C.contestTightMul : C.contestNearMul;
-    prob = Math.min(1, prob * p.stats.shot);
+    prob = underRimCap(p, Math.min(1, prob * p.stats.shot));
     const make = rand(s) < prob;
     let offset;
     if (make) offset = (rand(s) - 0.5) * 0.1;                       // 클린 또는 림 살짝
@@ -239,7 +255,7 @@ window.BB = window.BB || {};
     const p = s.players[i], b = s.ball, hoop = targetHoop(p.team), rx = rimX(hoop);
     const hp = heldBallPos(s, p), dist = Math.abs(rx - p.x);
     const dir = Math.sign(rx - p.x) || towardTarget(p.team);
-    const make = rand(s) < Math.min(1, prob * p.stats.shot);
+    const make = rand(s) < underRimCap(p, Math.min(1, prob * p.stats.shot));
     const offset = make ? (rand(s) - 0.5) * 0.08 : (rand(s) < 0.5 ? -(C.rimR + 0.08 + rand(s) * 0.15) : C.rimR + 0.15 + rand(s) * 0.3);
     const tx = rx + dir * offset;
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
@@ -264,6 +280,7 @@ window.BB = window.BB || {};
     const t = clamp((dist - 1.5) / (C.perfectFarDist - 1.5), 0, 1);
     p.greenHalf = (C.perfectHalf + (C.perfectHalfFar - C.perfectHalf) * t) * (p.fireT > 0 ? C.fireGreenMul : 1);
     if (p.scopeT > 0) { p.greenHalf *= 1.7; p.scopeT = 0; p.scopeOn = true; }
+    if (kind === 1 && handsOn(s, i)) { p.greenHalf *= C.guardGreenMul; emit(s, 'handsShot', { who: i }); }
     p.facing = Math.sign(rimX(targetHoop(p.team)) - p.x) || p.facing;
     if (kind === 1) { p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.act = 'jump'; emit(s, 'jump', { who: i }); }
     else { p.act = 'charge'; p.vx = 0; }
@@ -487,6 +504,7 @@ window.BB = window.BB || {};
     if (p.stealCD > 0) p.stealCD--;
     if (p.xoverT > 0) p.xoverT = Math.max(0, p.xoverT - dt);
     if (p.xoverCD > 0) p.xoverCD--;
+    if (p.handsCD > 0) p.handsCD--;
     if (p.fireT > 0) p.fireT--;
     for (const k of ['spdT', 'scopeT', 'gloveT', 'guardT', 'springT', 'hopeT']) if (p[k] > 0) p[k]--;
     // 아이템 충전: 지고 있으면 빨리(3점 차 이상 ×1.4, 6점 차 이상 ×1.8)
@@ -519,6 +537,7 @@ window.BB = window.BB || {};
       if (p.superKind === 'magnet' && !hasBall && Math.abs(b.x - p.x) > C.magnetRange) emit(s, 'magnetFar', { who: i });
       else if (hasBall ? !SK.noBall : !SK.needBall) { p.charging = 0; startSuper(s, i); return; }
     }
+    p.hands = !hasBall && !locked && p.onGround && !p.charging && !!(btn & BTN.DOWN) && (p.act === 'idle' || p.act === 'run') && s.phase === 'play';
     if (!locked && p.onGround && !p.charging) {
       // 점프 / 점프슛 / 덩크 / 블록 점프 (↓도 수비 중에는 블록 점프)
       const upPress = pressed & BTN.UP;
@@ -548,6 +567,7 @@ window.BB = window.BB || {};
           s.ball.floater = true;
           return;
         }
+        if (handsOn(s, i)) { if (!p.handsCD) { emit(s, 'handsNoX', { who: i }); p.handsCD = 30; } return; } // 손 든 수비 앞에서는 X슛 불가
         startCharge(s, i, 2); return;
       }
       // 유로 스텝: 골대 쪽으로 대시하다가 ↓ → 한 번 멈칫했다 옆으로 두 걸음(앞 수비가 휘청할 수 있음, 다음 슛 견제 무시)
@@ -567,7 +587,7 @@ window.BB = window.BB || {};
       if (hasBall && downPress && p.act !== 'fake' && p.act !== 'euro') {
         p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; if (has(p, 'fake')) p.fakeBuff = Math.round(1.0 / dt); emit(s, 'fake', { who: i }); return;
       }
-      if (!hasBall && (upPress || downPress)) {
+      if (!hasBall && upPress) {
         p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.act = 'jump'; emit(s, 'jump', { who: i }); return;
       }
       if (!hasBall && (pressed & BTN.ACT) && p.stealCD === 0) { tryStea(s, i); }
@@ -632,7 +652,7 @@ window.BB = window.BB || {};
       if (p.dashT === 0) p.vx = p.facing * Math.min(Math.abs(p.vx), C.runSpeed * p.stats.speed); // 대시 끝: 관성으로 더 미끄러지지 않게
     } else if (p.onGround) {
       const canMove = !locked && p.act !== 'fake' && p.charging !== 2;
-      const target = canMove ? dir * C.runSpeed * p.stats.speed * (hasBall ? C.ballSpeedMul : 1) * (p.spdT > 0 ? 1.2 : 1) : 0;
+      const target = canMove ? dir * C.runSpeed * p.stats.speed * (hasBall ? C.ballSpeedMul : 1) * (p.spdT > 0 ? 1.2 : 1) * (p.hands ? C.guardSpeedMul : 1) : 0;
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
@@ -748,7 +768,7 @@ window.BB = window.BB || {};
             // [버그 수정] 앞쪽 림 바깥에 놓고 충분히 띄워서, 다시 림 안으로 떨어져 림 위에 갇히지 않게
             b.x = rx + inward * (C.rimR + C.ballR + 0.06); b.y = C.rimY + 0.05; b.vy = 2.0 + rand(s) * 0.6;
             b.vx = inward * (1.8 + rand(s) * 0.8); // 코트 쪽으로 튕겨 나감
-            b.state = 'loose'; b.touched = true; b.noScore = true; b.behind = false;
+            b.state = 'loose'; b.touched = true; b.noScore = true; b.behind = false; b.rimLive = true;
             emit(s, 'rim', { out: true });
           }
         }
@@ -770,7 +790,7 @@ window.BB = window.BB || {};
           b.x = bx + inward * C.ballR; b.vx = -b.vx * C.boardBounce; hit = true;
         }
         if (hit) {
-          if (b.state === 'flight') { b.touched = true; b.state = 'loose'; }
+          if (b.state === 'flight') { b.touched = true; b.state = 'loose'; b.rimLive = true; }
           // [사용자 피드백] "공이 계속 링에서 튕긴다" → 빗나가기로 정해진 공은 처음 맞는 순간
           // 코트 쪽으로 떨어져 나오게 해서 림 위에서 여러 번 튀지 않게 한다(높이도 낮게)
           b.rimHits = (b.rimHits || 0) + 1;
@@ -793,7 +813,7 @@ window.BB = window.BB || {};
           if (b.vy < 0.6) b.vy = 0;
         }
         if (b.state === 'flight') b.state = 'loose';
-        b.behind = false; b.sure = false;
+        b.behind = false; b.sure = false; b.rimLive = false;
         if (b.vy === 0) b.vx *= 0.985;
       }
       // 벽
@@ -801,9 +821,10 @@ window.BB = window.BB || {};
       if (b.x > C.courtW - C.ballR) { b.x = C.courtW - C.ballR; b.vx = -Math.abs(b.vx) * 0.6; }
     }
     // 비행 중 블록: 공이 올라가는 동안만. 내려오기 시작한 공은 골텐딩이라 막을 수 없음(농구 규칙)
-    if (b.state === 'flight' && !b.superShot && !b.dunk && !b.floater && b.flightT < C.blockWindow && b.vy > 0 && s.phase === 'play') {
+    if (b.state === 'flight' && !b.superShot && !b.dunk && b.flightT < (b.floater ? C.touchBlockWindow : C.blockWindow) && b.vy > 0 && s.phase === 'play') {
       const d = 1 - b.shooter, p = s.players[d];
-      if (!p.onGround && ballInBox(b, handBox(p))) doBlock(s, d, false);
+      // 플로터·더블 클러치는 수비가 점프 꼭대기 근처(타이밍 좋게 뛴 경우)일 때만 막힌다
+      if (!p.onGround && (!b.floater || Math.abs(p.vy) < C.touchBlockVy) && ballInBox(b, handBox(p))) doBlock(s, d, false);
     }
   }
 
@@ -900,7 +921,9 @@ window.BB = window.BB || {};
     const superOn = s.players.some((q) => q.act === 'super' || q.act === 'thunder' || q.act === 'spin') || (s.ball.rainbow && s.ball.state === 'flight');
     if (s.phase === 'play' && !s.overtime && !superOn) {
       s.clock = Math.max(0, s.clock - dt);
-      if (s.clock === 0 && s.ball.state !== 'flight') endRegulation(s);
+      // [버그 수정 2026-12-21] 버저비터가 백보드·림에 맞는 순간 경기가 끝나던 문제 → 종료 전에 던진 공은 바닥에 닿거나 누가 잡을 때까지 기다림
+      const shotAlive = s.ball.state === 'flight' || (s.ball.state === 'loose' && s.ball.rimLive && s.ball.flightT < 5);
+      if (s.clock === 0 && !shotAlive) endRegulation(s);
     } else if (s.phase === 'scored') {
       if (s.phaseT >= C.scoreDelay) restartAfterScore(s);
     }

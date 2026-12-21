@@ -69,7 +69,7 @@ window.BB = window.BB || {};
       debug: app.debug, names: cfg.names, looks: cfg.looks, kits: fixKits(cfg.kits),
       superKeys: cfg.mode === 'local2' ? ['V', 'K'] : cfg.mode === 'online' ? (me === 0 ? ['Z', ''] : ['', 'Z']) : ['Z', ''],
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
-      keys: soloLike && cfg.mode !== 'train' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크']]] : null,
+      keys: soloLike && cfg.mode !== 'train' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크·손 들기']]] : null,
       itemKeys: cfg.mode === 'local2' ? ['C', 'J'] : cfg.mode === 'online' ? (me === 0 ? ['C', ''] : ['', 'C']) : ['C', ''],
       paused: false, net: null, use3d: app.use3d,
       cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
@@ -81,7 +81,7 @@ window.BB = window.BB || {};
     $('hint').textContent = cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 창을 내리거나 다른 탭으로 가면 상대 화면이 멈춰요 · Esc 나가기'
-      : '↓ 펌프 페이크 / 블록 점프 · Esc 일시정지 · F2 판정 표시 · F3 조작감 조절 · M 소리';
+      : '↓ 펌프 페이크 / 수비 때 꾹 누르면 손 들기(앞 공격수 X슛 봉쇄) · ↑ 블록 점프 · Esc 일시정지 · F2 판정 표시 · F3 조작감 조절 · M 소리';
     BB.Audio.ensure();
   }
 

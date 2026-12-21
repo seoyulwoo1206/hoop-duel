@@ -849,6 +849,11 @@ window.BB = window.BB || {};
         o.footN = st2 ? [24, -2] : [-6, -6]; o.footF = st2 ? [-16, -6] : [20, -2];
         o.hip += 10; o.lean = st2 ? 0.2 : 0.08; o.tilt = st2 ? 0.14 : -0.14; o.face = 'focus';
       }
+      // 수비 손 들기(↓): 두 손을 머리 위로 쭉, 무릎을 살짝 굽힌 수비 자세
+      if (!hasBall && p.hands && p.onGround && (p.act === 'idle' || p.act === 'run')) {
+        o.snap = true; o.handN = [16, -182]; o.handF = [-2, -178]; o.hip += 5; o.lean = 0.02; o.face = 'effort';
+        o.footN = [16, -2]; o.footF = [-14, -2];
+      }
       // 플로터: 한 손으로 공을 높이 띄워 놓고 팔을 뻗은 채 살짝 뜀
       if (!hasBall && p.act === 'float') { o.snap = true; o.handN = [26, -178]; o.handF = [4, -112]; o.footN = [12, -18]; o.footF = [-6, -4]; o.face = 'focus'; o.lean = 0.04; }
       // 셀프 앨리웁: 공을 띄운 뒤 두 손을 머리 위로 뻗고 림을 향해 날아오름
@@ -1716,6 +1721,8 @@ window.BB = window.BB || {};
           case 'guard': pop(p.x, p.y + 2.3, '🛡️ 막음!', '#bfe9ff'); ring(sx(p.x), sy(p.y) - 70, '#bfe9ff', 110, 7); break;
           case 'slip': pop(p.x, p.y + 2.3, '미끌!', '#ffe14a'); sparks(sx(p.x), FLOOR, 14, ['#ffffff', '#ffe14a', '#9dffb0'], 220); fx.shake = Math.max(fx.shake, 5); break;
           case 'magnetMiss': pop(p.x, p.y + 2.3, '허공…', '#d7b0ff'); break;
+          case 'handsNoX': pop(p.x, p.y + 2.3, '✋ 손 든 수비 앞이라 X슛 불가!', '#9fd8ff'); break;
+          case 'handsShot': pop(p.x, p.y + 2.3, '✋ 손 든 수비: 초록 좁아짐', '#9fd8ff'); break;
           case 'magnetFar': pop(p.x, p.y + 2.3, '🧲 너무 멀어요 (4.5m 안)', '#d7b0ff'); break;
           case 'clutch': pop(p.x, p.y + 2.5, '더블 클러치!', '#c9a6ff'); ring(sx(p.x), sy(p.y) - 90, '#c9a6ff', 70, 4); fx.cheer = Math.max(fx.cheer, 0.8); break;
           case 'euro': pop(p.x, p.y + 2.2, '유로 스텝!', '#ffd23f'); dust(sx(p.x), FLOOR + 4, 10, p.facing || 1); break;

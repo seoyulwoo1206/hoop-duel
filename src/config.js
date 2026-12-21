@@ -117,6 +117,10 @@ BB.CONFIG = {
   fadeVx: 2.2, fadeGreenMul: 0.8,
   // 뱅크슛 조준: 점프슛을 놓는 순간 ↓를 누르고 있으면 백보드를 노림(bankMin~bankMax, 초록 밖 성공률 +)
   bankAimBonus: 0.12,
+  // [사용자 요청 2026-12-21] 수비 손 들기(↓): 앞(골대 쪽) 이 거리 안 공격수는 X슛 불가·점프슛 초록 ×guardGreenMul, 손 든 동안 이동 ×guardSpeedMul
+  guardRange: 1.5, guardGreenMul: 0.6, guardSpeedMul: 0.7,
+  underRimDist: 0.35, underRimProb: 0.15, // 림 바로 밑에서 던진 슛(위로 똑바로) 최대 성공률. 백보드 뒤는 0
+  touchBlockWindow: 0.6, touchBlockVy: 1.6, // 플로터·더블 클러치: 올라가는 동안 이 시간 안 + 수비가 점프 꼭대기 근처(|세로 속도| < touchBlockVy)일 때만 블록
 
   // ── 스틸 ──────────────────────────────────────────────
   // [2P 실험] 성공하면 공이 스틸한 사람에게 바로 오지 않고 멀리 튕겨 나감,
