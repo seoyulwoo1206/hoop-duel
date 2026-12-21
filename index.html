@@ -235,6 +235,21 @@
   .rstars { text-align:center; } .newstar { color:var(--gold); font-weight:900; }
   .rs-line { margin-top:2px; font-size:15px; } .rs-sum { display:flex; justify-content:space-between; gap:12px; margin:6px auto 4px; max-width:440px; padding:5px 12px; border-radius:10px; background:rgba(255,210,63,0.1); border:1px solid rgba(255,210,63,0.35); font-size:13px; }
   .rrank { text-align:center; font-size:16px; margin:4px 0; } .rrank .up { color:#7dff8a; font-weight:900; } .rrank .down { color:#ff8a8a; font-weight:900; }
+  /* 주간 순위(가상 리그) */
+  .wlast { display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap; background:#2b2160; border:2px solid #ffd23f; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-size:13px; }
+  .wgrid { display:grid; grid-template-columns: 300px 1fr; gap:12px; align-items:start; }
+  .wme { background:#1a1d48; border:2px solid #343a85; border-radius:14px; padding:12px; font-size:12px; display:flex; flex-direction:column; gap:6px; }
+  .wme h4 { margin:6px 0 0; font-size:13px; color:#ffd23f; }
+  .wtitle { font-size:15px; font-weight:800; } .wtitle .dim { display:block; font-weight:400; font-size:11px; }
+  .wrank { display:flex; align-items:baseline; gap:6px; } .wrank b { font-size:46px; color:#ffd23f; text-shadow:0 3px 0 #b35c00; } .wrank span { font-size:14px; }
+  .wrule { line-height:1.6; } .wrule b { color:#7dff8a; }
+  .wrw div { display:flex; justify-content:space-between; padding:3px 6px; border-radius:6px; } .wrw div.on { background:#3b2f00; outline:2px solid #ffd23f; }
+  .wlist { max-height:420px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; padding-right:4px; }
+  .wrow { display:grid; grid-template-columns: 34px 64px 1fr auto; gap:8px; align-items:center; background:#1a1d48; border:2px solid transparent; border-radius:10px; padding:2px 10px 2px 6px; font-size:13px; }
+  .wrow canvas { width:64px; height:40px; border-radius:8px; background:#11143a; }
+  .wrow .wr { text-align:center; font-weight:800; font-size:15px; } .wrow .wp { font-weight:800; color:#bfe6ff; }
+  .wrow.top { background:#232055; } .wrow.me { border-color:#ffd23f; background:#3b2f00; box-shadow:0 0 12px rgba(255,210,63,0.45); }
+  .rweek { margin-top:6px; font-size:12px; background:#2b2160; border-radius:8px; padding:4px 8px; } .rweek .up { color:#7dff8a; font-weight:800; }
   .rdaily { margin-top:6px; font-size:11px; display:flex; flex-wrap:wrap; gap:4px; } .rdaily span { background:#1a1d48; padding:2px 6px; border-radius:6px; } .rdaily .ok { color:#7dff8a; }
   /* 온라인 */
   .joinrow { display:flex; gap:8px; justify-content:center; margin:10px 0; } .joinrow input { width:180px; font-size:20px; text-transform:uppercase; text-align:center; border-radius:12px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:8px; letter-spacing:4px; }
@@ -354,6 +369,7 @@
         <button class="tab on" data-ctab="map">🗺️ 도장깨기</button>
         <button class="tab" data-ctab="story">📖 스토리</button>
         <button class="tab" data-ctab="rank">🏅 랭크 리그</button>
+        <button class="tab" data-ctab="week">🏆 주간 순위</button>
         <button class="tab" data-ctab="mission">📅 미션</button>
         <button class="tab" data-ctab="attend">✅ 출석</button>
         <button class="tab" data-ctab="shop">🛒 상점</button>
@@ -461,20 +477,20 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=42"></script>
-<script src="src/sim.js?v=42"></script>
-<script src="src/ai.js?v=42"></script>
-<script src="src/career.js?v=42"></script>
-<script src="src/netcode.js?v=42"></script>
-<script src="src/online.js?v=42"></script>
-<script src="src/input.js?v=42"></script>
-<script src="src/audio.js?v=42"></script>
-<script src="src/render.js?v=42"></script>
-<script src="src/train.js?v=42"></script>
-<script src="src/screens.js?v=42"></script>
-<script src="src/careerui.js?v=42"></script>
-<script src="src/story.js?v=42"></script>
-<script src="src/dev.js?v=42"></script>
+<script src="src/config.js?v=43"></script>
+<script src="src/sim.js?v=43"></script>
+<script src="src/ai.js?v=43"></script>
+<script src="src/career.js?v=43"></script>
+<script src="src/netcode.js?v=43"></script>
+<script src="src/online.js?v=43"></script>
+<script src="src/input.js?v=43"></script>
+<script src="src/audio.js?v=43"></script>
+<script src="src/render.js?v=43"></script>
+<script src="src/train.js?v=43"></script>
+<script src="src/screens.js?v=43"></script>
+<script src="src/careerui.js?v=43"></script>
+<script src="src/story.js?v=43"></script>
+<script src="src/dev.js?v=43"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -485,6 +501,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=42"></script>
+<script src="src/main.js?v=43"></script>
 </body>
 </html>

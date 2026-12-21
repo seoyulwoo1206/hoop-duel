@@ -41,10 +41,11 @@ window.BB = window.BB || {};
     $('cRecord').textContent = `${d.stats.wins}승 ${d.stats.losses}패`;
     // 탭 + 알림 점
     const ds = CR.dailyState(), at = CR.attendState();
+    const WB0 = CR.weeklyBoard(), weekDot = !!(WB0.last && !WB0.last.claimed);
     const missionDot = ds.picks.some((k) => (ds.prog[k] || 0) >= CR.DAILY[k].n && ds.claimed.indexOf(k) < 0) || (!ds.bonus && ds.claimed.length === 3) || CR.MISSIONS.some((m) => CR.missionState(m).ready);
     document.querySelectorAll('[data-ctab]').forEach((b) => {
       b.classList.toggle('on', b.dataset.ctab === cv.tab);
-      b.classList.toggle('dot', (b.dataset.ctab === 'mission' && missionDot) || (b.dataset.ctab === 'attend' && !at.claimedToday));
+      b.classList.toggle('dot', (b.dataset.ctab === 'mission' && missionDot) || (b.dataset.ctab === 'attend' && !at.claimedToday) || (b.dataset.ctab === 'week' && weekDot));
     });
     const B = $('cbody');
     const keepScroll = cv.tab === 'map' && $('cmap') ? $('cmap').scrollLeft : null;
@@ -53,7 +54,7 @@ window.BB = window.BB || {};
       B.insertAdjacentHTML('beforeend', `<div class="newseason">🎉 <b>커리어가 새로 바뀌었어요!</b> 도장깨기 지도·별·랭크 리그·데일리 미션·출석·아이템이 생겼어요. 모은 선수·특수기·카드·유니폼은 그대로, 레벨은 새 기준으로 다시 계산했고 깨 둔 리그만큼 지도가 열려 있어요. 환영 토큰 10개를 드렸어요. <button class="mini" id="btnSeen">확인</button></div>`);
       $('btnSeen').addEventListener('click', () => { d.seenV2 = true; CR.save(); careerRender(); });
     }
-    ({ map: renderMap, story: renderStory, rank: renderRank, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
+    ({ map: renderMap, story: renderStory, rank: renderRank, week: renderWeek, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
     if (cv.tab === 'map' && $('cmap')) {
       const m = $('cmap');
       const want = keepScroll != null ? keepScroll : cv.scroll != null ? cv.scroll : Math.max(0, ((CR.stageById(cv.sel) || {}).ci || 0) * RW - 40);
@@ -176,6 +177,38 @@ window.BB = window.BB || {};
     h += `</section></div>`;
     B.innerHTML = h;
     $('btnRank').addEventListener('click', () => H.startRank());
+  }
+
+  // ── 주간 순위(가상 리그) ─────────────────────────────
+  function renderWeek(B, d) {
+    const CR = BB.Career, W = CR.weeklyBoard(), me = W.me;
+    const left = Math.max(0, W.endsIn), dd = Math.floor(left / 864e5), hh = Math.floor(left % 864e5 / 36e5);
+    const myNm = (BB.App && BB.App.name) || '';
+    const rw = CR.WEEK_REWARDS.find((r) => me.rank <= r.upto);
+    let h = '';
+    if (W.last && !W.last.claimed) {
+      h += `<div class="wlast">📬 <b>지난주 결과: ${W.last.rank}위</b> (${W.last.pts}점) · 보상 ${rewardText(W.last)} <button class="primary" id="btnWeekClaim">보상 받기</button></div>`;
+    }
+    h += `<div class="wgrid"><section class="wme">
+      <div class="wtitle">🏆 이번 주 리그 <span class="dim">${esc(W.week)} 시작 · ${dd}일 ${hh}시간 뒤 마감</span></div>
+      <div class="wrank"><b>${me.rank}</b><span>위 / ${W.rows.length}명</span></div>
+      <div class="dim">이번 주 ${me.pts}점 · ${W.games}판 ${W.wins}승${me.rank > 1 ? ` · 한 계단 올라가려면 <b>${W.toNext}점</b>` : ' · 👑 1위!'}</div>
+      <div class="dim">지금 순위로 끝나면 보상 ${W.games > 0 && rw ? rewardText(rw) : '(한 판 이상 해야 받아요)'}</div>
+      <h4>포인트 얻는 법</h4>
+      <div class="wrule">도장·랭크 경기 한 판 <b>+10</b> · 승리 <b>+20</b> · 경기 목표 하나당 <b>+5</b> · 랭크전 승리 <b>+10</b> · 이긴 점수 차만큼(최대 <b>+10</b>)</div>
+      <h4>주간 보상 (월요일 0시에 마감)</h4>
+      <div class="wrw">${CR.WEEK_REWARDS.map((r) => `<div class="${rw === r && W.games > 0 ? 'on' : ''}"><span>${r.label}</span><span>${rewardText(r)}</span></div>`).join('')}</div>
+      <div class="dim small">가상 리그예요: 상대 29명은 이 게임 속 선수들이고, 한 주 동안 점수가 조금씩 올라요.</div>
+    </section><section class="wlist">`;
+    for (const r of W.rows) {
+      const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank;
+      h += `<div class="wrow ${r.me ? 'me' : ''} ${r.rank <= 3 ? 'top' : ''}"><span class="wr">${medal}</span>${r.me ? `<canvas width="64" height="40" data-look="${d.char}" data-team="0" data-kit="${d.kit}"></canvas>` : `<canvas width="64" height="40" data-look="${r.char}" data-team="1"></canvas>`}<span class="wn">${r.me ? (myNm ? `<b>${esc(myNm)}</b> (나)` : '<b>나</b>') : esc(r.name)}</span><span class="wp">${r.pts}점</span></div>`;
+    }
+    h += `</section></div><div class="msg">${esc(cv.msg)}</div>`;
+    B.innerHTML = h;
+    const cb = $('btnWeekClaim'); if (cb) cb.addEventListener('click', () => { const L = CR.claimWeekly(); say(L ? `지난주 ${L.rank}위 보상을 받았어요: +${L.coins}c${L.tokens ? ` · +${L.tokens}🎟` : ''}` : ''); });
+    const mine = B.querySelector('.wrow.me'), list = B.querySelector('.wlist');
+    if (mine && list) requestAnimationFrame(() => { list.scrollTop = Math.max(0, mine.offsetTop - list.offsetTop - list.clientHeight / 2 + mine.offsetHeight / 2); }); // 목록 안에서만(화면 전체는 그대로)
   }
 
   // ── 미션(데일리 + 단계형) ─────────────────────────────
@@ -308,6 +341,7 @@ window.BB = window.BB || {};
     for (const lv of rep.levelUps) h += `<div class="lvup">레벨 업! Lv ${lv} (+20 코인)</div>`;
     if (rep.promoted) h += `<div class="lvup">🏆 ${esc(rep.promoted)}</div>`;
     for (const u of rep.unlocks) h += `<div class="unlock">🔓 ${esc(u)}</div>`;
+    if (rep.weekly) { const w = rep.weekly, up = w.prev - w.rank; h += `<div class="rweek">🏆 주간 리그 <b>+${w.gain}점</b> (이번 주 ${w.pts}점) · 지금 <b>${w.rank}위</b>${up > 0 ? ` <span class="up">▲${up}</span>` : ''}</div>`; }
     if (rep.daily && rep.daily.length) h += `<div class="rdaily">오늘의 미션 ${rep.daily.map((x) => `<span class="${x.done ? 'ok' : ''}">${esc(x.t)} ${Math.min(x.p, x.n)}/${x.n}${x.done && !x.claimed ? ' 🎁' : ''}</span>`).join('')}</div>`;
     return h;
   }

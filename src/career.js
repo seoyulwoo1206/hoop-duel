@@ -253,6 +253,7 @@ window.BB = window.BB || {};
       daily: { date: '', picks: [], prog: {}, claimed: [], bonus: false },
       missions: {},                                            // 미션 id → 받은 단계 수
       attend: { last: '', days: 0 },
+      weekly: { week: '', pts: 0, games: 0, wins: 0, last: null }, // 주간 리그(가상): 이번 주 포인트, 지난주 결과(보상)
       stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0, items: 0, rankWins: 0, starsTotal: 0, attendDays: 0 },
       goalSeed: 0,
       story: { seen: {} }, opened: {},                          // 본 이야기 장면, (예전 저장) 이미 열려 있던 지역
@@ -320,6 +321,10 @@ window.BB = window.BB || {};
     if (!d.daily || typeof d.daily !== 'object') d.daily = f.daily;
     d.daily = Object.assign({}, f.daily, d.daily);
     if (!d.attend || typeof d.attend !== 'object') d.attend = f.attend;
+    if (!d.weekly || typeof d.weekly !== 'object') d.weekly = f.weekly;
+    d.weekly = Object.assign({}, f.weekly, d.weekly);
+    for (const k of ['pts', 'games', 'wins']) if (!Number.isFinite(d.weekly[k]) || d.weekly[k] < 0) d.weekly[k] = 0;
+    if (d.weekly.last && typeof d.weekly.last !== 'object') d.weekly.last = null;
     for (const k of Object.keys(d.items)) if (!BB.ITEMS || !BB.ITEMS[k]) delete d.items[k]; else d.items[k] = Math.max(1, Math.min(3, d.items[k] | 0));
     if (!d.items.shoes) d.items.shoes = 1;
     if (d.item && !d.items[d.item]) d.item = '';
@@ -594,6 +599,15 @@ window.BB = window.BB || {};
     dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
     for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
     dailyAdd(d, 'goals', goalsOk);
+    // 주간 리그 포인트: 경기 10 + 승리 20 + 목표 하나당 5 + 랭크전 승리 10 + 이긴 점수 차(최대 10)
+    {
+      const w = weeklyState(), margin = Math.max(0, m.points - m.allowed);
+      const gain = 10 + (won ? 20 : 0) + 5 * goalsOk + (isRank && won ? 10 : 0) + (won ? Math.min(10, margin) : 0);
+      const before = weeklyBoard().me;
+      w.pts += gain; w.games++; if (won) w.wins++;
+      const after = weeklyBoard().me;
+      rep.weekly = { gain, pts: w.pts, rank: after.rank, prev: before.rank, size: WEEK_SIZE };
+    }
     const ds = dailyState();
     rep.daily = ds.picks.map((k) => ({ t: DAILY[k].t, n: DAILY[k].n, p: ds.prog[k] || 0, done: (ds.prog[k] || 0) >= DAILY[k].n, claimed: ds.claimed.indexOf(k) >= 0 }));
     d.matchNo++;
@@ -603,6 +617,81 @@ window.BB = window.BB || {};
     if (rep.stars) rep.stars.sum = starSummary(rep.stars.ci); // 별 요약(지역·전체)
     save();
     return rep;
+  }
+
+  // ── 주간 리그(가상) ─────────────────────────────────
+  // [사용자 요청 2026-12-21] "주간 랭크나 순위도 보여 주면 좋을 듯" → 서버가 없으므로 먼저 게임 안 가상 리그:
+  //  이번 주(월요일 0시 ~ 다음 월요일 0시, 기기 시계) 도장·랭크 경기로 모은 포인트로 가상 선수 29명과 순위를 겨룬다.
+  //  가상 선수 점수는 주(週)마다 정해지는 목표치까지 한 주 동안 조금씩 오른다(같은 주·같은 시각이면 늘 같은 값).
+  //  주가 바뀌면 지난주 최종 순위로 보상을 받는다.
+  const WEEK_SIZE = 30;
+  const WEEK_REWARDS = [
+    { upto: 1, coins: 300, tokens: 10, label: '1위' }, { upto: 2, coins: 200, tokens: 6, label: '2위' }, { upto: 3, coins: 150, tokens: 4, label: '3위' },
+    { upto: 10, coins: 80, tokens: 2, label: '4~10위' }, { upto: 20, coins: 40, tokens: 1, label: '11~20위' }, { upto: 30, coins: 20, tokens: 0, label: '21~30위' },
+  ];
+  const weekReward = (rank) => WEEK_REWARDS.find((r) => rank <= r.upto) || null;
+  const NPC_TAG = ['번개', '새벽', '골밑', '스텝', '레이업', '하늘', '불꽃', '강철', '바람', '그림자', '덩크', '패스', '리바운드', '클러치', '점프', '스핀', '로켓', '파도', '달빛', '모래'];
+  const NPC_NAME = ['하람', '도윤', '서진', '지후', '민재', '예린', '수아', '태민', '시우', '윤서', '하린', '준서', '다온', '이안', '로아', '건우', '채원', '유찬', '나윤', '현우', '소율', '재희', '아린', '주원', '은호', '시아', '라온', '지안', '태오', '하율'];
+  function weekStart(date) { const t = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const wd = (t.getDay() + 6) % 7; t.setDate(t.getDate() - wd); return t; }
+  const dayKey = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  function weekKey(date) { return dayKey(weekStart(date || new Date())); }
+  function weekFrac(key, now) {
+    const [y, mo, da] = key.split('-').map(Number), s = new Date(y, mo - 1, da), e = new Date(y, mo - 1, da + 7);
+    return Math.max(0, Math.min(1, (now - s) / (e - s)));
+  }
+  function weekNpcs(key) {
+    const out = [], used = {};
+    for (let i = 0; i < WEEK_SIZE - 1; i++) {
+      const h = (k) => hashStr(`wk:${key}:${i}:${k}`) / 4294967296;
+      let nm = NPC_TAG[Math.floor(h('t') * NPC_TAG.length)] + ' ' + NPC_NAME[Math.floor(h('n') * NPC_NAME.length)];
+      if (used[nm]) nm += ' ' + (i + 2); used[nm] = 1;
+      const r = h('p');
+      out.push({ name: nm, char: (BB.AppR && BB.AppR.ROSTER ? BB.AppR.ROSTER : ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna', 'sol', 'zion', 'mina', 'kai'])[Math.floor(h('c') * 12)],
+        target: Math.round(30 + 1500 * r * r), a: 0.7 + h('a') * 0.65, wob: h('w') });
+    }
+    return out;
+  }
+  function npcPts(n, frac) {
+    if (frac <= 0) return 0;
+    // 하루 단위로 계단처럼(밤에는 덜 오름) + 사람마다 다른 속도
+    const days = frac * 7, day = Math.floor(days), inDay = days - day;
+    const f = Math.min(1, (day + Math.min(1, inDay * 1.4)) / 7);
+    return Math.round(n.target * Math.pow(f, n.a) * (0.96 + 0.04 * n.wob));
+  }
+  function weeklyState() {
+    const d = load(), key = weekKey();
+    const w = d.weekly;
+    if (w.week !== key) {
+      // 지난주에 한 판이라도 했으면 최종 순위로 보상 남겨 두기(바로 전 주만)
+      if (w.week && w.games > 0) {
+        const rank = boardFor(w.week, 1, w.pts).me.rank, rw = weekReward(rank);
+        w.last = { week: w.week, rank, pts: w.pts, coins: rw ? rw.coins : 0, tokens: rw ? rw.tokens : 0, claimed: false };
+      } else if (w.last && w.last.claimed) w.last = null;
+      w.week = key; w.pts = 0; w.games = 0; w.wins = 0;
+      save();
+    }
+    return w;
+  }
+  function boardFor(key, frac, myPts) {
+    const rows = weekNpcs(key).map((n) => ({ name: n.name, char: n.char, pts: npcPts(n, frac), me: false }));
+    const me = { name: '', char: null, pts: myPts, me: true };
+    rows.push(me);
+    rows.sort((a, b) => b.pts - a.pts || (a.me ? -1 : b.me ? 1 : 0)); // 같은 점수면 내가 위
+    rows.forEach((r, i) => { r.rank = i + 1; });
+    return { rows, me };
+  }
+  function weeklyBoard() {
+    const w = weeklyState(), now = new Date(), frac = weekFrac(w.week, now);
+    const b = boardFor(w.week, frac, w.pts);
+    const [y, mo, da] = w.week.split('-').map(Number), end = new Date(y, mo - 1, da + 7);
+    const above = b.rows[b.me.rank - 2];
+    return { week: w.week, rows: b.rows, me: b.me, games: w.games, wins: w.wins, endsIn: end - now, toNext: above ? above.pts - b.me.pts + 1 : 0, last: w.last };
+  }
+  function claimWeekly() {
+    const d = load(); weeklyState();
+    const L = d.weekly.last; if (!L || L.claimed) return null;
+    L.claimed = true; d.coins += L.coins; d.tokens += L.tokens; save();
+    return L;
   }
 
   // ── 데일리·미션·출석 보상 받기 ────────────────────────
@@ -690,7 +779,7 @@ window.BB = window.BB || {};
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };
