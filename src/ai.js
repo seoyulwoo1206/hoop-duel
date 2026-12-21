@@ -268,8 +268,10 @@ window.BB = window.BB || {};
     if (b.holder === i) {
       if (me.charging) {
         // 게이지가 목표 지점에 오면 놓는다
-        if (me.dunk) return BTN.UP;
-        return me.marker >= m.releaseAt ? 0 : (me.charging === 2 ? BTN.ACT : BTN.UP);
+        // 덩크 중 수비가 같이 떠서 막으려 하면 가끔 더블 클러치(↓)
+        if (me.dunk) { if (!op.onGround && Math.abs(op.x - me.x) < 1.3 && op.vy > -1 && rnd(ai) < 0.035 * (st.superUse || 1)) return BTN.UP | BTN.DOWN; return BTN.UP; }
+        const aimB = m.bankAim ? BTN.DOWN : 0;
+        return me.marker >= m.releaseAt ? aimB : (me.charging === 2 ? BTN.ACT : BTN.UP | aimB);
       }
       if (me.act === 'fake') { return 0; }
       const opBetween = Math.sign(op.x - me.x) === toRim && Math.abs(op.x - me.x) < Math.max(dist, 0.1) + 0.3;
@@ -277,6 +279,9 @@ window.BB = window.BB || {};
       const open = !opBetween || gap > st.shootOpen;
       const startShot = (kind) => {
         m.releaseAt = Math.max(0.05, Math.min(1.05, C.greenCenter + gauss(ai) * st.gaugeSigma));
+        m.bankAim = kind === 1 && dist >= C.bankMin + 0.3 && dist <= C.bankMax && rnd(ai) < 0.3;
+        // 수비가 바짝 붙어 있으면 가끔 페이더웨이(골대 반대 방향키 + ↑)
+        if (kind === 1 && gap < 1.0 && dist > C.dunkRange + 0.8 && dist < C.threeDist + 0.5 && rnd(ai) < 0.45) return BTN.UP | (toRim > 0 ? BTN.L : BTN.R);
         return kind === 2 ? BTN.ACT : BTN.UP;
       };
       // 특수기
@@ -287,6 +292,14 @@ window.BB = window.BB || {};
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
+      // 유로 스텝: 골대 쪽으로 대시하는데 앞을 수비가 막고 있으면 ↓ (한 대시에 한 번만 정함)
+      if (me.dashT > 0 && me.onGround && me.facing === toRim && opBetween && gap < C.euroRange && op.onGround) {
+        const id = s.tick - (Math.round(C.dashTime / C.dt) - me.dashT);
+        if (m.euroDash !== id) { m.euroDash = id; m.euroGo = rnd(ai) < 0.4; }
+        if (m.euroGo) return BTN.DOWN | (toRim > 0 ? BTN.R : BTN.L);
+      }
+      // 플로터: 골대로 달리는데 수비가 앞(골밑)에 있으면 X로 띄워 넘김
+      if (me.onGround && me.facing === toRim && Math.abs(me.vx) > C.runSpeed * 0.55 && dist > C.dunkRange && dist < C.floaterMax - 0.2 && opBetween && gap < 1.6 && rnd(ai) < 0.06) return BTN.ACT | (toRim > 0 ? BTN.R : BTN.L);
       // 셀프 앨리웁: 골대 쪽으로 대시하는 중, 앞이 비었으면 가끔(같은 대시에서 한 번만 정함)
       if (me.dashT > 0 && me.onGround && me.facing === toRim && dist > C.dunkRange + 0.2 && dist < C.oopMax - 0.4 && (!opBetween || gap > 1.6)) {
         if (m.oopDash !== s.tick - (Math.round(C.dashTime / C.dt) - me.dashT)) { m.oopDash = s.tick - (Math.round(C.dashTime / C.dt) - me.dashT); m.oopGo = m.oopPlan || rnd(ai) < 0.35; m.oopPlan = false; }
@@ -334,12 +347,18 @@ window.BB = window.BB || {};
       // 상대가 멀리 있으면 원 근처에서 기다리다 다가감(원본 AI처럼)
       const opDist = Math.abs(drx - op.x);
       let gx = op.x + toDef * st.guardDist;
-      if (opDist > C.courtW * 0.55) gx = drx - toDef * (C.threeDist + 1.6);
-      // 빅맨: 원 밖 멀리 있는 상대는 끝까지 따라 나가지 않고 원 안쪽에서 기다린다(멀리서 쏘는 슛에 약함)
-      if (st.rimProtect && opDist > C.threeDist + 0.8) gx = drx - toDef * (C.threeDist - 0.4);
+      // [밸런스 패치 2026-12-21] "AI가 맨 끝에 가면 압박을 안 한다" → 멀리서 기다리는 건 잠깐(0.8초)만.
+      //  상대가 끝에서 버티면 따라 나가 붙는다(이기고 있는 상대가 시간을 끌 때·남은 시간 20초 안이면 바로)
+      const far = opDist > C.courtW * 0.55;
+      m.farT = far ? (m.farT || 0) + dt : 0;
+      const stall = s.score[op.team] > s.score[me.team] || s.clock < 20 || s.overtime;
+      const press = !far || m.farT > 0.8 || stall;
+      if (!press) gx = drx - toDef * (C.threeDist + 1.6);
+      // 빅맨: 원 밖 멀리 있는 상대는 원 안쪽에서 기다린다(멀리서 쏘는 슛에 약함). 그래도 끝에서 버티면 나감
+      else if (st.rimProtect && opDist > C.threeDist + 0.8 && opDist <= C.courtW * 0.55) gx = drx - toDef * (C.threeDist - 0.4);
       move(gx - me.x);
       // 공이 없을 때 쓰는 특수기: 자석 손은 상대가 골밑에 오거나 슛을 준비할 때, 불꽃 손은 미리
-      if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
+      if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
       if (me.superM >= 1 && me.onGround && me.superKind === 'fire' && rnd(ai) < 0.02 * st.superUse) return BTN.SUP;
       // 얼음 땡: 상대가 골밑에 오거나 슛을 준비할 때
       if (me.superKind === 'freeze' && me.superM >= 1 && me.onGround && Math.abs(op.x - me.x) < C.freezeRange * 0.8 &&
@@ -368,7 +387,7 @@ window.BB = window.BB || {};
     // [버그 수정] 루즈볼은 정확히 따라간다(쉬운 난이도의 넓은 '느슨함'이 줍는 거리 0.42m보다 커서 공 옆에 서 있기만 하던 문제)
     { const d = lead - me.x; if (d < -0.1) btn |= BTN.L; else if (d > 0.1) btn |= BTN.R; }
     // 자석 손: 상대 쪽에 더 가까운 루즈볼을 끌어옴
-    if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && b.state === 'loose' && Math.abs(op.x - b.x) + 0.5 < Math.abs(me.x - b.x) && rnd(ai) < 0.1 * st.superUse) return BTN.SUP;
+    if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && b.state === 'loose' && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && Math.abs(op.x - b.x) + 0.5 < Math.abs(me.x - b.x) && rnd(ai) < 0.1 * st.superUse) return BTN.SUP;
     // 림 위에 있는 공(바스켓 인터페어런스로 못 잡음)에는 점프하지 않고, 떨어져 나오기를 기다린다
     const onRim = b.y > C.rimY - 0.3 && [0, 1].some((h) => Math.abs(b.x - BB.Sim.rimX(h)) < C.rimR + 0.35);
     if (me.onGround && !onRim && Math.abs(b.x - me.x) < (st.crash ? 1.1 : 0.8) && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;

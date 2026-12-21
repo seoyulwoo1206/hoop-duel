@@ -4,7 +4,7 @@ window.BB = window.BB || {};
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SUPER_ICON = { meteor: ['☄', '#ff6a00', '어디서든 날아가 내리꽂기'], rainbow: ['🌈', '#ff5df2', '반드시 들어가는 3점'], thunder: ['⚡', '#2fa8ff', '질주하며 수비 감전 → 덩크'], freeze: ['❄', '#38d6ff', '가까운 상대를 얼림 · 수비용'],
-    tornado: ['🌀', '#22c870', '돌며 돌진 · 부딪힌 수비수 날림'], magnet: ['🧲', '#a24dff', '어디 있든 공을 끌어옴 · 공 없을 때'], fire: ['🔥', '#ff3d1a', '6초간 초록 넓게 · 초록이면 무조건'] };
+    tornado: ['🌀', '#22c870', '돌며 돌진 · 부딪힌 수비수 날림'], magnet: ['🧲', '#a24dff', '4.5m 안의 공을 끌어옴 · 공 없을 때'], fire: ['🔥', '#ff3d1a', '6초간 초록 넓게 · 초록이면 무조건'] };
   const STYLE_NAME = { shooter: '슈터', slasher: '돌파', lockdown: '수비', big: '빅맨', trickster: '트릭스터' };
   const STYLE_HINT = {
     shooter: '원 밖에서 점프 슛을 노려요. 바짝 붙어 슛 견제, 점프에 맞춰 블록.',

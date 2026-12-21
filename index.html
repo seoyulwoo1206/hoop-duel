@@ -102,8 +102,18 @@
   .namerow input { width:220px; font-size:18px; font-weight:700; text-align:center; border-radius:12px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:7px 10px; font-family:inherit; }
   .namerow input:focus { outline:none; border-color:var(--gold); }
   .card.home { width:min(760px,92%); }
+  .pnbtn { margin-top:6px; font-size:13px; padding:5px 12px; } .pnbtn .new { color:#ff5d5d; font-weight:900; margin-left:4px; }
+  #patchNote { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; background:rgba(4,4,16,0.6); backdrop-filter:blur(3px); }
+  #patchNote .card { width:min(680px,92%); text-align:left; padding:16px 22px; }
+  .pn-head { text-align:center; margin-bottom:8px; } .pn-badge { display:inline-block; background:#ff5d5d; color:#fff; font-weight:900; border-radius:999px; padding:2px 12px; font-size:13px; }
+  .pn-title { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:30px; color:var(--gold); margin-top:4px; } .pn-sub { font-size:13px; opacity:0.85; }
+  .pn-sec h3 { margin:12px 0 4px; font-size:17px; border-bottom:1px solid rgba(201,207,245,0.3); padding-bottom:3px; }
+  .pn-item { display:grid; grid-template-columns:150px 1fr; gap:10px; padding:5px 0; font-size:13.5px; line-height:1.45; } .pn-item b { color:#ffe07a; }
   .homebtns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 8px; }
-  button.hb.train { grid-column:span 2; background:linear-gradient(180deg,#2f8a5a,#1d5e3c); padding:10px 14px; } button.hb.train b { font-size:22px; }
+  button.hb.train { background:linear-gradient(180deg,#2f8a5a,#1d5e3c); padding:10px 14px; } button.hb.train b { font-size:22px; }
+  button.hb.shot { background:linear-gradient(180deg,#2f6fb0,#1c4778); padding:10px 14px; } button.hb.shot b { font-size:22px; }
+  .ttabs { display:flex; gap:8px; margin-top:10px; } .ttabs button { flex:1; padding:8px 10px; text-align:left; } .ttabs button b { display:block; font-size:16px; } .ttabs button small { display:block; font-size:11.5px; opacity:0.8; font-weight:400; }
+  .ttabs button.on { border-color:var(--gold); background:linear-gradient(180deg,#3b3f8a,#262a62); box-shadow:0 0 0 2px rgba(255,210,63,0.35) inset; }
   .lessons { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; text-align:left; }
   button.lesson { padding:10px 12px; text-align:left; position:relative; } button.lesson b { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:19px; display:block; }
   button.lesson small { display:block; font-weight:400; font-size:12.5px; opacity:0.85; margin-top:3px; line-height:1.35; }
@@ -308,17 +318,24 @@
         <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
         <button id="goOnline" class="hb alt"><b>온라인 대전</b><small>방 코드로 친구와 각자 컴퓨터에서</small></button>
         <button id="btnLocal2" class="hb"><b>2인 한 키보드</b><small>한 컴퓨터에서 둘이</small></button>
-        <button id="goTrain" class="hb train"><b>🎓 기술 배우기</b><small id="trainSub">대시·초록 슛·덩크·페이크·크로스오버·스틸·블록·아이템·특수기를 하나씩 연습</small></button>
+        <button id="goTrain" class="hb train"><b>🎓 기술 배우기</b><small id="trainSub">기본기 · 앨리웁·더블 클러치·유로 스텝</small></button>
+        <button id="goShot" class="hb shot"><b>🎯 슛 교실</b><small id="shotSub">초록 타이밍·3점·뱅크슛·페이더웨이·플로터</small></button>
       </div>
       <table class="keys">
         <tr><td>← →</td><td>이동 <span class="dim">(두 번 = 대시)</span></td><td>↑ 꾹 → 초록에서 떼기</td><td>슛 <span class="dim">(골밑 = 덩크)</span></td></tr>
         <tr><td>X</td><td>스틸</td><td>↓</td><td>페이크 / 블록</td></tr>
         <tr><td>Z</td><td>특수기</td><td>Esc · M</td><td>일시정지 · 소리</td></tr>
         <tr><td>공 들고 ←→ 반대로</td><td>크로스오버 <span class="dim">(따라붙던 수비가 휘청)</span></td><td>공 들고 대시</td><td>스핀 무브</td></tr>
-        <tr><td>공 들고 골대로 대시 중 ↑</td><td>셀프 앨리웁 <span class="dim">(림에서 1.4~4m)</span></td><td></td><td></td></tr>
+        <tr><td>공 들고 골대로 대시 중 ↑</td><td>셀프 앨리웁 <span class="dim">(림에서 1.4~4m)</span></td><td>덩크 점프 중 ↓</td><td>더블 클러치</td></tr>
+        <tr><td>골대로 대시 중 ↓</td><td>유로 스텝</td><td>골대로 달리며 X</td><td>플로터 <span class="dim">(1.4~3.4m)</span></td></tr>
+        <tr><td>골대 반대 방향키 + ↑</td><td>페이더웨이</td><td>슛 뗄 때 ↓ 누르고</td><td>뱅크슛 조준</td></tr>
       </table>
+      <button id="btnPatch" class="pnbtn">📢 패치 노트<span class="new" id="pnNew"></span></button>
     </div>
   </div>
+
+  <!-- 패치 공고 -->
+  <div id="patchNote" class="hidden"><div class="card"><div id="pnBody"></div><div class="row" style="margin-top:14px;justify-content:center"><button id="pnClose" class="primary">확인 (Enter)</button><button id="pnShot">🎯 슛 교실 가 보기</button></div></div></div>
 
   <!-- 빠른 경기 -->
   <div id="quick" class="overlay hidden">
@@ -419,7 +436,8 @@
   <!-- 기술 배우기 -->
   <div id="train" class="overlay hidden">
     <div class="card wide">
-      <div class="topline"><button class="back" data-go="menu">← 처음으로</button><h2>🎓 기술 배우기</h2><span class="dim" id="trainInfo"></span></div>
+      <div class="topline"><button class="back" data-go="menu">← 처음으로</button><h2 id="trainTitle">🎓 기술 배우기</h2><span class="dim" id="trainInfo"></span></div>
+      <div class="ttabs" id="trainTabs"></div>
       <div class="lessons" id="lessonList"></div>
     </div>
   </div>
@@ -478,20 +496,21 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=44"></script>
-<script src="src/sim.js?v=44"></script>
-<script src="src/ai.js?v=44"></script>
-<script src="src/career.js?v=44"></script>
-<script src="src/netcode.js?v=44"></script>
-<script src="src/online.js?v=44"></script>
-<script src="src/input.js?v=44"></script>
-<script src="src/audio.js?v=44"></script>
-<script src="src/render.js?v=44"></script>
-<script src="src/train.js?v=44"></script>
-<script src="src/screens.js?v=44"></script>
-<script src="src/careerui.js?v=44"></script>
-<script src="src/story.js?v=44"></script>
-<script src="src/dev.js?v=44"></script>
+<script src="src/config.js?v=45"></script>
+<script src="src/sim.js?v=45"></script>
+<script src="src/ai.js?v=45"></script>
+<script src="src/career.js?v=45"></script>
+<script src="src/netcode.js?v=45"></script>
+<script src="src/online.js?v=45"></script>
+<script src="src/input.js?v=45"></script>
+<script src="src/audio.js?v=45"></script>
+<script src="src/render.js?v=45"></script>
+<script src="src/train.js?v=45"></script>
+<script src="src/patchnotes.js?v=45"></script>
+<script src="src/screens.js?v=45"></script>
+<script src="src/careerui.js?v=45"></script>
+<script src="src/story.js?v=45"></script>
+<script src="src/dev.js?v=45"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -502,6 +521,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=44"></script>
+<script src="src/main.js?v=45"></script>
 </body>
 </html>

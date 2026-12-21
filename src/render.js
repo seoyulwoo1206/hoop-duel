@@ -825,6 +825,32 @@ window.BB = window.BB || {};
         o.footN = [14, -24]; o.footF = [-10, -2]; o.toeN = 0.8; o.toeF = 0.9; // 무릎을 높이 끌어올리고 뒷다리는 뒤로 뻗는 도약
         o.face = 'roar'; o.lean = k < 0.6 ? -0.16 : 0.14; o.tilt = k < 0.6 ? -0.1 : 0.08;
       }
+      // 페이더웨이: 몸을 뒤로 젖히고 앞다리를 들어 공간을 만듦
+      if (hasBall && p.charging === 1 && p.fade) { o.lean = -0.26; o.tilt = -0.12; o.footN = [16, -14]; o.footF = [-8, -2]; o.toeN = 0.6; }
+      // 더블 클러치: 머리 위의 공을 허리 아래로 끌어내렸다가 반대 손으로 다시 올림
+      if (hasBall && p.act === 'clutch') {
+        o.snap = true;
+        const tt = 1 - p.clutchT / Math.max(1, Math.round(C.clutchTime / C.dt));
+        let bx, by;
+        if (tt < 0.55) { const e = ease(tt / 0.55); bx = lerp(20, -12, e); by = lerp(-132, -64, e); }
+        else { const e = ease((tt - 0.55) / 0.45); bx = lerp(-12, 26, e); by = lerp(-64, -120, e); }
+        setBall(bx, by);
+        o.handN = [bx - 3, by + BR * 0.6]; o.handF = [bx + 4, by + BR * 0.3];
+        o.footN = [16, -30]; o.footF = [-8, -8]; o.toeN = 0.8; o.toeF = 0.9;
+        o.face = 'focus'; o.lean = 0.12; o.tilt = 0.08 - tt * 0.12;
+      }
+      // 유로 스텝: 공을 가슴에 끼고 크게 한 걸음 → 반대로 한 걸음
+      if (hasBall && p.act === 'euro') {
+        o.snap = true;
+        const tt = 1 - p.actT / Math.max(1, Math.round(C.euroTime / C.dt));
+        setBall(12, -104);
+        o.handN = [8, -100]; o.handF = [18, -98];
+        const st2 = tt < 0.5;
+        o.footN = st2 ? [24, -2] : [-6, -6]; o.footF = st2 ? [-16, -6] : [20, -2];
+        o.hip += 10; o.lean = st2 ? 0.2 : 0.08; o.tilt = st2 ? 0.14 : -0.14; o.face = 'focus';
+      }
+      // 플로터: 한 손으로 공을 높이 띄워 놓고 팔을 뻗은 채 살짝 뜀
+      if (!hasBall && p.act === 'float') { o.snap = true; o.handN = [26, -178]; o.handF = [4, -112]; o.footN = [12, -18]; o.footF = [-6, -4]; o.face = 'focus'; o.lean = 0.04; }
       // 셀프 앨리웁: 공을 띄운 뒤 두 손을 머리 위로 뻗고 림을 향해 날아오름
       if (p.oop && !hasBall) {
         o.snap = true;
@@ -1579,6 +1605,9 @@ window.BB = window.BB || {};
               banner(kind === 'thunder' ? '썬더 덩크!!!' : '메테오 슬램!!!', '#fff1a8', kind === 'thunder' ? '#2fa8ff' : '#ff6a00', true, '★ 특수기 ★');
               confetti(rc.x, rc.y, 70, 80); cameraFlashes(18); fx.led = { text: kind === 'thunder' ? '★ THUNDER DUNK ★  ' : '★ METEOR SLAM ★  ', color: kind === 'thunder' ? '#5fc8ff' : '#ff8a2a', t: 0 };
             }
+            else if (e.touch === 'clutch') { banner('더블 클러치!!', '#f6f0ff', '#a26bff', true, '공중에서 손을 바꿔 레이업'); confetti(rc.x, rc.y, 30, 40); cameraFlashes(8); fx.led = { text: '★ DOUBLE CLUTCH ★  ', color: '#c9a6ff', t: 0 }; }
+            else if (e.touch === 'floater') { banner('플로터!!', '#f0fbff', '#38b6ff', false, '블록 위로 사뿐히'); fx.led = { text: '★ FLOATER ★  ', color: '#7dd3ff', t: 0 }; }
+            else if (e.touch === 'fade' && e.pts === 2 && !e.bank) { banner('페이더웨이!!', '#fff4e8', '#ff8a3d', false, '물러서며 쏙'); fx.led = { text: '★ FADEAWAY ★  ', color: '#ffb36b', t: 0 }; }
             else if (e.alley) { banner('앨리웁!!!', '#f4fff0', '#2fd07a', true, '★ 셀프 앨리웁 ★'); confetti(rc.x, rc.y, 50, 60); cameraFlashes(14); fx.led = { text: '★ ALLEY-OOP ★  ', color: '#7dff8a', t: 0 }; }
             else if (e.dunk) { banner(['덩크!!!', '쾅!!!', '슬램 덩크!!!'][s.tick % 3], '#fff4b0', '#ff8a00', true); cameraFlashes(12); fx.led = { text: '★ DUNK ★  ', color: T.glow, t: 0 }; }
             else if (e.pts === 3) { banner(e.bank ? '뱅크 3점!!!' : '3점 슛!!!', '#e8fdff', '#1fb6ff', true, e.bank ? '백보드 맞고 3점!' : '먼 거리에서!'); confetti(rc.x, rc.y, 40, 40); cameraFlashes(6); fx.led = { text: '★ 3 POINTS ★  ', color: '#4fe3ff', t: 0 }; }
@@ -1627,6 +1656,8 @@ window.BB = window.BB || {};
           }
           case 'reach': A.stealT = 0; break;
           case 'shot': {
+            if (e.touch) { pop(p.x, p.y + 2.25, e.touch === 'clutch' ? '반대 손!' : '플로터!', '#7dd3ff'); fx.perfectBall = false; A.relT = 0; break; }
+            if (e.bankAim) pop(p.x, p.y + 2.65, '백보드 조준', '#9dffb0');
             fx.frozen[e.who] = { marker: p.marker, until: s.tick + 40, grade: e.grade, born: s.tick, half: p.greenHalf };
             const label = e.fire && e.grade === 'perfect' ? '🔥 불꽃 슛!' : { perfect: 'PERFECT!', early: '빨라요', late: '늦어요' }[e.grade];
             pop(p.x, p.y + 2.25, label, e.grade === 'perfect' ? '#5dff7a' : '#ffb84a');
@@ -1685,6 +1716,10 @@ window.BB = window.BB || {};
           case 'guard': pop(p.x, p.y + 2.3, '🛡️ 막음!', '#bfe9ff'); ring(sx(p.x), sy(p.y) - 70, '#bfe9ff', 110, 7); break;
           case 'slip': pop(p.x, p.y + 2.3, '미끌!', '#ffe14a'); sparks(sx(p.x), FLOOR, 14, ['#ffffff', '#ffe14a', '#9dffb0'], 220); fx.shake = Math.max(fx.shake, 5); break;
           case 'magnetMiss': pop(p.x, p.y + 2.3, '허공…', '#d7b0ff'); break;
+          case 'magnetFar': pop(p.x, p.y + 2.3, '🧲 너무 멀어요 (4.5m 안)', '#d7b0ff'); break;
+          case 'clutch': pop(p.x, p.y + 2.5, '더블 클러치!', '#c9a6ff'); ring(sx(p.x), sy(p.y) - 90, '#c9a6ff', 70, 4); fx.cheer = Math.max(fx.cheer, 0.8); break;
+          case 'euro': pop(p.x, p.y + 2.2, '유로 스텝!', '#ffd23f'); dust(sx(p.x), FLOOR + 4, 10, p.facing || 1); break;
+          case 'fadeaway': pop(p.x, p.y + 2.1, '페이더웨이', '#ffb36b'); dust(sx(p.x), FLOOR + 4, 6, -(p.facing || 1)); break;
           case 'putback': pop(p.x, p.y + 2.4, '풋백!', '#ffd23f'); fx.cheer = Math.max(fx.cheer, 0.8); break;
           case 'stepback': pop(p.x, p.y + 2.1, '스텝백!', '#7dd3ff'); break;
           case 'frozen': pop(p.x, p.y + 2.3, '꽁꽁!', '#bff6ff'); ring(sx(p.x), sy(p.y) - 80, '#bff6ff', 120, 8); fx.shake = Math.max(fx.shake, 6); break;
@@ -1698,7 +1733,7 @@ window.BB = window.BB || {};
             break;
           }
           case 'broke': {
-            pop(p.x, p.y + 2.3, '발목 브레이커!', '#ff7ad9'); fx.cheer = Math.max(fx.cheer, 1); fx.shake = Math.max(fx.shake, 4);
+            pop(p.x, p.y + 2.3, e.euro ? '유로 스텝에 휘청!' : '발목 브레이커!', '#ff7ad9'); fx.cheer = Math.max(fx.cheer, 1); fx.shake = Math.max(fx.shake, 4);
             dust(sx(p.x), FLOOR + 4, 12, 0); ring(sx(p.x), FLOOR - 10, '#ff7ad9', 90, 6);
             break;
           }
@@ -2077,7 +2112,7 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop });
+          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
