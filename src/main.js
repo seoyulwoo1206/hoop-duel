@@ -362,8 +362,8 @@ window.BB = window.BB || {};
       btns.again.textContent = '다시 하기 (Enter)'; btns.menu.textContent = '나가기 (Esc)';
     }
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
-    if (app.mode !== 'train' && s.fg) detail.innerHTML += fgHTML(s);
-    if (learned) detail.innerHTML += `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`;
+    if (app.mode !== 'train' && s.fg) detail.insertAdjacentHTML('afterbegin', fgHTML(s)); // 점수 바로 아래. (innerHTML +=는 앞서 그린 상대 얼굴 캔버스를 지워서 쓰지 않음)
+    if (learned) detail.insertAdjacentHTML('beforeend', `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`);
     app.hl = buildHighlights();
     $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
     $('btnHL').textContent = `명장면 ${app.hl.sets.best.length} (H)`;
