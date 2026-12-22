@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=63';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=64';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -335,11 +335,12 @@ window.BB = window.BB || {};
     const me = app.mode === 'online' ? app.cfg.me : app.mode === 'local2' ? s.winner : 0, look = app.view.looks[s.winner];
     if (!app.view.use3d || !BB.R3D || !BB.R3D.hero || !BB.Ceremony.has(look)) { app.celeNo = true; return false; }
     app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, lost: s.winner !== me, name: app.view.names[me], foe: { look: app.view.looks[1 - s.winner], team: s.players[1 - s.winner].team, kit: (app.view.kits || [])[1 - s.winner] || null }, t: 0, held: 0, slide: 0 };
+    const pick = BB.Ceremony.choose(s); Object.assign(app.cele, { scene: pick.scene, tag: pick.tag, lostTag: pick.lost, how: pick.how }); // 경기 내용에 맞는 장면·문구
     app.screen = 'ceremony'; BB.Audio.sfx('squeak'); return true;
   }
   function ceremonyFrame(dt) {
-    const c = app.cele, M = BB.Ceremony.MOVES[c.look];
-    if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx('slamHit'); BB.Audio.sfx('cheer', true); BB.Audio.sfx(c.lost ? 'lose' : 'fanfare'); }
+    const c = app.cele, M = BB.Ceremony.MOVES[BB.Ceremony.key(c)];
+    if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx(c.scene === 'three' ? 'swish' : c.scene === 'ankle' ? 'steal' : 'slamHit'); if (c.scene === 'block') BB.Audio.sfx('block'); BB.Audio.sfx('cheer', true); BB.Audio.sfx(c.lost ? 'lose' : 'fanfare'); }
     else if (c.t === M.ti && c.held < BB.Ceremony.hold) c.held += dt; // '탁' 멈춤
     else c.t += dt * (c.t < M.ti && c.t > M.ti - 0.35 ? 0.55 : 1); // 꽂기 직전은 살짝 느리게
     if (app.screen === 'ceremony' && c.t < M.ti - 0.4) hlSlice(); else if (app.screen === 'ceremony' && c.t > M.ti + 0.3) hlSlice(); // 꽂는 순간에는 쉼
@@ -348,7 +349,7 @@ window.BB = window.BB || {};
     if (!ok) { app.cele = null; app.celeNo = true; if (app.screen === 'ceremony') app.screen = 'match'; return; }
     if (app.screen === 'ceremony' && c.t > M.end + (c.lost ? 1.1 : 0.75)) showResult();
   }
-  function skipCeremony() { const c = app.cele, M = BB.Ceremony.MOVES[c.look]; if (c.t < M.end) { c.t = M.end; c.held = 9; } showResult(); }
+  function skipCeremony() { const c = app.cele, M = BB.Ceremony.MOVES[BB.Ceremony.key(c)]; if (c.t < M.end) { c.t = M.end; c.held = 9; } showResult(); }
   function showResult() {
     if (app.screen === 'result') return;
     $('result').classList.toggle('win3d', !!app.cele);

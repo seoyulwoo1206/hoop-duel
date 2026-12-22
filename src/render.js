@@ -1885,8 +1885,8 @@ window.BB = window.BB || {};
     // [사용자 피드백 2026-12-22] "앨리웁에서 웁이 이상하게 뜸" → 글꼴은 글자 조각을 처음 쓸 때 받는데, 받기 전에 다른 글꼴로 그린 글자 그림을 계속 다시 썼다.
     //  → 화면에 뜨는 글자를 시작할 때 미리 받고, 조각이 새로 도착하면 글자 그림을 버리고 다시 만든다
     if (document.fonts && document.fonts.load) {
-      const names = [BB.SUPERS, BB.ITEMS, BB.Ceremony && BB.Ceremony.MOVES, CHARS].map((o) => Object.values(o || {}).map((v) => (v && v.name) || '').join('')).join('');
-      const pre = () => document.fonts.load('40px "Black Han Sans"', '크로스오버레그루비하인드백보우점무지개슛썬더덩메테슬램특수기블클러치공중에서손을바꿔이업플터록위사뿐히페웨물며쏙앨리웁셀프쾅뱅맞고먼거를린골틸반대조준불꽃빨라요늦어찌릿날아감자석강탈있때만막음미끌허든앞가초좁짐너멀안유텝풋꽁빗나휘청발목브커시작연장전저넣으면승경종료템상다는제직접해세패배엔꼭긴선수입장중' + names).then(() => CT.clear()).catch(() => {});
+      const names = () => [...new Set(([BB.SUPERS, BB.ITEMS, BB.Ceremony && BB.Ceremony.MOVES, CHARS].map((o) => Object.values(o || {}).map((v) => (v && v.name) || '').join('')).join('') + (BB.Ceremony ? String(BB.Ceremony.choose) : '')).match(/[가-힣]/g) || [])].join(''); // choose의 코드 글자에서 세리머니 문구를 통째로 뽑음
+      const pre = () => document.fonts.load('40px "Black Han Sans"', '크로스오버레그루비하인드백보우점무지개슛썬더덩메테슬램특수기블클러치공중에서손을바꿔이업플터록위사뿐히페웨물며쏙앨리웁셀프쾅뱅맞고먼거를린골틸반대조준불꽃빨라요늦어찌릿날아감자석강탈있때만막음미끌허든앞가초좁짐너멀안유텝풋꽁빗나휘청발목브커시작연장전저넣으면승경종료템상다는제직접해세패배엔꼭긴선수입장중' + names()).then(() => CT.clear()).catch(() => {});
       pre(); window.addEventListener('load', pre); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => CT.clear());
     }
     const CT_SIZES = [16, 24, 36, 52, 76, 108, 160, 216];
@@ -2423,14 +2423,14 @@ window.BB = window.BB || {};
       return true;
     }
     function ceremonyShot(c) {
-      const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(c.look, c.t), M = P.M;
+      const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(CE.key(c), c.t), M = P.M;
       const o = { org: [P.x, -P.y], hip: P.hip, lean: P.lean, tilt: P.tilt, sq: 1, spin: 0, turnX: 1, footN: P.fN, footF: P.fF, handN: P.hN, handF: P.hF, toeN: P.toe, toeF: P.toe, face: 'happy' };
       const hit = c.t >= M.ti ? c.t - M.ti + (c.held || 0) : -1, J = Object.assign(joints({ facing: 1 }, 0, null, c.look, o), { outU: P.oU, outF: P.oF });
       const lost = !!c.lost, LC1 = '#dfe6ff', LC2 = '#5d6b9e'; // [사용자 피드백 2026-12-22] "진 사람은 왜 패배 모션이 안 뜨냐" → 내가 졌을 때: 좌절하는 내 선수를 비추고 차가운 색으로
-      if (lost) { const u = clamp((c.t - M.ti - 0.35) / 0.8, 0, 1), e = u * u * (3 - 2 * u), Z = [0.5 + Math.sin(Math.max(0, c.t - M.end) * 0.5) * 0.1, 0.05, 500, -84, 78]; P.cam = P.cam.map((v, k) => lerp(v, Z[k], e)); }
+      if (lost) { const u = clamp((c.t - M.ti - 0.35) / 0.8, 0, 1), e = u * u * (3 - 2 * u), Z = [0.5 + Math.sin(Math.max(0, c.t - M.end) * 0.5) * 0.1, 0.05, 500, -84 + (M.ox || 0), 78]; P.cam = P.cam.map((v, k) => lerp(v, Z[k], e)); }
       let foe = null;
       if (c.foe) {
-        const Q = CE.foeAt(c.foe.look, c.t - M.ti), o2 = { org: [Q.x, -Q.y], hip: Q.hip, lean: Q.lean, tilt: Q.tilt, sq: 1, spin: 0, turnX: 1, footN: Q.fN, footF: Q.fF, handN: Q.hN, handF: Q.hF, toeN: Q.toe, toeF: Q.toe, face: 'sad' };
+        const Q = CE.foeAt(c.foe.look, c.t - M.ti, c.scene, c.how), o2 = { org: [Q.x, -Q.y], hip: Q.hip, lean: Q.lean, tilt: Q.tilt, sq: 1, spin: 0, turnX: 1, footN: Q.fN, footF: Q.fF, handN: Q.hN, handF: Q.hF, toeN: Q.toe, toeF: Q.toe, face: 'sad' };
         foe = { J: Object.assign(joints({ facing: 1 }, 1, null, c.foe.look, o2), { outU: Q.oU, outF: Q.oF, bend: Q.bend }), T: kitColors(c.foe.team, c.foe.kit), spin: Q.spin, z: Q.z };
       }
       const shot = BB.R3D && BB.R3D.hero && (!foe || BB.R3D.ready) && BB.R3D.hero(J, T, { warm: c.warm, foe, ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
@@ -2479,13 +2479,13 @@ window.BB = window.BB || {};
       g.restore();
       // 기술 이름표
       if (after) {
-        const label = lost ? '다음엔 꼭 이긴다!' : M.name, TC = lost ? '#46538a' : T.main;
+        const label = lost ? c.lostTag || '다음엔 꼭 이긴다!' : M.name, TC = lost ? '#46538a' : T.main;
         const k = elastic(clamp((hit - (lost ? 1.1 : 0.12)) / 0.5, 0, 1)), y = H - 46;
         g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(label).width + 90);
         g.fillStyle = OUT; g.beginPath(); g.moveTo(-tw / 2 - 6, 34); g.lineTo(-tw / 2 + 18, -34); g.lineTo(tw / 2 + 6, -34); g.lineTo(tw / 2 - 18, 34); g.closePath(); g.fill();
         g.fillStyle = TC; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
         comicText(label, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', lost ? LC1 : '#fff3c4', 0, 1, 1, 38);
-        comicText(c.name, cx - tw / 2 + 30, y - 40, 24, '#ffffff', lost ? LC1 : T.light, 0, clamp((hit - (lost ? 1.3 : 0.3)) * 4, 0, 1));
+        comicText(c.name + (!lost && c.tag ? ' · ' + c.tag : ''), cx, y - 54, 26, '#ffffff', lost ? LC1 : T.light, 0, clamp((hit - (lost ? 1.3 : 0.3)) * 4, 0, 1));
       }
       if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('Space · 클릭: 넘기기', W - 20, H - 20); }
       if (hit >= 0 && hit < 0.22) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - hit / 0.22)})`; g.fillRect(0, 0, W, H); }

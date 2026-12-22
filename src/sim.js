@@ -102,6 +102,7 @@ window.BB = window.BB || {};
               flightT: 0, touched: false, lock: [0, 0], superShot: false, lastShot: null, magnet: -1, sure: false, behind: false, noScore: false, rainbow: false },
       events: [],
       fg: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+      tl: [0, 1].map(() => ({ dunk: 0, three: 0, blk: 0, stl: 0, ank: 0, down: 0 })), lead: null, // down: 가장 크게 뒤진 점수, lead: 마지막으로 앞서 나간 골
       lastShotInfo: null,
     };
     placeTipoff(s);
@@ -117,7 +118,11 @@ window.BB = window.BB || {};
     Object.assign(s.ball, { x: mid, y: 1.0, vx: 0, vy: 0, holder: -1, state: 'dead', shooter: -1, touched: false, superShot: false });
   }
 
-  function emit(s, type, data) { s.events.push(Object.assign({ type, tick: s.tick }, data || {})); }
+  function emit(s, type, data) {
+    s.events.push(Object.assign({ type, tick: s.tick }, data || {}));
+    const L = s.tl; if (!L) return; // 경기 기록(세리머니 장면 고르기용). 상태 안에 있어서 온라인 롤백 때도 같이 되돌아감
+    if (type === 'block') L[data.who].blk++; else if (type === 'steal') L[data.who].stl++; else if (type === 'ankle' || type === 'broke') L[data.by].ank++;
+  }
 
   // ── 공 위치(들고 있을 때) ───────────────────────────
   function heldBallPos(s, p) {
@@ -836,6 +841,10 @@ window.BB = window.BB || {};
     const team = hoop === 1 ? 0 : 1; // 오른쪽(1) 골대에 넣으면 0팀 득점
     const pts = b.dunk ? 2 : b.value;
     s.score[team] += pts;
+    if (s.tl) {
+      const a = s.score[team], o = s.score[1 - team], L = s.tl[team]; if (b.dunk) L.dunk++; else if (pts === 3) L.three++;
+      s.tl[1 - team].down = Math.max(s.tl[1 - team].down, a - o); if (a > o && a - pts <= o) s.lead = { team, pts, dunk: !!b.dunk, clock: s.clock, ot: !!s.overtime };
+    }
     if (!(b.fgZone >= 0 && b.fgBy === team)) fgAtt(s, team, b.value === 3 ? 2 : 0); // 튕긴 공이 들어간 경우(팁인) 등: 골밑 시도·성공으로
     s.fg[team][b.fgZone * 2 + 1]++;
     const scorer = s.players[team];
