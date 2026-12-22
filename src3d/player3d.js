@@ -540,7 +540,7 @@ function renderPlayer(idx, J, T, ball, opt) {
       const away = new Vector3(ball.at[0] - (J.haN[0] + J.haF[0]) / 2, -(ball.at[1] - (J.haN[1] + J.haF[1]) / 2), 0); if (away.lengthSq() > 1) away.normalize().multiplyScalar(R * 0.55); vA.add(away);
     } else if (dd < R * 1.9) { // 한 손으로 받침: 손바닥에서 2D 방향으로 공 반지름만큼
       const dir = new Vector3(ball.at[0] - h2[0], -(ball.at[1] - h2[1]), 0); if (dir.lengthSq() < 0.01) dir.set(0, 1, 0); dir.normalize();
-      vA.copy(H).addScaledVector(dir, R * 0.95);
+      vA.copy(H).addScaledVector(dir, R * 0.76);
     } else { // 드리블 등: 손바닥에서 2D와 같은 거리만큼
       vA.copy(H).add(new Vector3(ball.at[0] - h2[0], -(ball.at[1] - h2[1]), 0));
     }

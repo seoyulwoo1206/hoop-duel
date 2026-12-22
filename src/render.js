@@ -690,7 +690,7 @@ window.BB = window.BB || {};
     function poseOf(p, idx, s, look) {
       const A = fx.anim[idx], b = s.ball, hasBall = b.holder === idx, f = p.facing || 1;
       const PSK = PS * ((CHARS[look] || CHARS.jun).h || 1); // 캐릭터 키를 반영한 그림 배율
-      const opp = s.players[1 - idx];
+      const opp = s.players[1 - idx]; A.psk = PSK;
       const o = {
         hip: 0, lean: 0, sq: A.sq, spin: 0, footN: [10, -2], footF: [-9, -2], handN: [10, -62], handF: [-6, -62], toeN: 0, toeF: 0,
         face: 'normal', tilt: 0, stars: p.act === 'stun', turnX: 1, ballAt: null, ballBehind: false, snap: false,
@@ -751,7 +751,7 @@ window.BB = window.BB || {};
         if (!hasBall) {
           const blocking = oppShooting || (b.state === 'flight' && b.shooter === 1 - idx && b.vy > 0);
           if (blocking) { // 블록: 한 손은 쭉 위로, 다른 손은 아래로 균형
-            o.handN = [30, -166]; o.handF = [-26, -96]; o.footN = [10, -10]; o.footF = [-6, -5]; o.toeN = 0.9; o.toeF = 0.8; o.face = 'roar'; o.lean = 0.06; o.tilt = -0.08;
+            o.handN = [34, -214]; o.handF = [-30, -66]; o.wrN = 0.35; o.footN = [9, -4]; o.footF = [-11, -8]; o.toeN = 0.9; o.toeF = 0.95; o.face = 'roar'; o.lean = 0.08; o.tilt = -0.1; // (영상 참고) 한 팔은 끝까지, 반대 팔은 아래로
           } else { o.handN = [24, -160]; o.handF = [10, -158]; o.footN = [8, -9]; o.footF = [-6, -5]; o.face = 'effort'; } // 리바운드: 두 손을 쭉 위로
         }
       }
@@ -824,13 +824,16 @@ window.BB = window.BB || {};
         o.snap = true;
         const vy0 = C.jumpV * C.dunkJumpMul * (p.stats.jump || 1);
         const k = clamp(1 - p.vy / vy0, 0, 1);
-        let bx, by;
-        if (k < 0.6) { const e = ease(k / 0.6); bx = lerp(22, -26, e); by = lerp(-88, -166, e); }
-        else { const e = ease((k - 0.6) / 0.4); bx = lerp(-26, 40, e); by = lerp(-166, -140, e); }
+        // [사용자 제공 경기 영상 참고 2026-12-22] ① 두 손으로 모아 뛰기 ② 팔을 거의 편 채 공을 머리 뒤로 크게 젖히고 버티기 ③ 크게 휘둘러 꽂기. 다리는 앞무릎을 높이 들었다가 아래로 편다
+        const ga = ease(clamp(k / 0.2, 0, 1)), sw = ease(clamp((k - 0.16) / 0.36, 0, 1)), sl = ease(clamp((k - 0.64) / 0.28, 0, 1)), leg = ease(clamp((k - 0.4) / 0.4, 0, 1));
+        const an = lerp(lerp(0.15, 2.2, sw), 1.05, sl), rr = lerp(lerp(26, 56, sw), 56, sl); // 어깨를 중심으로 한 각도(앞 0 → 위 1.57 → 뒤)와 길이
+        const bx = 7 + Math.cos(an) * rr, by = -97 - Math.sin(an) * rr + (1 - sw) * lerp(8, 14, ga);
         setBall(bx, by);
-        o.handN = [bx - 3, by + BR * 0.6]; o.handF = k < 0.6 ? [30, -124] : [-20, -100];
-        o.footN = [14, -24]; o.footF = [-10, -2]; o.toeN = 0.8; o.toeF = 0.9; // 무릎을 높이 끌어올리고 뒷다리는 뒤로 뻗는 도약
-        o.face = 'roar'; o.lean = k < 0.6 ? -0.16 : 0.14; o.tilt = k < 0.6 ? -0.1 : 0.08;
+        const two = 1 - sw; o.handN = [bx - Math.cos(an) * BR * 0.8, by + Math.sin(an) * BR * 0.8 + two * 6];
+        o.handF = [lerp(lerp(bx - 4, 44, sw), -24, sl), lerp(lerp(by + 6, -118, sw), -74, sl)]; // 반대 팔: 공을 받치다 → 앞으로 뻗어 균형 → 아래로
+        o.wrN = lerp(-0.3 * sw, 1.1, sl); o.outU = -0.3 * two; o.outF = -0.5 * two;
+        o.footN = [lerp(22, 5, leg), lerp(-46 * ga, -5, leg)]; o.footF = [lerp(-20, -10, leg), lerp(-6, 0, leg)]; o.toeN = 0.85; o.toeF = 1; o.legK = lerp(1, 1.2, leg);
+        o.face = 'roar'; o.lean = lerp(lerp(0.12 * ga, -0.24, sw), 0.2, sl); o.tilt = lerp(-0.12 * sw, 0.12, sl);
       }
       // 페이더웨이: 몸을 뒤로 젖히고 앞다리를 들어 공간을 만듦
       if (hasBall && p.charging === 1 && p.fade) { const k = ease(clamp(p.chargeT / 0.24, 0, 1)); o.lean = -0.27 * k; o.tilt = -0.12 * k; o.footN = [10 + 9 * k, -8 - 9 * k]; o.footF = [-6, -2 + k]; o.toeN = 0.6; o.toeF = 0.8; }
@@ -889,21 +892,21 @@ window.BB = window.BB || {};
       // 슛 뒤 팔로스루: 슛한 팔을 쭉 뻗고 손목을 꺾은 채(구스넥) 잠깐 유지
       //  ④ 팔을 끝까지 펴며 손목을 앞으로 꺾기(0.1초) → 받치던 손은 옆으로 떨어짐 → 꺾은 채 버티기 → 착지하며 내리기
       if (!hasBall && A.relT < 1.02 && !BUSY[p.act] && !(p.dashT > 0)) {
-        const t = A.relT, kN = 1 - ease(clamp((t - (running ? 0.35 : 0.72)) / 0.3, 0, 1)), kF = 1 - ease(clamp((t - 0.1) / 0.45, 0, 1)), snapK = ease(clamp(t / 0.1, 0, 1));
+        const t = A.relT, kN = 1 - ease(clamp((t - (running ? 0.35 : 0.72)) / 0.3, 0, 1)), kF = 1 - ease(clamp((t - 0.24) / 0.4, 0, 1)), gd = ease(clamp((t - 0.1) / 0.35, 0, 1)), snapK = ease(clamp(t / 0.1, 0, 1));
         if (!p.onGround) { o.handN = [16, -92]; o.handF = [2, -92]; } // (공중 기본 자세는 두 손을 든 리바운드 자세라, 내릴 때는 편하게 내린 팔로)
         o.handN = [lerp(o.handN[0], lerp(16, 62, snapK), kN), lerp(o.handN[1], lerp(-158, -222, snapK), kN)];
-        o.handF = [lerp(o.handF[0], lerp(8, 20, snapK), kF), lerp(o.handF[1], lerp(-150, -118, snapK), kF)];
+        o.handF = [lerp(o.handF[0], lerp(lerp(8, 34, snapK), 24, gd), kF), lerp(o.handF[1], lerp(lerp(-150, -178, snapK), -128, gd), kF)]; // (영상 참고) 받치던 손도 잠깐 위에 남았다가 내려옴
         o.wrN = lerp(-0.8, 1.3, snapK) * kN; o.wrF = 0.15 * kF; o.outU = lerp(-0.36, -0.16, snapK) * kN; o.outF = lerp(-0.55, 0, snapK) * kN;
         if (!p.onGround) { o.footN = [lerp(o.footN[0], 7, kN), lerp(o.footN[1], -1, kN)]; o.footF = [lerp(o.footF[0], -5, kN), lerp(o.footF[1], -2, kN)]; o.toeN = 0.85; o.toeF = 0.8; o.lean = lerp(o.lean, p.fade ? -0.2 : 0.03, kN); }
         else if (!running) { const q = Math.exp(-A.landT * 6); o.hip += 20 * q; o.lean += 0.16 * q; o.legK = lerp(1.2, 1, q); o.footN = [14, -2]; o.footF = [-12, -2]; } // 두 발로 무릎을 굽히며 착지
         o.face = 'hope';
       }
       // 림에 매달리기
-      if (p.act === 'hang') {
+      if (p.act === 'hang' || A.hk > 0) {
         const h = BB.Sim.targetHoop(p.team), rc = P3(rimXOf(h), C.rimY, 0);
         const rl = toL(rc.x - f * C.rimR * PX * 0.9, rc.y);
         o.handN = [rl[0], rl[1] + 2]; o.handF = [rl[0] - 7, rl[1]];
-        o.footN = [Math.sin(time * 7) * 6, -4]; o.footF = [-5 + Math.sin(time * 7 + 1) * 6, -10];
+        const sg = Math.sin(A.landT * 9) * 11; o.footN = [10 + sg, -8]; o.footF = [-4 + sg, -16]; // 다리가 앞뒤로 흔들림
         o.toeN = 0.8; o.toeF = 0.8; o.face = 'roar'; o.lean = -0.06; o.snap = true;
       }
       // 스틸 시도 / 헛손질: 앞발을 내딛고 낮게 손을 뻗어 공을 쳐냄
@@ -1028,7 +1031,8 @@ window.BB = window.BB || {};
     // 화면에서 선수를 그리는 기준점(림에 매달릴 때는 림 앞쪽으로 살짝 옮김)
     function playerOrigin(p) {
       let x = sx(p.x), y = sy(p.y);
-      if (p.act === 'hang') { x -= (p.facing || 1) * 16; y -= 14; }
+      const A = fx.anim[p.team]; // [영상 참고 2026-12-22] 덩크 뒤 림이 배 높이에 있어 서 있는 듯 보임 → 팔을 뻗어 림을 잡은 높이로 몸을 내려 매달림(판정 위치는 그대로, 그림만)
+      if (p.act === 'hang' || (A && A.hk > 0)) { x -= (p.facing || 1) * 4; if (A && A.hk > 0) y = Math.max(y, A.hy); }
       return [x, y];
     }
     // 굵기가 줄어드는 팔다리(위쪽 마디 w1, 아래쪽 마디 w2)
@@ -1796,6 +1800,7 @@ window.BB = window.BB || {};
         A.blink -= dt; if (A.blink < 0) A.blink = 2 + Math.random() * 2.5;
         // 스프링으로 찌그러짐 복원
         A.sqV += (1 - A.sq) * 260 * dt; A.sqV *= Math.pow(0.0005, dt); A.sq += A.sqV * dt;
+        if (p.act === 'hang') { A.hk = Math.min(1, (A.hk || 0) + dt / 0.12); A.hy = lerp(sy(p.y), sy(C.rimY) + 150 * (A.psk || PS), ease(A.hk)); } else if (A.hk > 0 && (p.onGround || sy(p.y) >= A.hy)) A.hk = 0;
         A.relT += dt; A.landT += dt; A.stealT += dt; A.zapT += dt;
         if (dt > 0) { A.hist.push([p.x, p.y]); if (A.hist.length > 8) A.hist.shift(); }
         if (p.act === 'thunder' && Math.random() < 0.5) sparks(sx(p.x), sy(p.y) - 60 - Math.random() * 60, 2, ['#bfe9ff', '#ffffff', '#5fc8ff'], 200);
