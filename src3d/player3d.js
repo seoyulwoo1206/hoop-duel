@@ -316,6 +316,8 @@ function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다
     loader.parse(unmix(u.subarray(4), n), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
   }).catch(() => { BASE[n] = null; });
 }
+// 모델 준비 상태: ok(그릴 수 있음) / wait(받는 중, 안 받았으면 지금 시작) / fail(파일이 없거나 실패)
+function state(look) { const n = modelName(look); loadModel(n); return BASE[n] ? 'ok' : BASE[n] === null ? 'fail' : 'wait'; }
 const boneKey = (n) => n.replace(/^mixamorig\d*:?/, '');
 function hexMul(hex, k) { const c = new Color(hex); c.multiplyScalar(k); return c; }
 function buildModel(ch, T) {
@@ -695,4 +697,4 @@ function bigRenderer() {
   BIGR.setPixelRatio(1); BIGR.setSize(BIG_W, BIG_H, false); BIGR.toneMapping = NeutralToneMapping; BIGR.toneMappingExposure = 1.0; BIGR.outputColorSpace = SRGBColorSpace; BIGR.shadowMap.enabled = false;
   return BIGR;
 }
-BB.R3D = { ready: true, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };
+BB.R3D = { ready: true, state, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };

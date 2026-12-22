@@ -27,10 +27,22 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=61';
-    sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
-    sc.onload = () => refreshPortraits();
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=62';
+    sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
+    sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
+  }
+  // 3D 선수 미리 받기: 내 선수부터, 나머지는 메뉴에 있을 때 한 명씩(경기 시작 때 기다리지 않게)
+  function preload3d() {
+    if (!BB.R3D || !BB.R3D.state) return;
+    let mine = null; try { mine = BB.Career.load().char; } catch (e) { /* 커리어 기록 없음 */ }
+    const q = [...new Set([store('hd_char') || 'jun', mine, app.oChar].filter(Boolean).concat(navigator.connection && navigator.connection.saveData ? [] : Object.keys(R.CHARS)))]; let cur = null;
+    const id = setInterval(() => { if (cur && BB.R3D.state(cur) === 'wait') return; if (!app.use3d || app.screen === 'match' || app.screen === 'demo' || app.screen === 'ceremony') return; cur = q.shift(); if (!cur) { clearInterval(id); return; } BB.R3D.state(cur); }, 250);
+  }
+  // 경기에 나올 3D 선수를 아직 받는 중인가(최대 10초까지만 기다림)
+  function hold3d(dt) {
+    const V = app.view; if (!V || !V.use3d || app.loadT > 10) return false;
+    const w = BB.R3D ? V.looks.some((k) => BB.R3D.state && BB.R3D.state(k) === 'wait') : !BB.r3dFail; if (w) app.loadT = (app.loadT || 0) + dt; return w;
   }
   BB.use3d = app.use3d;
   // 화면에 떠 있는 선수 얼굴(선수 고르기·상대 카드·스토리 등)을 지금 설정(2D/3D)으로 다시 그림
@@ -60,7 +72,7 @@ window.BB = window.BB || {};
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
-    app.demo = null; app.cele = null; app.celeNo = false; app.overT = 0; app.warm = false; app.hlGen = null; app.hlRes = null; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
+    app.demo = null; app.cele = null; app.celeNo = false; app.loadT = 0; app.overT = 0; app.warm = false; app.hlGen = null; app.hlRes = null; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -247,6 +259,10 @@ window.BB = window.BB || {};
     app.last = now;
     if (app.screen === 'replay') { replayFrame(dtReal); return; }
     if (app.cele && (app.screen === 'ceremony' || app.screen === 'result')) { ceremonyFrame(dtReal); return; }
+    if ((app.screen === 'match' || app.screen === 'demo') && app.view) { // 3D 선수가 준비될 때까지 시작을 잠깐 미룸(온라인은 두 컴퓨터가 어긋나면 안 돼서 카운트다운 동안 모습만 가림)
+      const h = hold3d(dtReal), cs = curState(); app.view.hold3d = h && (app.mode !== 'online' || (!!cs && cs.phase === 'countdown'));
+      if (h && app.mode !== 'online' && !app.paused) { R.draw(app.demo ? app.demo.s : cs, app.view); return; }
+    }
     if (app.screen === 'demo' && app.demo) { demoFrame(dtReal); if (app.demo) { trainHud(); R.draw(app.demo.frac > 0 && !app.demo.outro ? lerpState(app.demo.prev, app.demo.s, app.demo.frac) : app.demo.s, app.view); return; } }
     if (app.screen === 'match' && !app.paused) {
       app.acc += dtReal;

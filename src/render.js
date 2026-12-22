@@ -1877,6 +1877,13 @@ window.BB = window.BB || {};
     }
     // [사용자 피드백 2026-12-22] "승리 세리머니 좀 끊김" → 글자가 커졌다 작아지는 동안 크기마다(12픽셀 간격) 글자 그림을 새로 만들었고, 큰 글자는 한 장에 1초까지 걸렸다.
     //  이제 크기는 몇 단계뿐이고, 움직이는 글자는 최종 크기(base) 한 장만 만들어 늘였다 줄였다 한다
+    // [사용자 피드백 2026-12-22] "앨리웁에서 웁이 이상하게 뜸" → 글꼴은 글자 조각을 처음 쓸 때 받는데, 받기 전에 다른 글꼴로 그린 글자 그림을 계속 다시 썼다.
+    //  → 화면에 뜨는 글자를 시작할 때 미리 받고, 조각이 새로 도착하면 글자 그림을 버리고 다시 만든다
+    if (document.fonts && document.fonts.load) {
+      const names = [BB.SUPERS, BB.ITEMS, BB.Ceremony && BB.Ceremony.MOVES, CHARS].map((o) => Object.values(o || {}).map((v) => (v && v.name) || '').join('')).join('');
+      const pre = () => document.fonts.load('40px "Black Han Sans"', '크로스오버레그루비하인드백보우점무지개슛썬더덩메테슬램특수기블클러치공중에서손을바꿔이업플터록위사뿐히페웨물며쏙앨리웁셀프쾅뱅맞고먼거를린골틸반대조준불꽃빨라요늦어찌릿날아감자석강탈있때만막음미끌허든앞가초좁짐너멀안유텝풋꽁빗나휘청발목브커시작연장전저넣으면승경종료템상다는제직접해세패배엔꼭긴선수입장중' + names).then(() => CT.clear()).catch(() => {});
+      pre(); window.addEventListener('load', pre); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => CT.clear());
+    }
     const CT_SIZES = [16, 24, 36, 52, 76, 108, 160, 216];
     function comicGet(text, size, c1, c2) {
       const bs = CT_SIZES.find((v) => v >= size) || 216, key = text + '|' + bs + '|' + c1 + '|' + c2 + '|' + Math.min(3, Math.max(1, K)).toFixed(2);
@@ -1936,6 +1943,10 @@ window.BB = window.BB || {};
       }
       return cx;
     }
+    // 3D 선수 파일을 아직 받는 중인가(3D를 끄거나 받기에 실패하면 아님)
+    function wait3d(look) { return !!BB.use3d && (BB.R3D ? !!BB.R3D.state && BB.R3D.state(look) === 'wait' : !BB.r3dFail); }
+    // 받는 동안 얼굴 자리에 넣는 그림자 실루엣
+    function silhouette(c, x, y, r, T) { c.fillStyle = hexA(T.dark, 0.9); c.beginPath(); c.arc(x, y - r * 0.22, r * 0.36, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x, y + r * 0.78, r * 0.72, r * 0.6, 0, Math.PI, TAU); c.fill(); }
     function emblem(x, y, team, superM, ready, look) {
       const T = TEAMS[team];
       // 슈퍼 게이지 링
@@ -1951,6 +1962,7 @@ window.BB = window.BB || {};
       // 선수 얼굴 미니 초상(3D를 켜면 사람 모델 얼굴 사진)
       const ph = curView && curView.use3d && BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(look, kitColors(team, curKits[team])) : null;
       if (ph) { g.save(); circle(x, y, 25); g.clip(); g.save(); if (team === 1) { g.translate(x * 2, 0); g.scale(-1, 1); } g.drawImage(ph, x - 27, y - 27, 54, 54); g.restore(); g.restore(); return; }
+      if (curView && curView.use3d && wait3d(look)) { g.save(); circle(x, y, 25); g.clip(); silhouette(g, x, y, 26, T); g.restore(); return; }
       g.save(); circle(x, y, 25); g.clip();
       g.translate(x - 2, y + 30); g.scale(0.62 * (team === 0 ? 1 : -1), 0.62);
       drawHead(0, -44, CHARS[look] || CHARS.band, { face: ready ? 'roar' : 'normal', tilt: 0 }, { x: 0, y: 0, facing: 1 }, { ball: { x: 0, y: 1.0 } }, team);
@@ -2124,7 +2136,16 @@ window.BB = window.BB || {};
           const fg2 = g.createRadialGradient(sx(p.x), sy(p.y) - 80, 10, sx(p.x), sy(p.y) - 80, 110); fg2.addColorStop(0, 'rgba(255,140,40,0.28)'); fg2.addColorStop(1, 'rgba(255,60,0,0)');
           g.fillStyle = fg2; circle(sx(p.x), sy(p.y) - 80, 110); g.fill();
         }
-        if (ghost && A.hist.length) {
+        const wait = view.use3d && wait3d(view.looks[i]);
+        if (wait && view.hold3d) { // [사용자 피드백 2026-12-22] "시작할 때 자꾸 2D가 나옴" → 3D 선수를 받는 동안은 옛 2D 그림 대신 입장 조명만
+          const T2 = TEAMS[p.team], X = sx(p.x), q = 0.55 + 0.25 * Math.sin(time * 5 + i), lg = g.createLinearGradient(0, sy(p.y) - 260, 0, sy(p.y));
+          lg.addColorStop(0, hexA(T2.light, 0)); lg.addColorStop(1, hexA(T2.light, q)); g.fillStyle = lg; g.beginPath(); g.moveTo(X - 26, sy(p.y) - 260); g.lineTo(X + 26, sy(p.y) - 260); g.lineTo(X + 56, sy(p.y)); g.lineTo(X - 56, sy(p.y)); g.closePath(); g.fill();
+          return;
+        }
+        // [버그 수정 2026-12-22] "대시 같은 빠른 동작에서 3D와 2D가 겹쳐 나옴" → 2D 잔상은 2D 그래픽일 때만(3D 잔상은 아래에서 따로 그림)
+        const in3d = view.use3d && BB.R3D && BB.R3D.ready;
+        if (in3d && p.act === 'thunder') { g.globalCompositeOperation = 'lighter'; electric(sx(p.x), sy(p.y) - 75, 50, 90, '#5fc8ff'); g.globalCompositeOperation = 'source-over'; }
+        if (ghost && !in3d && A.hist.length) {
           const tint = p.act === 'thunder' ? '#5fc8ff' : p.act === 'super' ? '#ff8a2a' : '#ffffff';
           for (let k = 0; k < A.hist.length; k += 2) {
             const hpos = A.hist[k], q = Object.assign({}, p, { x: hpos[0], y: hpos[1] });
@@ -2193,6 +2214,7 @@ window.BB = window.BB || {};
       vignette();
       drawHUD(s, view);
       if (frz > 0 && s.freezeBy >= 0) drawCutIn(s, view, frz);
+      if (view.hold3d) comicText('선수 입장 중…', W / 2, 232, 40, '#ffffff', '#7dd3ff', 0, 0.75 + 0.25 * Math.sin(time * 5), 1, 40);
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
       if (view.goals && view.goals.length && !view.replay) drawGoals(view.goals);
@@ -2501,6 +2523,7 @@ window.BB = window.BB || {};
         if (ph) {
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height, sz = Math.max(h * 1.5, w * 0.58);
           c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
+          cv.__r3dWait = 0;
           if (stage) {
             const s2 = Math.max(w, h) * 1.12;
             c2.save(); if (team === 1) { c2.translate(w, 0); c2.scale(-1, 1); }
@@ -2519,6 +2542,12 @@ window.BB = window.BB || {};
           c2.drawImage(ph, (w - sz) / 2, h - sz * 0.88, sz, sz); c2.restore();
           const fl = c2.createLinearGradient(0, h * 0.72, 0, h); fl.addColorStop(0, 'rgba(10,8,30,0)'); fl.addColorStop(1, 'rgba(10,8,30,0.55)'); c2.fillStyle = fl; c2.fillRect(0, h * 0.72, w, h * 0.28); // 아래쪽 그늘(이름표와 이어지게)
           return;
+        }
+        if (wait3d(look)) { // 받는 중: 2D 얼굴 대신 팀 색 조명 + 실루엣, 다 받으면 바로 3D 얼굴로
+          const c2 = cv.getContext('2d'), w = cv.width, h = cv.height; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
+          if (!stage) { const sp = c2.createRadialGradient(w / 2, h, 4, w / 2, h * 0.9, Math.max(w, h) * 0.75); sp.addColorStop(0, hexA(T3.light, 0.6)); sp.addColorStop(0.5, hexA(T3.main, 0.3)); sp.addColorStop(1, hexA(T3.dark, 0)); c2.fillStyle = sp; c2.fillRect(0, 0, w, h); }
+          c2.globalAlpha = 0.55; silhouette(c2, w / 2, h * 0.56, h * 0.56, T3); c2.globalAlpha = 1;
+          const tok = cv.__r3dWait = (cv.__r3dWait || 0) + 1; setTimeout(() => { if (cv.isConnected && cv.__r3dWait === tok) drawPortrait(cv, look, team, kit, face); }, 150); return;
         }
         if (!cv.__r3dTry || cv.__r3dTry < 150) { cv.__r3dTry = (cv.__r3dTry || 0) + 1; setTimeout(() => { if (cv.isConnected) drawPortrait(cv, look, team, kit, face); }, 400); }
       }
