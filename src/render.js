@@ -2244,8 +2244,7 @@ window.BB = window.BB || {};
       g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
       g.fillText(`REPLAY · ${rp.kind || '명장면'}  ${rp.idx + 1} / ${rp.n}`, 40, 16);
       if (rp.slow) { g.fillStyle = '#ffd23f'; g.fillText('슬로모션', 300, 16); }
-      g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `12px ${FONT_UI}`;
-      g.fillText('Space·클릭: 다음 장면   Esc: 끝내기', W - 16, 16);
+      g.textAlign = 'center';
       g.font = `30px ${FONT}`; const lw = g.measureText(rp.label).width;
       comicText(rp.label, W / 2, H - 30, lw > W - 80 ? Math.max(14, 30 * (W - 80) / lw) : 30, '#ffffff', '#ffd23f', 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);

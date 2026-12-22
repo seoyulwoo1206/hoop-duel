@@ -477,11 +477,20 @@ window.BB = window.BB || {};
     if (app.rec && app.rec.conf) Object.assign(C, app.rec.conf);
     app.hl.idx = -1; app.screen = 'replay'; showOnly(null);
     app.view.keys = null;
+    $('hlDots').innerHTML = app.hl.clips.map((c, k) => `<button data-hl="${k}" title="${k + 1}. ${esc(c.label)}"></button>`).join('');
+    document.querySelectorAll('[data-hl]').forEach((b) => b.addEventListener('click', () => { b.blur(); goClip(+b.dataset.hl); }));
+    $('hlNav').classList.remove('hidden');
     nextClip();
   }
-  function nextClip() {
-    const H = app.hl; H.idx++;
+  // [사용자 요청 2026-12-22] 하이라이트를 장면별로 앞뒤로 넘겨 보기: ◀ ▶ 버튼, 아래 점, ←/→, 밀기
+  function nextClip() { goClip(app.hl.idx + 1); }
+  function prevClip() { goClip(Math.max(0, app.hl.idx - 1)); }
+  function goClip(k) {
+    const H = app.hl; H.idx = k;
     if (H.idx >= H.clips.length) { endHighlights(); return; }
+    $('hlPrev').disabled = k === 0;
+    $('hlNext').textContent = k === H.clips.length - 1 ? '✓' : '▶'; $('hlNext').title = k === H.clips.length - 1 ? '끝내기 (→)' : '다음 장면 (→)';
+    document.querySelectorAll('[data-hl]').forEach((b, i) => { b.classList.toggle('on', i === k); b.classList.toggle('seen', i < k); });
     const c = H.clips[H.idx];
     const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
     for (let f = 0; f < c.start; f++) BB.Sim.step(s, H.inputs[f]);
@@ -489,7 +498,7 @@ window.BB = window.BB || {};
     H.cur = s; H.prev = JSON.parse(JSON.stringify(s)); H.f = c.start; H.frac = 0;
   }
   function endHighlights() {
-    app.screen = 'result'; app.view.replay = null; R.reset();
+    app.screen = 'result'; app.view.replay = null; R.reset(); $('hlNav').classList.add('hidden');
     showOnly('result');
   }
   function lerpState(a, b, t) {
@@ -513,14 +522,23 @@ window.BB = window.BB || {};
     app.view.paused = false;
     R.draw(lerpState(H.prev, H.cur, H.frac), app.view);
   }
-  canvas.addEventListener('click', () => { if (app.screen === 'replay') nextClip(); });
+  // 화면을 클릭하면 다음(왼쪽 1/4은 이전), 왼쪽·오른쪽으로 밀면 다음·이전
+  let hlDown = null;
+  canvas.addEventListener('pointerdown', (e) => { hlDown = app.screen === 'replay' ? e.clientX : null; });
+  window.addEventListener('pointerup', (e) => {
+    if (hlDown === null || app.screen !== 'replay') { hlDown = null; return; }
+    const dx = e.clientX - hlDown, r = canvas.getBoundingClientRect(); hlDown = null;
+    if (Math.abs(dx) > 40) { if (dx < 0) nextClip(); else prevClip(); } else if (e.clientX < r.left + r.width * 0.25) prevClip(); else nextClip();
+  });
+  for (const [id, fn] of [['hlPrev', prevClip], ['hlNext', nextClip], ['hlClose', endHighlights]]) $(id).addEventListener('click', () => { $(id).blur(); if (app.screen === 'replay') fn(); });
 
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
     if (app.screen === 'story') { BB.Story.key(e); return; }
     if (app.screen === 'replay') {
       if (e.code === 'Escape') { endHighlights(); e.preventDefault(); }
-      else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { nextClip(); e.preventDefault(); }
+      else if (e.code === 'ArrowLeft') { if (!e.repeat) prevClip(); e.preventDefault(); }
+      else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { if (!e.repeat) nextClip(); e.preventDefault(); }
       return;
     }
     if (e.code === 'KeyH' && app.screen === 'result' && app.hl) { playHighlights('best'); return; }
@@ -604,6 +622,7 @@ window.BB = window.BB || {};
       O.peer = null;
       if (app.screen === 'match' || app.screen === 'result' || app.screen === 'replay') {
         if (app.view) app.view.replay = null;
+        $('hlNav').classList.add('hidden');
         app.screen = 'result'; showOnly('result');
         $('resultTitle').textContent = '연결 끊김'; $('resultDetail').innerHTML = `<div style="text-align:center">${reason}</div>`;
         $('btnAgain').disabled = true; $('btnMenu2').textContent = '나가기';

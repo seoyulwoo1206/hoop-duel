@@ -124,6 +124,12 @@
   button.lesson { padding:10px 12px; text-align:left; position:relative; } button.lesson b { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:19px; display:block; }
   button.lesson small { display:block; font-weight:400; font-size:12.5px; opacity:0.85; margin-top:3px; line-height:1.35; }
   button.lesson .st { position:absolute; right:10px; top:9px; font-size:12px; font-weight:900; color:var(--gold); } button.lesson.done { border-color:#7dff8a; } button.lesson.done .st { color:#7dff8a; }
+  #hlNav { position:absolute; inset:0; pointer-events:none; z-index:6; } #hlNav.hidden { display:none; } #hlNav button { pointer-events:auto; }
+  #hlPrev, #hlNext { position:absolute; top:42%; width:clamp(40px,5vw,58px); height:clamp(40px,5vw,58px); padding:0; border-radius:50%; font-size:22px; background:rgba(10,10,34,0.78); border:2px solid rgba(201,207,245,0.75); }
+  #hlPrev { left:14px; } #hlNext { right:14px; } #hlPrev:disabled { opacity:0.25; cursor:default; }
+  #hlDots { position:absolute; left:12%; right:12%; bottom:9.5%; display:flex; justify-content:center; gap:clamp(2px,0.5%,6px); } #hlDots button { flex:0 1 26px; min-width:0; height:12px; padding:0; border-radius:6px; background:rgba(255,255,255,0.4); border:1px solid rgba(0,0,0,0.5); box-shadow:none; }
+  #hlDots button.seen { background:rgba(255,210,63,0.55); } #hlDots button.on { flex-grow:0.6; max-width:44px; background:#ffd23f; }
+  #hlClose { position:absolute; left:14px; top:7%; padding:6px 12px; font-size:13px; border-radius:10px; background:rgba(10,10,34,0.78); border:1px solid rgba(201,207,245,0.6); }
   #trainHud { position:absolute; left:50%; top:16.5%; transform:translateX(-50%); width:min(720px,70%); text-align:center; pointer-events:none; z-index:5; background:rgba(10,10,34,0.72); border:2px solid rgba(201,207,245,0.6); border-radius:16px; padding:6px 14px 8px; }
   #trainHud .th-name { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:20px; color:var(--gold); }
   #trainHud .th-how { font-size:14px; font-weight:700; margin-top:2px; } #trainHud .th-prog { margin-top:4px; font-size:18px; letter-spacing:4px; }
@@ -458,6 +464,8 @@
       </div>
     </div>
   </div>
+  <div id="hlNav" class="hidden"><button id="hlPrev" title="이전 장면 (←)">◀</button><button id="hlNext" title="다음 장면 (→)">▶</button>
+    <div id="hlDots"></div><button id="hlClose">✕ 끝내기 (Esc)</button></div>
   <div id="trainHud" class="hidden"><div class="th-name" id="thName"></div><div class="th-how" id="thHow"></div><div class="th-prog" id="thProg"></div><div class="th-msg" id="thMsg"></div></div>
 
   <div id="pause" class="overlay hidden">
@@ -502,21 +510,21 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=48"></script>
-<script src="src/sim.js?v=48"></script>
-<script src="src/ai.js?v=48"></script>
-<script src="src/career.js?v=48"></script>
-<script src="src/netcode.js?v=48"></script>
-<script src="src/online.js?v=48"></script>
-<script src="src/input.js?v=48"></script>
-<script src="src/audio.js?v=48"></script>
-<script src="src/render.js?v=48"></script>
-<script src="src/train.js?v=48"></script>
-<script src="src/patchnotes.js?v=48"></script>
-<script src="src/screens.js?v=48"></script>
-<script src="src/careerui.js?v=48"></script>
-<script src="src/story.js?v=48"></script>
-<script src="src/dev.js?v=48"></script>
+<script src="src/config.js?v=49"></script>
+<script src="src/sim.js?v=49"></script>
+<script src="src/ai.js?v=49"></script>
+<script src="src/career.js?v=49"></script>
+<script src="src/netcode.js?v=49"></script>
+<script src="src/online.js?v=49"></script>
+<script src="src/input.js?v=49"></script>
+<script src="src/audio.js?v=49"></script>
+<script src="src/render.js?v=49"></script>
+<script src="src/train.js?v=49"></script>
+<script src="src/patchnotes.js?v=49"></script>
+<script src="src/screens.js?v=49"></script>
+<script src="src/careerui.js?v=49"></script>
+<script src="src/story.js?v=49"></script>
+<script src="src/dev.js?v=49"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -527,6 +535,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=48"></script>
+<script src="src/main.js?v=49"></script>
 </body>
 </html>
