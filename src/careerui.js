@@ -163,7 +163,8 @@ window.BB = window.BB || {};
       <div class="rankemb">${T.icon}</div><div class="ranklabel">${esc(RI.label)}</div>
       <div class="rpbar"><i style="width:${pct}%"></i></div><div class="dim">${RI.cap === Infinity ? `${RI.rp}점 · 끝없는 최상위` : `${RI.rp} / ${RI.cap}점`}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : d.rank.streak < -1 ? ` · ${-d.rank.streak}연패` : ''}</div>
       ${RI.promo ? `<div class="promo">⚔️ 승급전! ${RI.promoNeed > 1 ? (RI.promoW ? '1승! 이번에 이기면' : '2번 연속 이기면') : '이번 경기를 이기면'} ${CR.TIERS[RI.tierIdx + 1].icon} ${esc(CR.TIERS[RI.tierIdx + 1].name)}</div>` : ''}
-      <div class="dim small">이기면 +${CR.RANK_WIN}점(연승 보너스 최대 +${CR.RANK_STREAK_MAX}, 역전승 +${CR.RANK_COMEBACK}) · 지면 −${RI.loss}점 · 티어 바닥에서는 강등 없음${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      ${RI.danger ? `<div class="promo" style="background:#5a1420;border-color:#ff6b6b">⚠️ 강등 위기! 이번에 지면 ${esc(RI.down)}로 내려가요</div>` : RI.guard ? `<div class="dim">🛡️ 승급 보호 ${RI.guard}판 남음 (지금은 져도 강등 안 돼요)</div>` : ''}
+      <div class="dim small">이기면 +${CR.RANK_WIN}점(연승 보너스 최대 +${CR.RANK_STREAK_MAX}, 역전승 +${CR.RANK_COMEBACK}) · 지면 −${RI.loss}점${RI.tierIdx > 0 ? ` · 티어 맨 아래에서 0점일 때 지면 ${esc(RI.down)}로 강등` : ' · 브론즈는 강등 없음'}${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
       ${o.level === 'genius' ? '<div class="promo" style="background:#3a1060;border-color:#c86bff">🧠 학습형 출몰! 내 버릇을 읽고 전술을 바꿔요</div>' : ''}
       <div class="ropp"><canvas width="220" height="110" data-look="${o.char}" data-team="1"></canvas><div><b>다음 상대: ${esc(o.title)}</b> <span class="dim">${esc(R.CHARS[o.char].name)}</span>
         <div class="meta">${tag(S.STYLE_NAME[o.style])}${tag(S.LEVEL_NAME[o.level])}${o.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${o.item ? itemTag(o.item, o.itemLv) : ''}${o.super ? tag('특수기 ' + esc(BB.SUPERS[o.super].name)) : ''}</div>
