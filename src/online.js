@@ -33,6 +33,7 @@ window.BB = window.BB || {};
   function wire(c) {
     conn = c;
     c.on('open', () => {
+      if (conn !== c) return;
       lastSeen = performance.now();
       status('연결됨', 'ok');
       cb.onOpen && cb.onOpen(role);
@@ -44,6 +45,7 @@ window.BB = window.BB || {};
       }, 1000);
     });
     c.on('data', (m) => {
+      if (conn !== c) return; // 이미 떠난 연결에서 늦게 온 메시지
       lastSeen = performance.now();
       if (!m || typeof m !== 'object') return;
       if (m.t === 'ping') { conn.send({ t: 'pong', ts: m.ts }); return; }
@@ -51,8 +53,8 @@ window.BB = window.BB || {};
       if (m.t === 'bye') { drop('상대가 나갔어요'); return; }
       cb.onMsg && cb.onMsg(m);
     });
-    c.on('close', () => drop('연결이 끊겼어요'));
-    c.on('error', (e) => drop('연결 오류: ' + (e && e.type || e)));
+    c.on('close', () => { if (conn === c) drop('연결이 끊겼어요'); });
+    c.on('error', (e) => { if (conn === c) drop('연결 오류: ' + (e && e.type || e)); });
   }
   function drop(reason) {
     clearInterval(pingT);
@@ -96,6 +98,8 @@ window.BB = window.BB || {};
     });
     peer.on('error', (e) => status(errText(e), 'err'));
   }
+  // 이미 있는 연결(친구 연결 안의 경기 통로)로 바로 시작: friends.js의 tunnel()
+  function attach(c, r, callbacks) { leave(); cb = callbacks || {}; role = r; code = null; closedByMe = false; wire(c); }
   function send(m) { if (conn && conn.open) { conn.send(m); return true; } return false; }
   function leave() {
     closedByMe = true;
@@ -107,5 +111,5 @@ window.BB = window.BB || {};
   }
   const inviteLink = (c) => location.origin + location.pathname + '?room=' + (c || code);
 
-  BB.Online = { host, join, send, leave, inviteLink, get rtt() { return rtt; }, get role() { return role; }, get code() { return code; }, get connected() { return !!(conn && conn.open); } };
+  BB.Online = { loadLib, attach, host, join, send, leave, inviteLink, get rtt() { return rtt; }, get role() { return role; }, get code() { return code; }, get connected() { return !!(conn && conn.open); } };
 })();
