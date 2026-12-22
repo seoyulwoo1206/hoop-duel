@@ -47,6 +47,7 @@ window.BB = window.BB || {};
     buzzer: () => tone(180, 0.8, 'sawtooth', 0.12),
     slamHit: () => { tone(70, 0.5, 'sawtooth', 0.26, 0.4); tone(140, 0.25, 'square', 0.12, 0.5); noise(0.3, 0.22, 400); },
     fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, i === 3 ? 0.5 : 0.14, 'square', 0.05), i * 110)); },
+    lose: () => { [392, 349, 311, 233].forEach((f, i) => setTimeout(() => tone(f, i === 3 ? 0.8 : 0.24, 'triangle', 0.09, i === 3 ? 0.8 : 1), 350 + i * 230)); },
     perfect: () => tone(1320, 0.1, 'sine', 0.06),
   };
   function onEvents(events) {

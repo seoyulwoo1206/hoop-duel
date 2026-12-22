@@ -2365,6 +2365,8 @@ window.BB = window.BB || {};
       const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(c.look, c.t), M = P.M;
       const o = { org: [P.x, -P.y], hip: P.hip, lean: P.lean, tilt: P.tilt, sq: 1, spin: 0, turnX: 1, footN: P.fN, footF: P.fF, handN: P.hN, handF: P.hF, toeN: P.toe, toeF: P.toe, face: 'happy' };
       const hit = c.t >= M.ti ? c.t - M.ti + (c.held || 0) : -1, J = Object.assign(joints({ facing: 1 }, 0, null, c.look, o), { outU: P.oU, outF: P.oF });
+      const lost = !!c.lost, LC1 = '#dfe6ff', LC2 = '#5d6b9e'; // [사용자 피드백 2026-12-22] "진 사람은 왜 패배 모션이 안 뜨냐" → 내가 졌을 때: 좌절하는 내 선수를 비추고 차가운 색으로
+      if (lost) { const u = clamp((c.t - M.ti - 0.35) / 0.8, 0, 1), e = u * u * (3 - 2 * u), Z = [0.5 + Math.sin(Math.max(0, c.t - M.end) * 0.5) * 0.1, 0.05, 500, -84, 78]; P.cam = P.cam.map((v, k) => lerp(v, Z[k], e)); }
       let foe = null;
       if (c.foe) {
         const Q = CE.foeAt(c.foe.look, c.t - M.ti), o2 = { org: [Q.x, -Q.y], hip: Q.hip, lean: Q.lean, tilt: Q.tilt, sq: 1, spin: 0, turnX: 1, footN: Q.fN, footF: Q.fF, handN: Q.hN, handF: Q.hF, toeN: Q.toe, toeF: Q.toe, face: 'sad' };
@@ -2378,29 +2380,38 @@ window.BB = window.BB || {};
       g.drawImage(bg, 0, 0, W, H); g.fillStyle = 'rgba(8,6,24,0.72)'; g.fillRect(-20, -20, W + 40, H + 40);
       // 뒤에서 도는 빛살(팀 색)
       g.save(); g.translate(cx, H * 0.52); g.rotate(time * 0.18); const n = 14, RR = 1100;
-      for (let k = 0; k < n; k++) { const a0 = (k / n) * TAU, a1 = a0 + TAU / n / 2; const gr = g.createRadialGradient(0, 0, 60, 0, 0, RR * 0.7); gr.addColorStop(0, hexA(T.light, after ? 0.5 : 0.22)); gr.addColorStop(1, hexA(T.main, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * RR, Math.sin(a0) * RR); g.lineTo(Math.cos(a1) * RR, Math.sin(a1) * RR); g.closePath(); g.fill(); }
+      for (let k = 0; k < n; k++) { const a0 = (k / n) * TAU, a1 = a0 + TAU / n / 2; const gr = g.createRadialGradient(0, 0, 60, 0, 0, RR * 0.7); gr.addColorStop(0, hexA(lost && after ? '#7f8fc8' : T.light, after ? (lost ? 0.2 : 0.5) : 0.22)); gr.addColorStop(1, hexA(lost && after ? LC2 : T.main, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * RR, Math.sin(a0) * RR); g.lineTo(Math.cos(a1) * RR, Math.sin(a1) * RR); g.closePath(); g.fill(); }
       g.restore();
-      const glow = g.createRadialGradient(cx, H * 0.55, 20, cx, H * 0.55, 420); glow.addColorStop(0, hexA(T.main, 0.55)); glow.addColorStop(1, hexA(T.main, 0)); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+      const glow = g.createRadialGradient(cx, H * 0.55, 20, cx, H * 0.55, 420); glow.addColorStop(0, hexA(lost && after ? '#3a4a8c' : T.main, 0.55)); glow.addColorStop(1, hexA(lost && after ? '#3a4a8c' : T.main, 0)); g.fillStyle = glow; g.fillRect(0, 0, W, H);
       // 선수 뒤에 꽂히는 큰 글자
-      if (after) { const k = clamp(hit / 0.16, 0, 1), big = lerp(2.6, 1, 1 - (1 - k) * (1 - k)), sz = lerp(270, 165, slide); const dx = lerp(290, 205, slide), y = lerp(H * 0.4, H * 0.34, slide); comicText('승', cx - dx - (1 - k) * 260, y, sz * big, T.light, T.main, -0.09, k); comicText('리!', cx + dx + (1 - k) * 260, y, sz * big, T.light, T.main, 0.07, k); }
+      if (after) { const k = clamp(hit / 0.16, 0, 1), big = lerp(2.6, 1, 1 - (1 - k) * (1 - k)), sz = lerp(270, 165, slide); const dx = lerp(290, 205, slide), y = lerp(H * 0.4, H * 0.34, slide); if (lost) { const u = clamp((hit - 0.35) / 0.7, 0, 1), dr = u * u * (3 - 2 * u), s2 = sz * lerp(1, 0.86, dr), y2 = lerp(y, H * lerp(0.23, 0.2, slide), dr), xa = lerp(-dx, lerp(-350, -232, slide), dr), xb = lerp(dx, lerp(-112, -72, slide), dr);
+          g.fillStyle = `rgba(16,22,64,${0.35 * dr})`; g.fillRect(-20, -20, W + 40, H + 40);
+          comicText('패', cx + xa - (1 - k) * 260, y2, s2 * big, LC1, LC2, -0.05 - dr * 0.06, k); comicText('배', cx + xb + (1 - k) * 260, y2 + dr * 16, s2 * big, LC1, LC2, 0.05 + dr * 0.09, k); } // 글자도 힘없이 기울어짐
+        else { comicText('승', cx - dx - (1 - k) * 260, y, sz * big, T.light, T.main, -0.09, k); comicText('리!', cx + dx + (1 - k) * 260, y, sz * big, T.light, T.main, 0.07, k); } }
       else { // 달려오는 동안: 속도선
         g.strokeStyle = hexA('#ffffff', 0.25); g.lineWidth = 3; for (let k = 0; k < 22; k++) { const y = (k * 97.3) % H, l = 120 + (k * 53) % 260, x = W + 300 - ((time * 2600 + k * 313) % (W + 700)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
       }
       const hw = W, z = 1 + (hit >= 0 ? 0.08 * Math.exp(-hit * 6) : 0); g.imageSmoothingQuality = 'high';
       g.drawImage(shot, W / 2 - hw * z / 2, H / 2 - H * z / 2, hw * z, H * z);
+      if (lost && after) { // 만화의 '좌절' 세로줄 + 차가운 그늘
+        const u = clamp((hit - 0.7) / 0.6, 0, 1); g.lineWidth = 3; g.lineCap = 'round';
+        for (let k = 0; k < 17; k++) { const x = cx - lerp(225, 250, slide) + k * 21, len = (70 + ((k * 47) % 60)) * u; const gr = g.createLinearGradient(0, H * 0.4, 0, H * 0.4 + len + 1); gr.addColorStop(0, 'rgba(150,175,255,0.75)'); gr.addColorStop(1, 'rgba(150,175,255,0)'); g.strokeStyle = gr; g.beginPath(); g.moveTo(x, H * 0.4); g.lineTo(x, H * 0.4 + len); g.stroke(); }
+      }
       // 색종이·불꽃(맞은 순간부터)
+      if (lost && after && !c.fired) { c.fired = true; fx.parts = []; sparks(cx + 30, H * 0.4, 30, [T.light, '#ffffff'], 560); }
       if (after && !c.fired) { c.fired = true; fx.parts = []; confetti(W * 0.15, H * 0.75, 70, 160); confetti(W * 0.85, H * 0.75, 70, 160); sparks(cx + 30, H * 0.4, 40, [T.light, '#ffffff', '#ffd23f'], 620); }
-      if (after && Math.random() < dtReal * 9) confetti(Math.random() * W, -10, 3, 200);
+      if (after && !lost && Math.random() < dtReal * 9) confetti(Math.random() * W, -10, 3, 200);
       drawCeremonyParts(dtReal);
       g.restore();
       // 기술 이름표
       if (after) {
-        const k = elastic(clamp((hit - 0.12) / 0.5, 0, 1)), y = H - 46;
-        g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(M.name).width + 90);
+        const label = lost ? '다음엔 꼭 이긴다!' : M.name, TC = lost ? '#46538a' : T.main;
+        const k = elastic(clamp((hit - (lost ? 1.1 : 0.12)) / 0.5, 0, 1)), y = H - 46;
+        g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(label).width + 90);
         g.fillStyle = OUT; g.beginPath(); g.moveTo(-tw / 2 - 6, 34); g.lineTo(-tw / 2 + 18, -34); g.lineTo(tw / 2 + 6, -34); g.lineTo(tw / 2 - 18, 34); g.closePath(); g.fill();
-        g.fillStyle = T.main; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
-        comicText(M.name, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', '#fff3c4', 0, 1);
-        comicText(c.name, cx - tw / 2 + 30, y - 40, 24, '#ffffff', T.light, 0, clamp((hit - 0.3) * 4, 0, 1));
+        g.fillStyle = TC; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
+        comicText(label, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', lost ? LC1 : '#fff3c4', 0, 1);
+        comicText(c.name, cx - tw / 2 + 30, y - 40, 24, '#ffffff', lost ? LC1 : T.light, 0, clamp((hit - (lost ? 1.3 : 0.3)) * 4, 0, 1));
       }
       if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('Space · 클릭: 넘기기', W - 20, H - 20); }
       if (hit >= 0 && hit < 0.22) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - hit / 0.22)})`; g.fillRect(0, 0, W, H); }

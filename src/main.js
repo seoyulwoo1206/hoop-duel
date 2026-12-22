@@ -306,23 +306,23 @@ window.BB = window.BB || {};
     const row = (t) => { const f = s.fg[t], m = f[1] + f[3] + f[5], a = f[0] + f[2] + f[4]; return `<tr><td>${esc((app.view && app.view.names && app.view.names[t]) || (t ? '상대' : '나'))}</td><td><b>${a ? Math.round(m / a * 100) + '%' : '-'}</b> <span class="dim">${m}/${a}</span></td><td>${cell(f[1], f[0])}</td><td>${cell(f[3], f[2])}</td><td>${cell(f[5], f[4])}</td></tr>`; };
     return `<div class="fgbox"><table><tr><th></th><th>야투율</th><th>골밑</th><th>미들</th><th>3점</th></tr>${row(0)}${row(1)}</table></div>`;
   }
-  // ── 승리 세리머니 ── 이긴 쪽이 나(2인용은 이긴 쪽)일 때 선수마다 다른 기술을 3D로 보여 주고, 그 포즈 옆에 결과 카드를 띄운다
+  // ── 승리 세리머니 ── 이긴 선수가 상대 위로 덩크하고 포즈, 진 선수는 좌절. 내가 졌으면(lost) 좌절하는 내 선수를 비춘다. 그 장면 옆에 결과 카드를 띄운다
   function startCeremony(s) {
     if (app.cele || app.celeNo || app.mode === 'train') return false;
     const me = app.mode === 'online' ? app.cfg.me : app.mode === 'local2' ? s.winner : 0, look = app.view.looks[s.winner];
-    if (s.winner !== me || !app.view.use3d || !BB.R3D || !BB.R3D.hero || !BB.Ceremony.has(look)) { app.celeNo = true; return false; }
-    app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, name: app.view.names[s.winner], foe: { look: app.view.looks[1 - s.winner], team: s.players[1 - s.winner].team, kit: (app.view.kits || [])[1 - s.winner] || null }, t: 0, held: 0, slide: 0 };
+    if (!app.view.use3d || !BB.R3D || !BB.R3D.hero || !BB.Ceremony.has(look)) { app.celeNo = true; return false; }
+    app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, lost: s.winner !== me, name: app.view.names[me], foe: { look: app.view.looks[1 - s.winner], team: s.players[1 - s.winner].team, kit: (app.view.kits || [])[1 - s.winner] || null }, t: 0, held: 0, slide: 0 };
     app.screen = 'ceremony'; BB.Audio.sfx('squeak'); return true;
   }
   function ceremonyFrame(dt) {
     const c = app.cele, M = BB.Ceremony.MOVES[c.look];
-    if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx('slamHit'); BB.Audio.sfx('cheer', true); BB.Audio.sfx('fanfare'); }
+    if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx('slamHit'); BB.Audio.sfx('cheer', true); BB.Audio.sfx(c.lost ? 'lose' : 'fanfare'); }
     else if (c.t === M.ti && c.held < BB.Ceremony.hold) c.held += dt; // '탁' 멈춤
     else c.t += dt * (c.t < M.ti && c.t > M.ti - 0.35 ? 0.55 : 1); // 꽂기 직전은 살짝 느리게
     if (app.screen === 'result') c.slide = Math.min(1, c.slide + dt * 3.2);
     const e = c.slide * c.slide * (3 - 2 * c.slide), q = Object.assign({}, c, { slide: e }), ok = R.drawCeremony(q, dt); c.fired = q.fired;
     if (!ok) { app.cele = null; app.celeNo = true; if (app.screen === 'ceremony') app.screen = 'match'; return; }
-    if (app.screen === 'ceremony' && c.t > M.end + 0.75) showResult();
+    if (app.screen === 'ceremony' && c.t > M.end + (c.lost ? 1.1 : 0.75)) showResult();
   }
   function skipCeremony() { const c = app.cele, M = BB.Ceremony.MOVES[c.look]; if (c.t < M.end) { c.t = M.end; c.held = 9; } showResult(); }
   function showResult() {
