@@ -162,8 +162,9 @@ window.BB = window.BB || {};
     let h = `<div class="rankgrid"><section class="rankmain" style="--tc:${T.color}">
       <div class="rankemb">${T.icon}</div><div class="ranklabel">${esc(RI.label)}</div>
       <div class="rpbar"><i style="width:${pct}%"></i></div><div class="dim">${RI.cap === Infinity ? `${RI.rp}점 · 끝없는 최상위` : `${RI.rp} / ${RI.cap}점`}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : d.rank.streak < -1 ? ` · ${-d.rank.streak}연패` : ''}</div>
-      ${RI.promo ? `<div class="promo">⚔️ 승급전! 이번 경기를 이기면 ${CR.TIERS[RI.tierIdx + 1].icon} ${esc(CR.TIERS[RI.tierIdx + 1].name)}</div>` : ''}
-      <div class="dim small">이기면 +20점(연승 보너스 최대 +15, 역전승 +5) · 지면 −15점(브론즈 −5) · 티어 바닥에서는 강등 없음${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      ${RI.promo ? `<div class="promo">⚔️ 승급전! ${RI.promoNeed > 1 ? (RI.promoW ? '1승! 이번에 이기면' : '2번 연속 이기면') : '이번 경기를 이기면'} ${CR.TIERS[RI.tierIdx + 1].icon} ${esc(CR.TIERS[RI.tierIdx + 1].name)}</div>` : ''}
+      <div class="dim small">이기면 +${CR.RANK_WIN}점(연승 보너스 최대 +${CR.RANK_STREAK_MAX}, 역전승 +${CR.RANK_COMEBACK}) · 지면 −${RI.loss}점 · 티어 바닥에서는 강등 없음${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      ${o.level === 'genius' ? '<div class="promo" style="background:#3a1060;border-color:#c86bff">🧠 학습형 출몰! 내 버릇을 읽고 전술을 바꿔요</div>' : ''}
       <div class="ropp"><canvas width="220" height="110" data-look="${o.char}" data-team="1"></canvas><div><b>다음 상대: ${esc(o.title)}</b> <span class="dim">${esc(R.CHARS[o.char].name)}</span>
         <div class="meta">${tag(S.STYLE_NAME[o.style])}${tag(S.LEVEL_NAME[o.level])}${o.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${o.item ? itemTag(o.item, o.itemLv) : ''}${o.super ? tag('특수기 ' + esc(BB.SUPERS[o.super].name)) : ''}</div>
         <div class="hint">${esc(S.STYLE_HINT[o.style])}</div></div></div>
@@ -172,7 +173,7 @@ window.BB = window.BB || {};
     </section><section class="ladder"><h3>티어 <span class="dim">(처음 도달하면 보상)</span></h3>`;
     CR.TIERS.slice().reverse().forEach((t) => {
       const idx = CR.TIERS.indexOf(t), got = d.rank.reached[idx], cur = idx === RI.tierIdx;
-      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}</span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
+      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}</span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
     });
     h += `</section></div>`;
     B.innerHTML = h;

@@ -191,14 +191,18 @@ window.BB = window.BB || {};
     { id: 'master', name: '마스터', icon: '👑', color: '#c86bff', level: 'legend', perks: 2, item: true, reward: { coins: 700, tokens: 14 } },
     { id: 'legend', name: 'MAX 레전드', icon: '🔥', color: '#ff5d3a', level: 'genius', perks: 3, item: true, reward: { coins: 1000, tokens: 20, kit: 'gold' } },
   ];
-  const DIVS = 3; // 브론즈~다이아는 III·II·I, 마스터는 1단계(300점 모으면 레전드 승급전), 레전드는 끝없이 점수만
+  const DIVS = 3; // 브론즈~다이아는 III·II·I, 마스터는 1단계(MASTER_CAP점 모으면 레전드 승급전), 레전드는 끝없이 점수만
+  // [사용자 피드백 2026-12-22] "MAX 찍기 좀 쉬운 듯" → 연승 보너스를 줄이고, 높은 티어일수록 질 때 많이 깎이고,
+  //  다이아→마스터·마스터→MAX 승급전은 2연승. "MAX는 학습형 출몰" → 마스터부터 학습형 AI가 섞여 나오고 MAX 승급전·MAX는 항상 학습형
+  const RANK_WIN = 18, RANK_STREAK = 2, RANK_STREAK_MAX = 6, RANK_COMEBACK = 4, RANK_LOSS = [5, 12, 15, 17, 19, 21, 21], MASTER_CAP = 400, GENIUS_CHANCE = 40;
+  const promoNeed = (tier) => (tier >= 4 ? 2 : 1);
   // 랭크 위치를 숫자 하나로: step = 티어*3 + (3 - 디비전) … 계산은 rankInfo에서
   function rankInfo(r) {
     const t = TIERS[r.tier];
     const top = r.tier >= 5;
     const div = top ? 0 : r.div; // 3,2,1
-    const cap = r.tier === 5 ? 300 : r.tier === 6 ? Infinity : 100;
-    return { tier: t, tierIdx: r.tier, div, rp: r.rp, cap, label: t.name + (top ? '' : ' ' + ['', 'I', 'II', 'III'][div]), promo: r.promo };
+    const cap = r.tier === 5 ? MASTER_CAP : r.tier === 6 ? Infinity : 100;
+    return { tier: t, tierIdx: r.tier, div, rp: r.rp, cap, label: t.name + (top ? '' : ' ' + ['', 'I', 'II', 'III'][div]), promo: r.promo, promoW: r.promoW | 0, promoNeed: promoNeed(r.tier), loss: RANK_LOSS[r.tier] };
   }
 
   // ── 데일리 미션(매일 3개) ─────────────────────────────
@@ -249,7 +253,7 @@ window.BB = window.BB || {};
       chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic',
       items: { shoes: 1 }, item: 'shoes', cons: { xpBoost: 0, coinBoost: 0, drink: 0, shield: 0 },
       char: 'jun', superKind: 'meteor',
-      rank: { tier: 0, div: 3, rp: 0, promo: false, best: 0, streak: 0, games: 0, n: 0, reached: { 0: true }, hist: [] },
+      rank: { tier: 0, div: 3, rp: 0, promo: false, promoW: 0, best: 0, streak: 0, games: 0, n: 0, reached: { 0: true }, hist: [] },
       daily: { date: '', picks: [], prog: {}, claimed: [], bonus: false },
       missions: {},                                            // 미션 id → 받은 단계 수
       attend: { last: '', days: 0 },
@@ -432,7 +436,8 @@ window.BB = window.BB || {};
     const perks = seededPick(`rank:${r.n}:p`, perkKeys, T.perks);
     const supers = Object.keys(BB.SUPERS || { meteor: 1 });
     const itemKeys = Object.keys(BB.ITEMS || {});
-    return { kind: 'rank', id: 'rank-' + r.n, char: ch, style, level: T.level, perks, super: r.tier >= 2 ? supers[h('u') % supers.length] : null,
+    const genius = T.level === 'genius' || (r.tier === 5 && (r.promo || h('g') % 100 < GENIUS_CHANCE)); // 🧠 학습형 출몰
+    return { kind: 'rank', id: 'rank-' + r.n, char: ch, style, level: genius ? 'genius' : T.level, perks, super: r.tier >= 2 ? supers[h('u') % supers.length] : null,
       item: T.item && itemKeys.length ? itemKeys[h('i') % itemKeys.length] : null, itemLv: r.tier >= 5 ? 3 : 2,
       title: `${T.name} · ${RANK_NAMES[h('n') % RANK_NAMES.length]}`, arena: ['street', 'city', 'region', 'nation', 'champ', 'world', 'world'][r.tier] };
   }
@@ -549,24 +554,25 @@ window.BB = window.BB || {};
       r.games++; r.n++;
       if (won) {
         r.streak = Math.max(0, r.streak) + 1;
-        delta = 20 + Math.min(15, (r.streak - 1) * 5) + (m.maxDeficit >= 5 ? 5 : 0);
+        delta = RANK_WIN + Math.min(RANK_STREAK_MAX, (r.streak - 1) * RANK_STREAK) + (m.maxDeficit >= 5 ? RANK_COMEBACK : 0);
         d.stats.rankWins++; dailyAdd(d, 'rankWins', 1);
       } else {
         r.streak = Math.min(0, r.streak) - 1;
-        delta = r.tier === 0 ? -5 : -15;
+        delta = -RANK_LOSS[r.tier];
         if (d.cons.shield > 0) { d.cons.shield--; delta = 0; rep.unlocks.push('🔰 랭크 방패로 점수를 지켰어요'); }
       }
       let promoMsg = null;
       if (r.promo) {
-        // 승급전: 이기면 다음 티어, 지면 70점으로
-        if (won) { r.tier++; r.div = 3; r.rp = 0; r.promo = false; promoMsg = `승급! ${TIERS[r.tier].icon} ${TIERS[r.tier].name}`; }
-        else { r.promo = false; r.rp = delta === 0 ? r.rp : 70; promoMsg = '승급전 실패 · 다시 도전하세요'; }
+        // 승급전: 이기면(다이아·마스터는 2연승) 다음 티어, 지면 70점(마스터는 기준의 70%)으로
+        if (won && (r.promoW | 0) + 1 < promoNeed(r.tier)) { r.promoW = (r.promoW | 0) + 1; delta = 0; promoMsg = '승급전 1승! 한 번 더 이기면 승급'; }
+        else if (won) { r.promoW = 0; r.tier++; r.div = 3; r.rp = 0; r.promo = false; promoMsg = `승급! ${TIERS[r.tier].icon} ${TIERS[r.tier].name}`; }
+        else { r.promo = false; r.promoW = 0; r.rp = delta === 0 ? r.rp : r.tier === 5 ? Math.round(MASTER_CAP * 0.7) : 70; promoMsg = '승급전 실패 · 다시 도전하세요'; }
       } else {
         r.rp += delta;
-        const cap = r.tier === 5 ? 300 : r.tier === 6 ? Infinity : 100;
+        const cap = r.tier === 5 ? MASTER_CAP : r.tier === 6 ? Infinity : 100;
         while (r.rp >= cap) {
           if (r.tier <= 4 && r.div > 1) { r.rp -= 100; r.div--; promoMsg = `${TIERS[r.tier].name} ${['', 'I', 'II', 'III'][r.div]} 진입`; }
-          else if (r.tier < 6) { r.rp = cap; r.promo = true; promoMsg = `승급전! 다음 경기에서 이기면 ${TIERS[r.tier + 1].name}`; break; }
+          else if (r.tier < 6) { r.rp = cap; r.promo = true; r.promoW = 0; promoMsg = `승급전! ${promoNeed(r.tier) > 1 ? '2번 연속 이기면' : '다음 경기에서 이기면'} ${TIERS[r.tier + 1].name}`; break; }
           else break;
         }
         if (r.rp < 0) {
@@ -778,6 +784,7 @@ window.BB = window.BB || {};
   BB.Career = {
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
+    RANK_WIN, RANK_STREAK_MAX, RANK_COMEBACK, MASTER_CAP, GENIUS_CHANCE, RANK_LOSS,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
     newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
