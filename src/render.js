@@ -2365,7 +2365,12 @@ window.BB = window.BB || {};
       const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(c.look, c.t), M = P.M;
       const o = { org: [P.x, -P.y], hip: P.hip, lean: P.lean, tilt: P.tilt, sq: 1, spin: 0, turnX: 1, footN: P.fN, footF: P.fF, handN: P.hN, handF: P.hF, toeN: P.toe, toeF: P.toe, face: 'happy' };
       const hit = c.t >= M.ti ? c.t - M.ti + (c.held || 0) : -1, J = Object.assign(joints({ facing: 1 }, 0, null, c.look, o), { outU: P.oU, outF: P.oF });
-      const shot = BB.R3D && BB.R3D.hero && BB.R3D.hero(J, T, { ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
+      let foe = null;
+      if (c.foe) {
+        const Q = CE.foeAt(c.foe.look, c.t - M.ti), o2 = { org: [Q.x, -Q.y], hip: Q.hip, lean: Q.lean, tilt: Q.tilt, sq: 1, spin: 0, turnX: 1, footN: Q.fN, footF: Q.fF, handN: Q.hN, handF: Q.hF, toeN: Q.toe, toeF: Q.toe, face: 'sad' };
+        foe = { J: Object.assign(joints({ facing: 1 }, 1, null, c.foe.look, o2), { outU: Q.oU, outF: Q.oF, bend: Q.bend }), T: kitColors(c.foe.team, c.foe.kit), spin: Q.spin, z: Q.z };
+      }
+      const shot = BB.R3D && BB.R3D.hero && BB.R3D.hero(J, T, { foe, ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
       if (!shot) return false;
       time += dtReal; fit(); if (!bg) buildBackground(); lastNow = performance.now();
       const sh = hit >= 0 ? Math.exp(-hit * 7) * 16 : 0, slide = c.slide || 0, cx = lerp(W / 2, W * 0.27, slide), after = hit >= 0;

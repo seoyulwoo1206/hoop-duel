@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=54';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=56';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
@@ -311,7 +311,7 @@ window.BB = window.BB || {};
     if (app.cele || app.celeNo || app.mode === 'train') return false;
     const me = app.mode === 'online' ? app.cfg.me : app.mode === 'local2' ? s.winner : 0, look = app.view.looks[s.winner];
     if (s.winner !== me || !app.view.use3d || !BB.R3D || !BB.R3D.hero || !BB.Ceremony.has(look)) { app.celeNo = true; return false; }
-    app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, name: app.view.names[s.winner], t: 0, held: 0, slide: 0 };
+    app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, name: app.view.names[s.winner], foe: { look: app.view.looks[1 - s.winner], team: s.players[1 - s.winner].team, kit: (app.view.kits || [])[1 - s.winner] || null }, t: 0, held: 0, slide: 0 };
     app.screen = 'ceremony'; BB.Audio.sfx('squeak'); return true;
   }
   function ceremonyFrame(dt) {

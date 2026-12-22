@@ -465,10 +465,11 @@ function poseModel(F, J0, dtIn, opt) {
   G.updateMatrixWorld(true);
   // 몸통 기울기: 엉덩이→목 방향. 2D의 앞숙임을 그대로 따르면 구부정해 보여서 3D는 더 곧게 세우고(35%),
   //  가슴(Spine2)은 한 번 더 세워 등이 굽지 않게, 목·머리는 앞으로 빠지지 않게 위쪽으로
-  const tdir = d('hip', 'neck').normalize().lerp(UP, 0.35).normalize();
+  const ub = 1 - (J0.bend || 0); // bend: 세리머니에서 엎드리거나 고개를 푹 숙일 때는 곧게 세우지 않음
+  const tdir = d('hip', 'neck').normalize().lerp(UP, 0.35 * ub).normalize();
   aim(B.Hips, B.Neck, tdir);
-  if (B.Spine2) aim(B.Spine2, B.Neck, tdir.clone().lerp(UP, 0.45).normalize());
-  aim(B.Neck, B.Head, d('neck', 'head').normalize().lerp(UP, 0.55).normalize());
+  if (B.Spine2) aim(B.Spine2, B.Neck, tdir.clone().lerp(UP, 0.45 * ub).normalize());
+  aim(B.Neck, B.Head, d('neck', 'head').normalize().lerp(UP, 0.55 * ub).normalize());
   if (B.Head) { // 얼굴은 카메라 쪽으로 조금 더, 고개 기울기
     B.Head.getWorldQuaternion(qB);
     qA.setFromAxisAngle(new Vector3(0, 0, 1), -J.headAng * 0.6); qA.multiply(qB);
@@ -621,8 +622,8 @@ function heroProps() {
   const stage = new Mesh(new CylinderGeometry(330, 350, 16, 64), new MeshToonMaterial({ color: new Color('#1b1d44'), gradientMap: gradTex() })); stage.position.y = -8.5; G.add(stage);
   const rings = [324, 210, 96].map((r) => { const m = new Mesh(new TorusGeometry(r, 2.4, 6, 90), new MeshBasicMaterial({ color: new Color('#ffffff') })); m.rotation.x = Math.PI / 2; m.position.y = 0.4; G.add(m); return m; });
   const shock = new Mesh(new TorusGeometry(1, 0.05, 6, 60), new MeshBasicMaterial({ color: new Color('#ffffff'), transparent: true, depthWrite: false })); shock.rotation.x = Math.PI / 2; G.add(shock);
-  const sh = new Mesh(new SphereGeometry(1, 24, 8), new MeshBasicMaterial({ color: new Color('#000000'), transparent: true, opacity: 0.35, depthWrite: false })); G.add(sh);
-  G.visible = false; scene.add(G); return { G, hoop, net, stage, rings, shock, sh };
+  const mkSh = () => { const m = new Mesh(new SphereGeometry(1, 24, 8), new MeshBasicMaterial({ color: new Color('#000000'), transparent: true, opacity: 0.35, depthWrite: false })); G.add(m); return m; }, sh = mkSh(), sh2 = mkSh();
+  G.visible = false; scene.add(G); return { G, hoop, net, stage, rings, shock, sh, sh2 };
 }
 // J: 관절(render.js joints, 원점 x·발 높이), S: { ball, ballAng, cam, spin, flip, hoop, hx, hit(꽂은 뒤 초) }
 function hero(J, T, S) {
@@ -646,6 +647,16 @@ function hero(J, T, S) {
     : b[0] === 'W' ? new Vector3(J.x + Math.cos(b[1] * Math.PI * 2 + 0.4) * 38, -J.hip[1] + 18, Math.sin(b[1] * Math.PI * 2 + 0.4) * 38) : new Vector3(b[1], b[2], b[3] || 0);
   const bl = S.ball; if (bl.a[0] === 'W' && bl.b[0] === 'W') BALL.position.copy(pos(['W', bl.a[1] + (bl.b[1] - bl.a[1]) * bl.u])); else BALL.position.copy(pos(bl.a)).lerp(pos(bl.b), bl.u);
   BALL.scale.setScalar(R); BALL.rotation.set(0.3, S.ballAng, S.spinBall ? 0 : -S.ballAng * 0.6);
+  // 진 선수
+  const E = S.foe; let foeOn = false;
+  if (E) {
+    const n2 = modelName(E.J.look); loadModel(n2);
+    if (BASE[n2]) {
+      const k2 = 'R|' + E.J.look + '|' + E.T.main + E.T.dark + E.T.trim + E.T.shoe + (E.J.look + E.T.main === J.look + T.main ? '|foe' : '');
+      if (!figs[k2]) { E.J.ch.__key = E.J.look; figs[k2] = buildModel(E.J.ch, E.T); }
+      const F2 = figs[k2]; F2.G.visible = foeOn = true; poseModel(F2, E.J, 1, { spin: E.spin, fast: true }); F2.G.position.z += E.z; F2.G.updateMatrixWorld(true);
+    }
+  }
   // 무대·골대
   const H = HERO; H.G.visible = true; H.hoop.visible = !!S.hoop; const rimY = 317;
   H.hoop.position.set(S.hx, rimY, 0); const k = S.hit >= 0 ? Math.exp(-S.hit * 4) : 0;
@@ -653,6 +664,7 @@ function hero(J, T, S) {
   H.rings.forEach((r, i) => r.material.color.set(i === 1 ? (T.trim || '#ffffff') : T.main)); H.stage.material.color.set(T.dark).multiplyScalar(0.35);
   H.shock.visible = S.hit >= 0 && S.hit < 0.7; if (H.shock.visible) { const q = 30 + S.hit * 620; H.shock.scale.set(q, q, 60); H.shock.position.set(S.hoop && S.hx < 200 ? S.hx : J.x, S.hoop ? rimY : 3, 0); H.shock.material.opacity = 1 - S.hit / 0.7; H.shock.rotation.x = Math.PI / 2; }
   H.sh.position.set(J.x, 0.6, 0); { const h = Math.max(0, -J.feet), q = 1 - Math.min(0.5, h / 400); H.sh.scale.set(40 * q, 0.5, 24 * q); H.sh.material.opacity = 0.42 * q; }
+  H.sh2.visible = foeOn; if (foeOn) { const q = 1 - Math.min(0.5, Math.max(0, -E.J.feet) / 400); H.sh2.position.set(E.J.x, 0.6, E.z); H.sh2.scale.set(42 * q, 0.5, 26 * q); H.sh2.material.opacity = 0.42 * q; }
   // 카메라
   const [az, el, dist0, tx, ty] = S.cam, dist = dist0 * 0.8; pcam.position.set(tx + Math.sin(az) * Math.cos(el) * dist, Math.max(10, ty + Math.sin(el) * dist), Math.cos(az) * Math.cos(el) * dist); pcam.up.set(Math.sin(S.roll || 0), Math.cos(S.roll || 0), 0); pcam.lookAt(tx, ty, 0);
   const side = new Vector3().subVectors(pcam.position, new Vector3(tx, ty, 0)).normalize();
