@@ -60,7 +60,7 @@ window.BB = window.BB || {};
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
-    app.demo = null; app.cele = null; app.celeNo = false; app.myKeys = newKeyLog();
+    app.demo = null; app.cele = null; app.celeNo = false; app.overT = 0; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -266,9 +266,13 @@ window.BB = window.BB || {};
       }
       if (n === 6) app.acc = 0;
       const s = curState();
-      const confirmed = app.mode !== 'online' || app.net.S.remConfirmed >= app.net.S.frame - 1;
-      if (s && s.phase === 'over' && s.phaseT > 0.8 && confirmed && startCeremony(s)) return;
-      if (s && s.phase === 'over' && s.phaseT > 1.6 && confirmed) showResult();
+      // [버그 수정 2026-12-22] "온라인에서 지면 재대전이 안 뜸": 한쪽이 먼저 세리머니·결과로 넘어가면 입력 전송이 멈춰서, 다른 쪽은 '모든 입력 확정'을
+      //  영원히 기다렸다 → 경기가 끝난 프레임까지의 상대 입력만 확정되면 결과가 바뀔 일이 없으므로 그때 넘어간다. 시간도 멈출 수 있는 경기 시계 대신 실제 시간으로 잰다
+      const over = s && s.phase === 'over';
+      app.overT = over ? (app.overT || 0) + dtReal : 0;
+      const confirmed = app.mode !== 'online' || (over && app.net.S.remConfirmed >= app.net.S.frame - Math.floor(s.phaseT / C.dt));
+      if (over && app.overT > 0.8 && confirmed && startCeremony(s)) return;
+      if (over && app.overT > 1.6 && confirmed) showResult();
       if (app.mode === 'career' && app.careerGoals && app.careerGoals.length && app.mstats) {
         const gl = CR.goalsLive(app.careerGoals, app.mstats, app.state), now = performance.now();
         app.goalSeen = app.goalSeen || {};
@@ -355,7 +359,7 @@ window.BB = window.BB || {};
       detail.innerHTML = `<div class="dim" style="text-align:center">상대: ${app.online.peer ? esc(app.online.peer.name) : ''} · 재대전은 둘 다 누르면 시작해요</div>`;
       btns.again.textContent = '재대전'; btns.menu.textContent = '나가기';
       // (재대전 표시는 beginOnline에서만 초기화: 상대의 '재대전'이 결과 화면보다 먼저 와도 잃지 않게)
-      if (app.online.peerAgain) detail.innerHTML += '<div style="text-align:center;color:#ffd23f">상대가 재대전을 원해요!</div>';
+      if (app.online.peerAgain) setTimeout(() => { if (app.screen === 'result' && app.online.peerAgain) againMsg('상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); }, 0);
     } else {
       $('btnNextStage').classList.add('hidden'); btns.again.classList.add('primary');
       $('resultTitle').textContent = app.mode === 'local2' ? `${win === 0 ? '1P' : '2P'} 승리!` : (win === 0 ? '승리!' : '패배');
@@ -667,7 +671,7 @@ window.BB = window.BB || {};
     }
     // [버그 수정] 시작 신호는 방장만 보낼 수 있고, 인사(hello)를 받은 뒤에만 받는다
     if (m.t === 'start') { if (BB.Online.role === 'guest' && O.peer && Number.isFinite(m.seed) && Array.isArray(m.supers) && Array.isArray(m.looks)) beginOnline(m); return; }
-    if (m.t === 'again') { O.peerAgain = true; if (BB.Online.role === 'host' && O.mineAgain) hostStart(); else if (app.screen === 'result') $('resultDetail').innerHTML = '<div style="text-align:center;color:#ffd23f">상대가 재대전을 원해요!</div>'; return; }
+    if (m.t === 'again') { O.peerAgain = true; if (BB.Online.role === 'host' && O.mineAgain) hostStart(); else if (app.screen === 'result') againMsg('상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); return; }
     if (m.t === 'n' && app.net && Array.isArray(m.m)) { for (const x of m.m) app.net.receive(x); }
   }
   function hostStart() {
@@ -693,10 +697,12 @@ window.BB = window.BB || {};
     O.stallT = r.stalled ? O.stallT + C.dt : 0;
     app.view.net = { rtt: BB.Online.rtt, waiting: O.stallT > 0.3, desync: app.net.S.desync };
   }
+  // 재대전 안내 한 줄(야투율 표는 그대로 두고 맨 위에 보여 줌)
+  function againMsg(t) { let e = $('againMsg'); if (!e) { e = document.createElement('div'); e.id = 'againMsg'; e.style.cssText = 'text-align:center;color:#ffd23f;font-weight:800;font-size:15px;margin-bottom:4px'; $('resultDetail').prepend(e); } e.textContent = t; }
   function onlineAgain() {
     O.mineAgain = true; BB.Online.send({ t: 'again' });
     $('btnAgain').disabled = true;
-    $('resultDetail').innerHTML = '<div style="text-align:center;color:#ffd23f">상대를 기다리는 중…</div>';
+    againMsg('상대를 기다리는 중…');
     if (BB.Online.role === 'host' && O.peerAgain) hostStart();
   }
   function onlineLeave() { BB.Online.leave(); O.peer = null; O.phase = 'idle'; $('roomBox').classList.add('hidden'); netStatus('아직 연결 안 됨'); }
