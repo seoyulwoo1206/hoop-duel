@@ -426,7 +426,8 @@ window.BB = window.BB || {};
   // ── 랭크 상대(랭크전 번호로 결정) ─────────────────────
   const RANK_STYLES = ['shooter', 'slasher', 'lockdown', 'big', 'trickster'];
   const RANK_CHARS = ['jun', 'max', 'dre', 'kofi', 'leo', 'tae', 'ray', 'yuna', 'sol', 'zion', 'mina', 'kai'];
-  const RANK_NAMES = ['코트의 늑대', '그림자 가드', '번개손', '골밑 탱크', '스텝 장인', '밤의 슈터', '철벽 수문장', '미스터 클러치', '덩크 머신', '스틸 헌터', '로켓 소년', '자석 소녀'];
+  // 별명은 플레이 스타일에 맞게(전에는 아무거나 붙어서 '밤의 슈터'가 빅맨으로 나왔다)
+  const RANK_NAMES = { shooter: ['밤의 슈터', '3점 저격수', '미스터 클러치'], slasher: ['코트의 늑대', '덩크 머신', '로켓 돌격대'], lockdown: ['그림자 가드', '철벽 수문장', '스틸 헌터'], big: ['골밑 탱크', '리바운드 왕', '페인트존 거인'], trickster: ['스텝 장인', '번개손', '코트의 마술사'] };
   function rankOpp() {
     const d = load(), r = d.rank, T = TIERS[r.tier];
     const h = (k) => hashStr(`rank:${r.n}:${k}`);
@@ -439,7 +440,7 @@ window.BB = window.BB || {};
     const genius = T.level === 'genius' || (r.tier === 5 && (r.promo || h('g') % 100 < GENIUS_CHANCE)); // 🧠 학습형 출몰
     return { kind: 'rank', id: 'rank-' + r.n, char: ch, style, level: genius ? 'genius' : T.level, perks, super: r.tier >= 2 ? supers[h('u') % supers.length] : null,
       item: T.item && itemKeys.length ? itemKeys[h('i') % itemKeys.length] : null, itemLv: r.tier >= 5 ? 3 : 2,
-      title: `${T.name} · ${RANK_NAMES[h('n') % RANK_NAMES.length]}`, arena: ['street', 'city', 'region', 'nation', 'champ', 'world', 'world'][r.tier] };
+      title: `${T.name} · ${RANK_NAMES[style][h('n') % RANK_NAMES[style].length]}`, arena: ['street', 'city', 'region', 'nation', 'champ', 'world', 'world'][r.tier] };
   }
 
   // ── 경기 설정(sim·AI에 넘길 값) ──────────────────────

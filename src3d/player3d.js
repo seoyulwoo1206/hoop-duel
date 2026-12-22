@@ -597,17 +597,16 @@ function portrait(look, T, size, zoom) {
   const old = [cam.left, cam.right, cam.top, cam.bottom];
   cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
   key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); fill.position.set(cx + 80, cy + 60, 700); fill.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
-  const fits = size <= cvs.width && size <= cvs.height, prevSize = fits ? null : renderer.getSize(new Vector2());
-  if (fits) { renderer.setViewport(0, 0, size, size); renderer.setScissor(0, 0, size, size); renderer.setScissorTest(true); } else { renderer.setScissorTest(false); renderer.setSize(size, size, false); } // [버그 수정 2026-12-22] 앞서 찍은 작은 사진의 가위(scissor)가 남아 큰 얼굴 사진의 위·옆이 잘리던 문제
-  renderer.render(scene, cam);
-  const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, fits ? cvs.height - size : 0, size, size, 0, 0, size, size);
-  if (!fits) renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
+  const fits = size <= cvs.width && size <= cvs.height, RR = fits ? renderer : bigRenderer() || renderer, cv = RR.domElement, env = scene.environment; if (!fits) scene.environment = null;
+  RR.setViewport(0, 0, size, size); RR.setScissor(0, 0, size, size); RR.setScissorTest(true);
+  RR.render(scene, cam); scene.environment = env;
+  const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cv, 0, cv.height - size, size, size, 0, 0, size, size);
+  [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
   scene.remove(G); SHOTS[sk] = out; return out;
 }
 // ── 승리 세리머니: 원근 카메라로 선수·공·골대·무대를 한 장(투명 배경)에 그린다 ──
-//  WebGL 캔버스 크기는 바꾸지 않고(바꾸면 멈칫함) 화면을 타일로 나눠 여러 번 그려 이어 붙인다
-let HERO = null, pcam = null, heroCv = null;
-const HERO_W = 1760, HERO_H = 990; // 16:9, 440×495 타일 8장
+//  경기용 렌더러는 건드리지 않고 큰 그림 전용 렌더러(bigRenderer)로 한 번에 그린다
+let HERO = null, pcam = null;
 function heroProps() {
   const G = new Group(), hoop = new Group(), line = new MeshBasicMaterial({ color: new Color('#140c0c'), side: BackSide });
   const box = (w, h, d, c, x, y, z, ol) => { const m = new Mesh(new BoxGeometry(w, h, d), new MeshToonMaterial({ color: new Color(c), gradientMap: gradTex() })); m.position.set(x, y, z); hoop.add(m); if (ol) { const o = new Mesh(new BoxGeometry(w + ol, h + ol, d + ol), line); o.position.set(x, y, z); hoop.add(o); } return m; };
@@ -629,7 +628,7 @@ function heroProps() {
 function hero(J, T, S) {
   if (!renderer && !init()) return null;
   const mn = modelName(J.look); loadModel(mn); if (!BASE[mn]) return null;
-  if (!HERO) { HERO = heroProps(); pcam = new PerspectiveCamera(32, HERO_W / HERO_H, 20, 4000); heroCv = document.createElement('canvas'); heroCv.width = HERO_W; heroCv.height = HERO_H; }
+  if (!HERO) { HERO = heroProps(); pcam = new PerspectiveCamera(32, 16 / 9, 20, 4000); }
   const fk = 'R|' + J.look + '|' + T.main + T.dark + T.trim + T.shoe;
   if (!figs[fk]) { J.ch.__key = J.look; figs[fk] = buildModel(J.ch, T); }
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
@@ -670,14 +669,28 @@ function hero(J, T, S) {
   const side = new Vector3().subVectors(pcam.position, new Vector3(tx, ty, 0)).normalize();
   key.position.set(tx + side.x * 400 + 260, ty + 420, side.z * 500 + 120); key.target.position.set(tx, ty, 0); fill.position.set(tx + side.x * 800, ty + 60, side.z * 800); fill.target.position.set(tx, ty, 0);
   rim.color.set('#ffffff'); rim.intensity = 1.5; const fi = fill.intensity, ki = key.intensity; fill.intensity = 0.35; key.intensity = 1.6; rim.position.set(tx - side.x * 400 - 200, ty + 260, -side.z * 400); rim.target.position.set(tx, ty, 0);
-  const low = QS < 0.8, tw = 440, th = 495, sw = low ? HERO_W / 2 : HERO_W, shh = low ? HERO_H / 2 : HERO_H, sx0 = (S.shift || 0) * sw, c = heroCv.getContext('2d');
-  c.clearRect(0, 0, HERO_W, HERO_H);
-  renderer.setViewport(0, 0, tw, th); renderer.setScissor(0, 0, tw, th); renderer.setScissorTest(true);
-  for (let y = 0; y < shh; y += th) for (let x = 0; x < sw; x += tw) {
-    pcam.setViewOffset(sw, shh, x + sx0, y, tw, th); renderer.render(scene, pcam);
-    const z = HERO_W / sw; c.drawImage(cvs, 0, cvs.height - th, tw, th, x * z, y * z, tw * z, th * z);
+  const RR = bigRenderer(); if (!RR) return null;
+  // 느린 컴퓨터: 최근 프레임 간격이 길면 그리는 크기를 줄임(캔버스 크기는 그대로, 왼쪽 아래 일부만 사용)
+  const now = performance.now(), gap = now - heroLast; heroLast = now; if (gap < 200) { heroGap = heroGap * 0.85 + gap * 0.15; if (heroGap > 24 && heroK > 0.55) { heroK -= 0.15; heroGap = 16; } }
+  const w = Math.round(BIG_W * heroK), h = Math.round(BIG_H * heroK), env = scene.environment;
+  pcam.setViewOffset(w, h, (S.shift || 0) * w, 0, w, h);
+  if (S.warm) { // 미리 준비: 셰이더를 뒤에서 나란히 컴파일하고(compileAsync), 다 되면 작게 한 번 그려 그림까지 GPU에 올린다
+    // [버그 수정] 그냥 그려 두기만 하면 결과를 쓰기 전까지 GPU가 일을 미뤄서, 세리머니 첫 장면에서 1초 멈췄다
+    scene.environment = null; H.shock.visible = true; const job = RR.compileAsync(scene, pcam); scene.environment = env; H.G.visible = false; fill.intensity = fi; key.intensity = ki;
+    return { warm: job };
   }
-  renderer.setScissorTest(false); H.G.visible = false; fill.intensity = fi; key.intensity = ki;
-  return heroCv;
+  RR.setViewport(0, 0, w, h); RR.setScissor(0, 0, w, h); RR.setScissorTest(true); scene.environment = null; // (환경광 그림은 첫 렌더러의 것이라 같이 못 씀)
+  RR.render(scene, pcam);
+  scene.environment = env; H.G.visible = false; fill.intensity = fi; key.intensity = ki;
+  return { canvas: RR.domElement, sx: 0, sy: BIG_H - h, sw: w, sh: h };
+}
+// 큰 그림 전용 렌더러: [사용자 피드백 2026-12-22] "승리 세리머니 좀 끊김" → 작은 렌더러로 8조각을 이어 붙이면 조각마다 GPU를 기다려 끊겼다.
+//  세리머니와 큰 얼굴 사진(전에는 렌더러 크기를 바꾸느라 0.3초 멈춤)을 여기서 한 번에 그린다
+const BIG_W = 1600, BIG_H = 900; let BIGR = null, heroLast = 0, heroGap = 16, heroK = 1;
+function bigRenderer() {
+  if (BIGR !== null) return BIGR || null;
+  try { BIGR = new WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: true }); } catch (e) { BIGR = false; return null; }
+  BIGR.setPixelRatio(1); BIGR.setSize(BIG_W, BIG_H, false); BIGR.toneMapping = NeutralToneMapping; BIGR.toneMappingExposure = 1.0; BIGR.outputColorSpace = SRGBColorSpace; BIGR.shadowMap.enabled = false;
+  return BIGR;
 }
 BB.R3D = { ready: true, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };

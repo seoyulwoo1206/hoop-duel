@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=56';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=59';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
@@ -60,7 +60,7 @@ window.BB = window.BB || {};
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
-    app.demo = null; app.cele = null; app.celeNo = false; app.overT = 0; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
+    app.demo = null; app.cele = null; app.celeNo = false; app.overT = 0; app.warm = false; app.hlGen = null; app.hlRes = null; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -268,6 +268,9 @@ window.BB = window.BB || {};
       const s = curState();
       // [버그 수정 2026-12-22] "온라인에서 지면 재대전이 안 뜸": 한쪽이 먼저 세리머니·결과로 넘어가면 입력 전송이 멈춰서, 다른 쪽은 '모든 입력 확정'을
       //  영원히 기다렸다 → 경기가 끝난 프레임까지의 상대 입력만 확정되면 결과가 바뀔 일이 없으므로 그때 넘어간다. 시간도 멈출 수 있는 경기 시계 대신 실제 시간으로 잰다
+      if (s && !app.warm && app.view.use3d && app.mode !== 'train' && s.phase === 'countdown' && s.phaseT > 0.15) { const V = app.view, k = V.kits || []; // 세리머니에 쓸 그림을 미리 올려 둠
+        const c0 = (i, t) => ({ look: V.looks[i], team: i, kit: k[i] || null, name: '', foe: { look: V.looks[1 - i], team: 1 - i, kit: k[1 - i] || null }, t, held: 0, slide: 0, fired: true });
+        if (BB.Ceremony.has(V.looks[0])) app.warm = R.warmCeremony(c0(0, 1)); else app.warm = true; }
       const over = s && s.phase === 'over';
       app.overT = over ? (app.overT || 0) + dtReal : 0;
       const confirmed = app.mode !== 'online' || (over && app.net.S.remConfirmed >= app.net.S.frame - Math.floor(s.phaseT / C.dt));
@@ -323,6 +326,7 @@ window.BB = window.BB || {};
     if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx('slamHit'); BB.Audio.sfx('cheer', true); BB.Audio.sfx(c.lost ? 'lose' : 'fanfare'); }
     else if (c.t === M.ti && c.held < BB.Ceremony.hold) c.held += dt; // '탁' 멈춤
     else c.t += dt * (c.t < M.ti && c.t > M.ti - 0.35 ? 0.55 : 1); // 꽂기 직전은 살짝 느리게
+    if (app.screen === 'ceremony' && c.t < M.ti - 0.4) hlSlice(); else if (app.screen === 'ceremony' && c.t > M.ti + 0.3) hlSlice(); // 꽂는 순간에는 쉼
     if (app.screen === 'result') c.slide = Math.min(1, c.slide + dt * 3.2);
     const e = c.slide * c.slide * (3 - 2 * c.slide), q = Object.assign({}, c, { slide: e }), ok = R.drawCeremony(q, dt); c.fired = q.fired;
     if (!ok) { app.cele = null; app.celeNo = true; if (app.screen === 'ceremony') app.screen = 'match'; return; }
@@ -368,7 +372,7 @@ window.BB = window.BB || {};
     $('resultScore').textContent = `${s.score[0]} : ${s.score[1]}`;
     if (app.mode !== 'train' && s.fg) detail.insertAdjacentHTML('afterbegin', fgHTML(s)); // 점수 바로 아래. (innerHTML +=는 앞서 그린 상대 얼굴 캔버스를 지워서 쓰지 않음)
     if (learned) detail.insertAdjacentHTML('beforeend', `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`);
-    app.hl = buildHighlights();
+    app.hl = app.hlRes || buildHighlights(); app.hlRes = null; app.hlGen = null;
     $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
     $('btnHL').textContent = `명장면 ${app.hl.sets.best.length} (H)`;
     $('btnHLFull').classList.toggle('hidden', !app.hl.sets.full.length);
@@ -443,7 +447,10 @@ window.BB = window.BB || {};
     }
     return app.rec ? app.rec.inputs : [];
   }
-  function buildHighlights() {
+  // 하이라이트 고르기는 경기 전체를 다시 계산해서 0.1초 넘게 걸린다 → 세리머니가 나오는 동안 조금씩 나눠 계산(한 번에 다 하면 결과 카드가 뜰 때 끊김)
+  function buildHighlights() { const it = app.hlGen || highlightSteps(); app.hlGen = null; let r; do r = it.next(); while (!r.done); return r.value; }
+  function hlSlice() { if (!app.hlGen) app.hlGen = highlightSteps(); if (app.hlRes) return; const t = performance.now(); let r; do r = app.hlGen.next(); while (!r.done && performance.now() - t < 2.5); if (r.done) app.hlRes = r.value; }
+  function* highlightSteps() {
     if (app.rec && app.rec.conf) Object.assign(C, app.rec.conf); // 경기 때와 같은 값으로 다시 계산
     const inputs = matchInputs();
     if (!app.rec || !inputs.length) return { clips: [], full: [], sets: { best: [], full: [] }, inputs };
@@ -452,7 +459,7 @@ window.BB = window.BB || {};
     const me = app.mode === 'online' ? app.cfg.me : 0;
     const who = (t) => app.view.names[t];
     for (let f = 0; f < inputs.length; f++) {
-      BB.Sim.step(s, inputs[f]);
+      BB.Sim.step(s, inputs[f]); if (f % 40 === 39) yield;
       for (const e of s.events) {
         let label = null, w = 0, team = -1;
         if (e.type === 'score') {

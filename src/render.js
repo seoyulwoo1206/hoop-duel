@@ -1844,7 +1844,7 @@ window.BB = window.BB || {};
       const dep = Math.max(3, Math.round(bs * 0.1)), c2h = c2.length === 7 ? c2 : '#ffb020';
       const mc = document.createElement('canvas').getContext('2d'); mc.font = `${bs}px ${FONT}`;
       const ew = emo ? mc.measureText(emo + ' ').width : 0, tw = mc.measureText(body).width, w = ew + tw + bs * 0.8 + dep, h = bs * 1.9 + dep;
-      const c = document.createElement('canvas'), k = Math.min(3, Math.max(1, K)); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+      const c = document.createElement('canvas'), k = Math.min(bs > 120 ? 1.6 : 3, Math.max(1, K)); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
       const x = c.getContext('2d'); x.scale(k, k); x.translate(bs * 0.4 + ew / 2 + tw / 2 - ew / 2 + ew / 2, h / 2 - dep / 2);
       const cx = ew / 2; // 글자 몸통 가운데(그림문자 폭의 절반만큼 오른쪽)
       x.font = `${bs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
@@ -1863,11 +1863,18 @@ window.BB = window.BB || {};
       if (emo) { x.font = `${bs * 0.9}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; x.fillText(emo, cx - tw / 2 - ew / 2, 2); }
       return { c, w, h, ox: bs * 0.4 + ew / 2 + tw / 2 + ew / 2 - ew / 2, oy: h / 2 - dep / 2 };
     }
-    function comicText(text, x, y, size, c1, c2, rot, alpha, scaleX) {
-      if (!(alpha > 0.01) || !(size > 1) || !text) return;
-      const bs = Math.max(12, Math.ceil(size / 12) * 12), key = text + '|' + bs + '|' + c1 + '|' + c2 + '|' + Math.min(3, Math.max(1, K)).toFixed(2);
+    // [사용자 피드백 2026-12-22] "승리 세리머니 좀 끊김" → 글자가 커졌다 작아지는 동안 크기마다(12픽셀 간격) 글자 그림을 새로 만들었고, 큰 글자는 한 장에 1초까지 걸렸다.
+    //  이제 크기는 몇 단계뿐이고, 움직이는 글자는 최종 크기(base) 한 장만 만들어 늘였다 줄였다 한다
+    const CT_SIZES = [16, 24, 36, 52, 76, 108, 160, 216];
+    function comicGet(text, size, c1, c2) {
+      const bs = CT_SIZES.find((v) => v >= size) || 216, key = text + '|' + bs + '|' + c1 + '|' + c2 + '|' + Math.min(3, Math.max(1, K)).toFixed(2);
       let e = CT.get(key);
-      if (!e) { e = comicSprite(text, bs, c1, c2); CT.set(key, e); if (CT.size > 90) CT.delete(CT.keys().next().value); }
+      if (!e) { e = comicSprite(text, bs, c1, c2); e.bs = bs; CT.set(key, e); if (CT.size > 90) CT.delete(CT.keys().next().value); }
+      return e;
+    }
+    function comicText(text, x, y, size, c1, c2, rot, alpha, scaleX, base) {
+      if (!(alpha > 0.01) || !(size > 1) || !text) return;
+      const e = comicGet(text, base || size, c1, c2), bs = e.bs;
       const sc = size / bs;
       g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale((scaleX || 1) * sc, sc); g.globalAlpha = alpha;
       g.drawImage(e.c, -e.ox, -e.oy, e.w, e.h);
@@ -1886,14 +1893,14 @@ window.BB = window.BB || {};
         bg2.addColorStop(0, '#fff2a8'); bg2.addColorStop(1, b.c2);
         g.fillStyle = bg2; starPath(0, 0, size * 1.9, 14, 0.62); g.fill();
         g.restore(); g.globalAlpha = 1;
-        comicText(b.text, W / 2, y, size * sc, b.c1, b.c2, b.rot + Math.sin(b.t * 7) * 0.02, a);
-        if (b.sub) comicText(b.sub, W / 2, y + size * 0.72, 30 * sc, '#ffffff', '#ffd23f', 0, a);
+        comicText(b.text, W / 2, y, size * sc, b.c1, b.c2, b.rot + Math.sin(b.t * 7) * 0.02, a, 1, size);
+        if (b.sub) comicText(b.sub, W / 2, y + size * 0.72, 30 * sc, '#ffffff', '#ffd23f', 0, a, 1, 30);
       }
       fx.banners = fx.banners.filter((b) => b.t < 1.45);
       for (const p of fx.pops) {
         p.t += dt;
         const a = Math.max(0, 1 - p.t / 0.9), k = elastic(p.t / 0.3);
-        comicText(p.text, sx(p.x), sy(p.y) - p.t * 50, 36 * (0.5 + 0.5 * k), '#ffffff', p.color, 0, a);
+        comicText(p.text, sx(p.x), sy(p.y) - p.t * 50, 36 * (0.5 + 0.5 * k), '#ffffff', p.color, 0, a, 1, 36);
       }
       fx.pops = fx.pops.filter((p) => p.t < 0.9);
     }
@@ -1997,7 +2004,7 @@ window.BB = window.BB || {};
           const side = i === 0 ? -1 : 1, x = cx + side * 210;
           const k = 1 + Math.sin(time * 10) * 0.06;
           const nm = (SUPER_FX[s.players[i].superKind] || SUPER_FX.meteor).name;
-          comicText(`${nm}! ${view.superKeys[i]}`, x, top + 100, 17 * k, '#ffffff', '#ff5df2', 0, 1);
+          comicText(`${nm}! ${view.superKeys[i]}`, x, top + 100, 17 * k, '#ffffff', '#ff5df2', 0, 1, 1, 17);
         }
       }
       // 조작 안내(왼쪽 위)
@@ -2189,7 +2196,7 @@ window.BB = window.BB || {};
           g.fillStyle = 'rgba(8,6,20,0.35)'; g.fillRect(0, 0, W, H);
           g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 10; circle(W / 2, 330, 90); g.stroke();
           g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(W / 2, 330, 90, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - fr)); g.stroke();
-          comicText(String(n), W / 2, 334, 120 * (1 + (1 - elastic(fr / 0.4)) * 0.5), '#ffffff', '#ffd23f', 0, 1);
+          comicText(String(n), W / 2, 334, 120 * (1 + (1 - elastic(fr / 0.4)) * 0.5), '#ffffff', '#ffd23f', 0, 1, 1, 120);
           comicText('준비', W / 2, 460, 34, '#ffffff', '#7dd3ff', 0, 1);
         }
       }
@@ -2233,7 +2240,7 @@ window.BB = window.BB || {};
       // 기술 이름
       const tx = team === 0 ? W * 0.64 : W * 0.36;
       const pop = elastic(clamp((k - 0.08) / 0.35, 0, 1));
-      comicText(SF.name + '!', tx, y0 + 70, 84 * (0.5 + 0.5 * pop), SF.c1, SF.c2, -0.06 * dir, 1);
+      comicText(SF.name + '!', tx, y0 + 70, 84 * (0.5 + 0.5 * pop), SF.c1, SF.c2, -0.06 * dir, 1, 1, 84);
       comicText('★ SUPER ★', tx, y0 + 134, 28, '#ffffff', '#ffd23f', -0.06 * dir, pop);
       g.restore();
     }
@@ -2361,7 +2368,22 @@ window.BB = window.BB || {};
     }
 
     // ── 승리 세리머니 ── c: { look, team, kit, name, t, slide(0→1 결과 카드가 뜨면 왼쪽으로) } → 3D가 준비 안 됐으면 false
-    function drawCeremony(c, dtReal) {
+    // 경기 시작 카운트다운 때 미리 한 번 그려 두면(그림·셰이더를 GPU에 올림) 끝났을 때 멈칫하지 않는다
+    let warmCv = null;
+    function warmCeremony(c) {
+      const r = ceremonyShot(Object.assign({}, c, { warm: true })).shot; if (!r || !r.warm) return false;
+      r.warm.then(() => setTimeout(() => { // 컴파일이 끝나면 한 번 실제로 그려서 결과를 가져와야 GPU가 진짜로 준비한다
+        const q = ceremonyShot(c), s = q.shot; if (!s || !s.canvas) return;
+        if (!warmCv) { warmCv = document.createElement('canvas'); warmCv.width = 32; warmCv.height = 18; } const wx = warmCv.getContext('2d');
+        wx.drawImage(s.canvas, s.sx, s.sy, s.sw, s.sh, 0, 0, 32, 18);
+        // 큰 글자·빛살도 경기 중 한가할 때 한 장씩 미리 만든다(이기는 경우·지는 경우 모두)
+        const T = q.T, L1 = q.LC1, L2 = q.LC2, jobs = [() => comicGet('승', 216, T.light, T.main).c, () => comicGet('리!', 216, T.light, T.main).c, () => comicGet('패', 216, L1, L2).c, () => comicGet('배', 216, L1, L2).c,
+          () => comicGet(q.M.name, 38, '#ffffff', '#fff3c4').c, () => comicGet('다음엔 꼭 이긴다!', 38, '#ffffff', L1).c, () => raySprite(T.light, 0.22, T.main), () => raySprite(T.light, 0.5, T.main), () => raySprite('#7f8fc8', 0.2, L2)];
+        const next = () => { const j = jobs.shift(); if (!j) return; wx.drawImage(j(), 0, 0, 32, 18); setTimeout(next, 90); }; next();
+      }, 0)).catch(() => {});
+      return true;
+    }
+    function ceremonyShot(c) {
       const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(c.look, c.t), M = P.M;
       const o = { org: [P.x, -P.y], hip: P.hip, lean: P.lean, tilt: P.tilt, sq: 1, spin: 0, turnX: 1, footN: P.fN, footF: P.fF, handN: P.hN, handF: P.hF, toeN: P.toe, toeF: P.toe, face: 'happy' };
       const hit = c.t >= M.ti ? c.t - M.ti + (c.held || 0) : -1, J = Object.assign(joints({ facing: 1 }, 0, null, c.look, o), { outU: P.oU, outF: P.oF });
@@ -2372,27 +2394,40 @@ window.BB = window.BB || {};
         const Q = CE.foeAt(c.foe.look, c.t - M.ti), o2 = { org: [Q.x, -Q.y], hip: Q.hip, lean: Q.lean, tilt: Q.tilt, sq: 1, spin: 0, turnX: 1, footN: Q.fN, footF: Q.fF, handN: Q.hN, handF: Q.hF, toeN: Q.toe, toeF: Q.toe, face: 'sad' };
         foe = { J: Object.assign(joints({ facing: 1 }, 1, null, c.foe.look, o2), { outU: Q.oU, outF: Q.oF, bend: Q.bend }), T: kitColors(c.foe.team, c.foe.kit), spin: Q.spin, z: Q.z };
       }
-      const shot = BB.R3D && BB.R3D.hero && BB.R3D.hero(J, T, { foe, ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
+      const shot = BB.R3D && BB.R3D.hero && (!foe || BB.R3D.ready) && BB.R3D.hero(J, T, { warm: c.warm, foe, ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
+      return { shot, M, T, P, hit, lost, LC1, LC2 };
+    }
+    // 뒤에서 도는 빛살: 매 프레임 그라데이션 14장을 칠하면 무거워서 한 번 그려 두고 돌리기만 함
+    const RAYS = new Map();
+    function raySprite(c1, a1, c2) {
+      const key = c1 + a1 + c2; let s = RAYS.get(key); if (s) return s;
+      s = document.createElement('canvas'); s.width = s.height = 1024; const x = s.getContext('2d'), n = 14; x.translate(512, 512);
+      const gr = x.createRadialGradient(0, 0, 28, 0, 0, 512 * 0.9); gr.addColorStop(0, hexA(c1, a1)); gr.addColorStop(1, hexA(c2, 0)); x.fillStyle = gr;
+      for (let k = 0; k < n; k++) { const a0 = (k / n) * TAU, b = a0 + TAU / n / 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a0) * 520, Math.sin(a0) * 520); x.lineTo(Math.cos(b) * 520, Math.sin(b) * 520); x.closePath(); x.fill(); }
+      RAYS.set(key, s); if (RAYS.size > 8) RAYS.delete(RAYS.keys().next().value); return s;
+    }
+    function drawCeremony(c, dtReal) {
+      const { shot, M, T, P, hit, lost, LC1, LC2 } = ceremonyShot(c);
       if (!shot) return false;
       time += dtReal; fit(); if (!bg) buildBackground(); lastNow = performance.now();
       const sh = hit >= 0 ? Math.exp(-hit * 7) * 16 : 0, slide = c.slide || 0, cx = lerp(W / 2, W * 0.27, slide), after = hit >= 0;
       g.save(); g.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
       g.drawImage(bg, 0, 0, W, H); g.fillStyle = 'rgba(8,6,24,0.72)'; g.fillRect(-20, -20, W + 40, H + 40);
       // 뒤에서 도는 빛살(팀 색)
-      g.save(); g.translate(cx, H * 0.52); g.rotate(time * 0.18); const n = 14, RR = 1100;
-      for (let k = 0; k < n; k++) { const a0 = (k / n) * TAU, a1 = a0 + TAU / n / 2; const gr = g.createRadialGradient(0, 0, 60, 0, 0, RR * 0.7); gr.addColorStop(0, hexA(lost && after ? '#7f8fc8' : T.light, after ? (lost ? 0.2 : 0.5) : 0.22)); gr.addColorStop(1, hexA(lost && after ? LC2 : T.main, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * RR, Math.sin(a0) * RR); g.lineTo(Math.cos(a1) * RR, Math.sin(a1) * RR); g.closePath(); g.fill(); }
+      g.save(); g.translate(cx, H * 0.52); g.rotate(time * 0.18); const RR = 860;
+      g.drawImage(raySprite(lost && after ? '#7f8fc8' : T.light, after ? (lost ? 0.2 : 0.5) : 0.22, lost && after ? LC2 : T.main), -RR, -RR, RR * 2, RR * 2);
       g.restore();
       const glow = g.createRadialGradient(cx, H * 0.55, 20, cx, H * 0.55, 420); glow.addColorStop(0, hexA(lost && after ? '#3a4a8c' : T.main, 0.55)); glow.addColorStop(1, hexA(lost && after ? '#3a4a8c' : T.main, 0)); g.fillStyle = glow; g.fillRect(0, 0, W, H);
       // 선수 뒤에 꽂히는 큰 글자
       if (after) { const k = clamp(hit / 0.16, 0, 1), big = lerp(2.6, 1, 1 - (1 - k) * (1 - k)), sz = lerp(270, 165, slide); const dx = lerp(290, 205, slide), y = lerp(H * 0.4, H * 0.34, slide); if (lost) { const u = clamp((hit - 0.35) / 0.7, 0, 1), dr = u * u * (3 - 2 * u), s2 = sz * lerp(1, 0.86, dr), y2 = lerp(y, H * lerp(0.23, 0.2, slide), dr), xa = lerp(-dx, lerp(-350, -232, slide), dr), xb = lerp(dx, lerp(-112, -72, slide), dr);
           g.fillStyle = `rgba(16,22,64,${0.35 * dr})`; g.fillRect(-20, -20, W + 40, H + 40);
-          comicText('패', cx + xa - (1 - k) * 260, y2, s2 * big, LC1, LC2, -0.05 - dr * 0.06, k); comicText('배', cx + xb + (1 - k) * 260, y2 + dr * 16, s2 * big, LC1, LC2, 0.05 + dr * 0.09, k); } // 글자도 힘없이 기울어짐
-        else { comicText('승', cx - dx - (1 - k) * 260, y, sz * big, T.light, T.main, -0.09, k); comicText('리!', cx + dx + (1 - k) * 260, y, sz * big, T.light, T.main, 0.07, k); } }
+          comicText('패', cx + xa - (1 - k) * 260, y2, s2 * big, LC1, LC2, -0.05 - dr * 0.06, k, 1, 216); comicText('배', cx + xb + (1 - k) * 260, y2 + dr * 16, s2 * big, LC1, LC2, 0.05 + dr * 0.09, k, 1, 216); } // 글자도 힘없이 기울어짐
+        else { comicText('승', cx - dx - (1 - k) * 260, y, sz * big, T.light, T.main, -0.09, k, 1, 216); comicText('리!', cx + dx + (1 - k) * 260, y, sz * big, T.light, T.main, 0.07, k, 1, 216); } }
       else { // 달려오는 동안: 속도선
         g.strokeStyle = hexA('#ffffff', 0.25); g.lineWidth = 3; for (let k = 0; k < 22; k++) { const y = (k * 97.3) % H, l = 120 + (k * 53) % 260, x = W + 300 - ((time * 2600 + k * 313) % (W + 700)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
       }
       const hw = W, z = 1 + (hit >= 0 ? 0.08 * Math.exp(-hit * 6) : 0); g.imageSmoothingQuality = 'high';
-      g.drawImage(shot, W / 2 - hw * z / 2, H / 2 - H * z / 2, hw * z, H * z);
+      g.drawImage(shot.canvas, shot.sx, shot.sy, shot.sw, shot.sh, W / 2 - hw * z / 2, H / 2 - H * z / 2, hw * z, H * z);
       if (lost && after) { // 만화의 '좌절' 세로줄 + 차가운 그늘
         const u = clamp((hit - 0.7) / 0.6, 0, 1); g.lineWidth = 3; g.lineCap = 'round';
         for (let k = 0; k < 17; k++) { const x = cx - lerp(225, 250, slide) + k * 21, len = (70 + ((k * 47) % 60)) * u; const gr = g.createLinearGradient(0, H * 0.4, 0, H * 0.4 + len + 1); gr.addColorStop(0, 'rgba(150,175,255,0.75)'); gr.addColorStop(1, 'rgba(150,175,255,0)'); g.strokeStyle = gr; g.beginPath(); g.moveTo(x, H * 0.4); g.lineTo(x, H * 0.4 + len); g.stroke(); }
@@ -2410,7 +2445,7 @@ window.BB = window.BB || {};
         g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(label).width + 90);
         g.fillStyle = OUT; g.beginPath(); g.moveTo(-tw / 2 - 6, 34); g.lineTo(-tw / 2 + 18, -34); g.lineTo(tw / 2 + 6, -34); g.lineTo(tw / 2 - 18, 34); g.closePath(); g.fill();
         g.fillStyle = TC; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
-        comicText(label, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', lost ? LC1 : '#fff3c4', 0, 1);
+        comicText(label, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', lost ? LC1 : '#fff3c4', 0, 1, 1, 38);
         comicText(c.name, cx - tw / 2 + 30, y - 40, 24, '#ffffff', lost ? LC1 : T.light, 0, clamp((hit - (lost ? 1.3 : 0.3)) * 4, 0, 1));
       }
       if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('Space · 클릭: 넘기기', W - 20, H - 20); }
@@ -2493,7 +2528,7 @@ window.BB = window.BB || {};
     }
 
     return {
-      draw, drawIdle, drawPortrait, drawCeremony, onEvents,
+      draw, drawIdle, drawPortrait, drawCeremony, warmCeremony, onEvents,
       reset: () => { fx.banners = []; fx.pops = []; fx.parts = []; fx.rings = []; fx.frozen = [null, null]; fx.trail = []; fx.anim = [newAnim(), newAnim()]; fx.perfectBall = false; fx.superBall = false; fx.fadeIn = 0; fx.led = null; fx.bolts = []; fx.magnetT = null; fx.flash = 0; fx.shake = 0; fx.camFlash = []; },
       rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, KITS, ARENAS, _fx: fx, _pose: (s, i, look) => poseOf(s.players[i], i, s, look),
       setArena: (k) => { const n = ARENAS[k] || ARENAS.dusk; if (n !== AR) { AR = n; bg = null; } },
