@@ -235,11 +235,13 @@ function pose(F, J) {
 // ══ 사실적인 사람 모델(믹사모 캐릭터: Remy·Bryce·Shannon, assets/models/*.glb) ══════════════
 // 뼈대(mixamorig)를 2D 관절 방향에 맞춰 매 프레임 돌린다. 옷은 팀 색(주름 노멀맵은 그대로), 피부·머리색은 선수마다 물들임.
 // 선수 → 믹사모 캐릭터(얼굴·체격). 파일이 아직 없으면 FALLBACK 모델을 쓴다
-const MODEL_OF = { jun: 'tjun', max: 'remy', dre: 'david', kofi: 'james', leo: 'josh', tae: 'josh', ray: 'shannon', yuna: 'sophie', sol: 'brian', zion: 'lewis', mina: 'megan', kai: 'bryce', coach: 'remy' };
+const MODEL_OF = { jun: 'tjun', max: 'tmax', dre: 'tdre', kofi: 'tkofi', leo: 'tleo', tae: 'ttae', ray: 'tray', yuna: 'tyuna', sol: 'tsol', zion: 'tzion', mina: 'tmina', kai: 'tkai', coach: 'tcoach' };
 const FALLBACK = {};
 // [사용자 요청 2026-12-22] "Tripo AI로 캐릭터를 더 디테일하게" → Tripo로 만든 완성형 모델(머리·얼굴·유니폼이 한 그림에 다 그려져 있음)
 //  머리카락·얼굴·체형을 덧붙이지 않고, 유니폼 색(kit: 원래 유니폼의 색상·채도 범위)만 팀 색으로 바꾼다. 준비: tools/tripo-convert.js
-const TRIPO = { tjun: { hue: [4, 36], s0: 0.62, s1: 0.76, v0: 0.3, base: 0.9, sFull: 0.9, edgeV: 0.86 } };
+//  준호는 주황 유니폼, 나머지는 초록 유니폼으로 만들어 둠(갈색 피부·금발과 색이 겹치지 않게)
+const GREEN = { hue: [85, 170], s0: 0.3, s1: 0.5, v0: 0.12, base: 0.72, sFull: 0.72, all: 0.07 }; // all: 초록은 몸·머리에 없는 색이라 옅은 초록빛까지 모두 바꿈
+const TRIPO = { tjun: { hue: [4, 36], s0: 0.62, s1: 0.76, v0: 0.3, base: 0.9, sFull: 0.9, edgeV: 0.86 }, tmax: GREEN, tdre: GREEN, tkofi: GREEN, tleo: GREEN, ttae: GREEN, tray: GREEN, tyuna: GREEN, tsol: GREEN, tzion: GREEN, tmina: GREEN, tkai: GREEN, tcoach: GREEN };
 function tripoMap(name, map, T) {
   const K = TRIPO[name], key = name + '|' + map.uuid + '|' + T.main; if (TEXC[key]) return TEXC[key];
   const img = map.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -249,6 +251,9 @@ function tripoMap(name, map, T) {
   const near = new Uint8Array(w * h), sat = (i) => {
     const r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; if (mx < K.v0 * 255 || !dl) return 0;
     let hh = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh = (hh * 60 + 360) % 360; return hh < K.hue[0] || hh > K.hue[1] ? 0 : dl / mx; };
+  if (K.all) { // 채도만큼 '원래 회색 ↔ 팀 색'을 섞음
+    for (let i = 0; i < p.length; i += 4) { const s = sat(i); if (s < K.all) continue; const mx = Math.max(p[i], p[i + 1], p[i + 2]), f = Math.min(1, s / K.sFull), k = mx / 255 / K.base; for (let c = 0; c < 3; c++) p[i + c] = Math.min(255, mx * (1 - f) + Math.min(255, m[c] * k) * f); }
+  } else {
   for (let q = 0; q < w * h; q++) if (sat(q * 4) > K.s1) near[q] = 5;
   for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) { const q = y * w + X; if (near[q] < 5) near[q] = Math.max(near[q], X ? near[q - 1] - 1 : 0, y ? near[q - w] - 1 : 0, 0); }
   for (let y = h - 1; y >= 0; y--) for (let X = w - 1; X >= 0; X--) { const q = y * w + X; if (near[q] < 5) near[q] = Math.max(near[q], X < w - 1 ? near[q + 1] - 1 : 0, y < h - 1 ? near[q + w] - 1 : 0, 0); }
@@ -259,11 +264,12 @@ function tripoMap(name, map, T) {
     const a = Math.min(1, (s - K.s0) / (K.s1 - K.s0)), k = mx / 255 / K.base; // 원래 명암(주름)은 남김
     p[i] += (Math.min(255, m[0] * k) - r) * a; p[i + 1] += (Math.min(255, m[1] * k) - g) * a; p[i + 2] += (Math.min(255, m[2] * k) - b) * a;
   }
+  }
   x.putImageData(D, 0, 0);
   const t = new CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = SRGBColorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
   TEXC[key] = t; return t;
 }
-const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david', 'tjun']; // assets/models 에 있는 것
+const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david', 'tjun', 'tmax', 'tdre', 'tkofi', 'tleo', 'ttae', 'tray', 'tyuna', 'tsol', 'tzion', 'tmina', 'tkai', 'tcoach']; // assets/models 에 있는 것
 // 옷과 몸이 한 장의 그림(텍스처)으로 합쳐진 모델: 옷 색 픽셀을 찾아 팀 색으로 바꾼다
 //  hue: 이 색상 범위(도)인 픽셀 / dark: 채도·밝기가 낮은(검은 옷) 픽셀. split보다 밝으면 상의(main), 어두우면 하의(dark)
 const RECOLOR = { lewis: { hue: [165, 265], sMin: 0.05, split: 0.4, alsoDark: { cMax: 0.1, vMax: 0.42 } }, james: { dark: true, cMax: 0.08, vMax: 0.36, split: -1 } };
@@ -345,8 +351,9 @@ function buildModel(ch, T) {
   // 다리 길이(엉덩이→발목)로 크기 맞추기
   G.updateMatrixWorld(true);
   const p = (k) => B[k].getWorldPosition(new Vector3());
-  const legLen = p('LeftUpLeg').distanceTo(p('LeftLeg')) + p('LeftLeg').distanceTo(p('LeftFoot'));
-  return { G, B, rest, legLen, real: true };
+  let legLen = p('LeftUpLeg').distanceTo(p('LeftLeg')) + p('LeftLeg').distanceTo(p('LeftFoot'));
+  const tripo = !!TRIPO[modelName(ch.__key)]; if (tripo) legLen = (p('HeadTop_End').y - p('LeftFoot').y) * 0.477; // 머리가 큰 선수(미나)도 키가 맞게: 다리 대신 전체 키로 맞춤(0.477 = 준호의 다리/키)
+  return { G, B, rest, legLen, real: true, tripo };
 }
 // ── 선수 개성: 2D 그림의 머리 모양·수염·소품을 사람 모델 머리(Head 뼈)에 붙인다 ──
 //  Head 뼈 기준: +Y = 정수리 쪽, +Z = 얼굴 앞쪽. 크기는 Head→HeadTop_End 길이(hl)로 맞춤
@@ -452,7 +459,7 @@ function poseModel(F, J0, dtIn, opt) {
   const d = (a, b, out) => { const dx = (J[b][0] - J[a][0]) * f, dy = -(J[b][1] - J[a][1]); const v = FWD.clone().multiplyScalar(dx).addScaledVector(UP, dy); if (out) v.addScaledVector(LEFT, out * Math.hypot(dx, dy)); return v; };
   for (const k in F.rest) B[k].quaternion.copy(F.rest[k]);
   const G = F.G, s = (J.scale * (30 + 30) * 1.0) / F.legLen; // 2D 다리 길이(L1+L2)×배율에 맞춤
-  G.scale.set(s * J.WK, s, s * J.WK);
+  const wk = F.tripo ? 1 : J.WK; G.scale.set(s * wk, s, s * wk); // Tripo 모델은 체격이 이미 들어 있음
   G.position.set(0, 0, 0);
   G.quaternion.setFromAxisAngle(UP, yaw); // 모델 정면(+Z)을 진행 방향 쪽으로, 카메라 쪽으로 조금
   G.updateMatrixWorld(true);
