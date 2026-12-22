@@ -17,14 +17,16 @@ window.BB = window.BB || {};
   function toast(o) {
     if (o.once) notes = notes.filter((n) => n.once !== o.once);
     if (o.kind === 'on' && app && BUSY.includes(app.screen)) return;
-    notes.push(Object.assign({ id: ++nid, at: Date.now(), ttl: o.kind === 'req' ? 90000 : 5000 }, o)); if (notes.length > 5) notes.splice(notes.findIndex((n) => n.kind !== 'req' && n.kind !== 'invite'), 1);
+    notes.push(Object.assign({ id: ++nid, at: Date.now(), ttl: o.kind === 'req' ? 1e9 : 5000 }, o)); if (notes.length > 5) notes.splice(notes.findIndex((n) => n.kind !== 'req' && n.kind !== 'invite'), 1);
     if (o.kind === 'invite' && !BUSY.includes(app.screen)) BB.Audio.sfx('steal');
     drawNotes();
   }
   function drawNotes() {
     const t = Date.now(), busy = BUSY.includes(app.screen);
     notes = notes.filter((n) => t - n.at < n.ttl && !(n.kind === 'req' && !F.inbox.some((q) => q.c === n.code)));
-    put($('frNotes'), notes.filter((n) => !busy || n.kind === 'next').map((n) => `<div class="fnote ${n.kind}" data-n="${n.id}"><span>${esc(n.text)}</span>${n.kind === 'req' || n.kind === 'invite' ? '<button class="yes" data-a="yes">수락</button><button data-a="no">거절</button>' : n.kind === 'next' ? '<button class="yes" data-a="yes">지금 입장</button>' : ''}</div>`).join(''));
+    const seeing = app.screen === 'online' && !$('otFr').classList.contains('hidden');
+    put($('frNotes'), notes.filter((n) => (!busy || n.kind === 'next') && !(seeing && n.kind === 'req')) // 친구 목록을 보고 있으면 요청은 목록에 있으니 쪽지는 숨김
+     .map((n) => `<div class="fnote ${n.kind}" data-n="${n.id}"><span>${esc(n.text)}</span>${n.kind === 'req' || n.kind === 'invite' ? '<button class="yes" data-a="yes">수락</button><button data-a="no">거절</button>' : n.kind === 'next' ? '<button class="yes" data-a="yes">지금 입장</button>' : ''}</div>`).join(''));
   }
   function noteClick(e) {
     const b = e.target.closest('button'), box = e.target.closest('.fnote'); if (!box) return;
@@ -39,7 +41,7 @@ window.BB = window.BB || {};
   // ── 화면 ──────────────────────────────────────────
   function open(t) { tab = t; if (app.screen !== 'online') A.go('online'); else render(); }
   function status(c) {
-    const f = F.friends.find((x) => x.c === c), L = F.info(c); if (!F.online(c)) return { k: 0, t: f && f.t ? '오프라인 · ' + ago(f.t) : '오프라인', i: '⚪' };
+    const f = F.friends.find((x) => x.c === c), L = F.info(c); if (!F.online(c) && F.reached(c)) return Date.now() - (L.since || L.born) < 20000 ? { k: 1, t: '접속 중 · 연결하는 중…', i: '🟡' } : { k: 1, t: '접속 중이지만 직접 연결이 막혔어요', i: '🟡', bad: 1 }; if (!F.online(c)) return { k: 0, t: f && f.t ? '오프라인 · ' + ago(f.t) : '오프라인', i: '⚪' };
     return L.s === 'match' ? { k: 2, t: '경기 중', i: '🏀' } : L.s === 'room' ? { k: 2, t: '모임방에 있음', i: '🏆' } : L.s === 'away' ? { k: 3, t: '자리 비움', i: '🌙' } : { k: 3, t: '접속 중', i: '🟢' };
   }
   function ago(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금 전' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전'; }
@@ -69,8 +71,16 @@ window.BB = window.BB || {};
       (L.length ? `<div class="flabel">대전 방식</div>${needRow(need(), 'data-need')}` : '') +
       L.map((f) => { const s = status(f.c), can = s.k === 3; return `<div class="frow ${s.k ? 'on' : 'off'}">${face(f.l)}<div class="fn"><b>${esc(f.n)}</b><small>${s.i} ${s.t}</small></div>` +
         (inR ? inviteBtn(f.c) : `<button class="mini yes" data-f="vs" data-c="${f.c}" ${can && !F.room ? '' : 'disabled'}>⚔️ 대전 신청</button>`) + `<button class="mini x" data-f="del" data-c="${f.c}" title="친구 삭제">✕</button></div>`; }).join('') +
-      F.out.map((q) => `<div class="frow off"><div class="fn"><b>${F.pretty(q.c)}</b><small>⏳ 수락을 기다리는 중 (친구가 게임을 켜면 요청이 가요)</small></div><button class="mini" data-f="cancel" data-c="${q.c}">취소</button></div>`).join('') +
+      F.out.map((q) => `<div class="frow off"><div class="fn"><b>${F.pretty(q.c)}</b><small>${outText(q)}</small></div><button class="mini" data-f="cancel" data-c="${q.c}">취소</button></div>`).join('') +
+      (L.some((f) => status(f.c).bad) ? '<div class="netstatus wait small">🟡 표시된 친구와는 인터넷 공유기가 직접 연결을 막고 있어요. 둘 중 한 명이 다른 와이파이나 휴대폰 핫스팟으로 바꾸면 될 수 있어요.</div>' : '') +
       (!L.length && !F.inbox.length && !F.out.length ? '<div class="dim fempty">아직 친구가 없어요. 내 코드를 친구에게 보내거나, 친구 코드를 위에 입력해 보세요.</div>' : ''));
+  }
+  // 보낸 요청이 지금 어디까지 갔는지
+  function outText(q) {
+    const L = F.info(q.c); if (F.net !== 'on') return '⏳ 중계 서버에 접속하는 중…';
+    if (F.linked(q.c) || F.reached(q.c)) return '✅ 요청이 전달됐어요. 친구가 수락하면 돼요';
+    if (L && L.away) return '💤 친구가 아직 게임을 안 켰거나 코드가 달라요. 들어오면 10초 안에 자동으로 가요';
+    return '⏳ 친구를 찾는 중…';
   }
   const inviteBtn = (c) => { const r = F.room, has = r.members.some((m) => m.c === c); return has ? '<span class="dim small">방에 있음</span>' : r.asked.includes(c) ? '<span class="dim small">초대함…</span>' : `<button class="mini yes" data-f="inv" data-c="${c}" ${F.online(c) && r.members.length < Cup.MAX ? '' : 'disabled'}>초대</button>`; };
 
@@ -164,7 +174,7 @@ window.BB = window.BB || {};
   function tryBegin() {
     const x = cur(); if (!x || inMe !== x.key || inOpp !== x.key || !F.linked(x.opp)) return;
     inMe = inOpp = null; const r = x.r, m = x.m;
-    A.startSeries(F.tunnel(x.opp, x.key), x.a ? 'host' : 'guest', { key: x.key, mid: m.id, no: r.no, need: r.cup.need, w: [m.wa, m.wb], title: r.cup.mode === 'duel' ? '친선전' : Cup.roundName(r.cup, m.r), names: [nameOf(r, m.a), nameOf(r, m.b)], done: false, over: false });
+    A.startSeries(F.tunnel(x.opp, x.key), () => F.redial(x.opp, x.key), x.a ? 'host' : 'guest', { key: x.key, mid: m.id, no: r.no, need: r.cup.need, w: [m.wa, m.wb], title: r.cup.mode === 'duel' ? '친선전' : Cup.roundName(r.cup, m.r), names: [nameOf(r, m.a), nameOf(r, m.b)], done: false, over: false });
   }
   // 경기 도중 끊김: 방으로 돌아가고, 두 사람이 다시 '입장'을 누르면 지금 판부터 다시 한다
   function dropped(reason) { stopFeed(true); inOpp = null; A.leaveSeries(); A.go('online'); tab = 'room'; toast({ kind: 'info', ttl: 8000, text: `${reason}. 다시 '입장'하면 이 판부터 이어서 해요` }); render(); }
@@ -222,7 +232,7 @@ window.BB = window.BB || {};
     if (x && inMe === x.key) { if (!tick.at || t - tick.at > 3000) { tick.at = t; F.send(x.opp, { t: 'rdy', k: x.key }); } tryBegin(); }
     const S = app.online.ser; if (S && !S.done && app.screen === 'result' && !app.online.mineAgain && t - resultAt > 20000) A.again();
     if (watch && app.mode === 'watch' && app.screen === 'match') { const m = F.room && F.room.cup && Cup.find(F.room.cup, watch.key.split('.').pop()); if (m && m.s === 'done') { watch.end = true; if (watch.q.length / 2 <= watch.f && app.state && app.state.phase !== 'over') { watch.stuck = (watch.stuck || 0) + 1; if (watch.stuck > 12) leaveWatch('관전하던 경기가 끝났어요'); } } }
-    drawNotes(); const n = F.friends.filter((f) => F.online(f.c)).length; $('homeFr').textContent = n ? `🟢 친구 ${n}명 접속 중` : '';
+    drawNotes(); const n = F.friends.filter((f) => F.online(f.c)).length; $('homeFr').textContent = F.inbox.length ? `📩 친구 요청 ${F.inbox.length}개!` : n ? `🟢 친구 ${n}명 접속 중` : '';
   }
   // 초대받아 처음 켜는 사람도 이름만 있으면 바로 쓰게
   function enable() { const v = $('frName').value; if (v.trim()) A.setName(v); return F.enable(); }

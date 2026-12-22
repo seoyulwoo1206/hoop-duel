@@ -3,7 +3,9 @@
 //  - 두 컴퓨터가 같은 시드·같은 설정으로 같은 결정적 시뮬레이션(sim.js)을 돌린다. 주고받는 것은 '버튼 입력'뿐.
 //  - 내 입력은 delay 프레임 뒤에 적용(짧은 입력 지연)하고, 상대 입력이 아직 안 왔으면 '마지막 입력이 계속된다'고
 //    예측해서 먼저 진행한다. 나중에 실제 입력이 예측과 다르면 그 프레임으로 되감아(스냅샷) 다시 계산한다(롤백).
-//  - 상대보다 너무 앞서 나가면(maxAhead) 잠깐 멈춰 기다리고, 조금 앞서면 속도를 살짝 늦춰 두 화면을 맞춘다.
+//  - 상대보다 너무 앞서 나가면(maxAhead) 잠깐 멈춰 기다린다. 조금 앞서거나 뒤처지면 멈추지 않고 시계만 몇 % 늦추거나 당겨(pace) 맞춘다.
+//    [버그 수정 2026-12-22] 전에는 상대 입력이 늦게 오는 만큼(핑) '내가 앞섰다'고 착각해 두 쪽이 동시에 8틱마다 한 번씩 쉬었다
+//    → 핑이 높으면 화면이 계속 뚝뚝 끊기고 경기가 12% 느려짐. 이제 서로의 '앞선 정도'를 주고받아 핑을 빼고 진짜 차이만 본다.
 //  - 확정된 프레임의 상태 해시를 주기적으로 교환해 두 화면이 정말 같은지 확인한다.
 window.BB = window.BB || {};
 (function () {
@@ -11,7 +13,7 @@ window.BB = window.BB || {};
 
   function createSession(opts) {
     const me = opts.me, rem = 1 - me;
-    const delay = opts.delay || 2, maxAhead = opts.maxAhead || 14;
+    const delay = opts.delay || 2, maxAhead = opts.maxAhead || 20;
     const S = {
       me, delay, frame: 0,
       state: BB.Sim.createMatch(opts.setup),
@@ -23,7 +25,7 @@ window.BB = window.BB || {};
       rollbackFrom: Infinity,
       rollbacks: 0, maxRollback: 0, stalls: 0, ticks: 0,
       hashesMine: {}, hashesPeer: {}, desync: null, hashedUpTo: -1,
-      sendBuf: [],
+      sendBuf: [], lead: 0,   // lead = 내가 상대보다 실제로 앞선 프레임 수(부드럽게 평균)
     };
     for (let f = 0; f < delay; f++) { S.inp[0][f] = 0; S.inp[1][f] = 0; }
     S.remConfirmed = delay - 1; S.remLatest = delay - 1;
@@ -63,6 +65,17 @@ window.BB = window.BB || {};
       for (const k in S.snaps) if (+k < S.remConfirmed - 90) delete S.snaps[k];
     }
 
+    // 받은 입력만 보고 잰 '앞선 정도'(핑이 섞여 있음). 상대가 잰 값과의 차이를 반으로 나누면 핑이 지워진다
+    const ahead = () => S.frame - (S.remLatest - delay);
+    // 시계 빠르기: 앞섰으면 최대 8% 천천히, 뒤처졌으면 최대 5% 빨리(눈에 안 띄는 정도)
+    const pace = () => (S.lead > 0.6 ? 1 - Math.min(0.08, (S.lead - 0.6) * 0.02) : S.lead < -0.6 ? 1 + Math.min(0.05, (-S.lead - 0.6) * 0.015) : 1);
+    // 다시 연결됐을 때: 상대가 못 받은 프레임부터 내 입력을 모두 다시 보냄
+    function history(f0) {
+      const out = [], L = S.inp[me]; if (!Number.isInteger(f0) || f0 < 0) return out;
+      for (let f = f0; f < L.length; f += 100) out.push({ t: 'i', f, b: L.slice(f, f + 100).map((x) => x | 0) });
+      return out;
+    }
+
     // 매 틱(1/60초) 호출. 반환: { events, stalled }
     function tick(localBits) {
       const events = [];
@@ -73,12 +86,9 @@ window.BB = window.BB || {};
       if (S.inp[me][lf] === undefined) S.inp[me][lf] = localBits | 0;
       const from = Math.max(0, lf - 5), bits = [];
       for (let f = from; f <= lf; f++) bits.push(S.inp[me][f] | 0);
-      S.sendBuf.push({ t: 'i', f: from, b: bits });
+      S.sendBuf.push({ t: 'i', f: from, b: bits, a: ahead() });
       // 너무 앞서 있으면 멈춤
       if (S.frame - S.remConfirmed > maxAhead) { S.stalls++; return { events, stalled: true }; }
-      // 조금 앞서 있으면 가끔 한 틱 쉬어 상대와 보폭을 맞춤
-      const remFrameEst = S.remLatest - delay;
-      if (S.frame - remFrameEst > 4 && S.ticks % 8 === 0) return { events, stalled: false, waited: true };
       simOne(S.frame, events);
       S.frame++;
       checkHashes();
@@ -99,6 +109,7 @@ window.BB = window.BB || {};
           if (f < S.frame && S.used[f] !== v) S.rollbackFrom = Math.min(S.rollbackFrom, f);
         }
         while (S.inp[rem][S.remConfirmed + 1] !== undefined) S.remConfirmed++;
+        if (Number.isFinite(msg.a)) S.lead += (Math.max(-60, Math.min(60, (ahead() - msg.a) / 2)) - S.lead) * 0.08;
       } else if (msg.t === 'h' && Number.isInteger(msg.f) && msg.f >= 0) {
         S.hashesPeer[msg.f] = msg.h;
         if (S.hashesMine[msg.f] !== undefined && S.hashesMine[msg.f] !== msg.h && !S.desync) S.desync = msg.f;
@@ -106,7 +117,7 @@ window.BB = window.BB || {};
     }
     function drain() { const out = S.sendBuf; S.sendBuf = []; return out; }
 
-    return { S, tick, receive, drain, get state() { return S.state; } };
+    return { S, tick, receive, drain, pace, history, get state() { return S.state; } };
   }
 
   BB.Netcode = { createSession };

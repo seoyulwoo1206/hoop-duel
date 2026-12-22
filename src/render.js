@@ -2062,7 +2062,7 @@ window.BB = window.BB || {};
         g.font = `bold 12px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle';
         g.fillStyle = ms < 80 ? '#7dff8a' : ms < 160 ? '#ffd23f' : '#ff7a7a';
         g.fillText(`온라인 · 핑 ${ms}ms`, W - 16, 74);
-        if (n.waiting) { g.fillStyle = 'rgba(8,6,20,0.55)'; g.fillRect(0, H / 2 - 40, W, 80); comicText('상대를 기다리는 중…', W / 2, H / 2, 36, '#ffffff', '#ffd23f', 0, 1); }
+        if (n.lost || n.waiting) { g.fillStyle = 'rgba(8,6,20,0.55)'; g.fillRect(0, H / 2 - 40, W, 80); comicText(n.lost ? '다시 연결하는 중…' : '상대를 기다리는 중…', W / 2, H / 2, 36, '#ffffff', '#ffd23f', 0, 1); }
         if (n.desync != null) { g.fillStyle = '#ff7a7a'; g.textAlign = 'center'; g.fillText('⚠ 두 화면이 어긋났어요(프레임 ' + n.desync + '). 재대전을 눌러 다시 시작하세요', W / 2, H - 14); }
       }
       if (view.debug && s.lastShotInfo) {

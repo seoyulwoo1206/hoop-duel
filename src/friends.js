@@ -51,10 +51,10 @@ window.BB = window.BB || {};
     else if (await otherTab()) { setNet('tab', '다른 창에서 이미 접속 중이에요'); return; }
     try { await BB.Online.loadLib(); } catch (e) { setNet('err', e.message); again(); return; }
     if (peer || !D.on) return;
-    const p = peer = new window.Peer(PRE + D.code, { debug: 0, token: D.tok });
-    p.on('open', () => { if (p !== peer) return; reTry = 0; setNet('on'); for (const f of D.friends) connect(f.c); for (const o of D.out) connect(o.c); restoreRoom(); upkeep(); });
-    p.on('connection', (c) => { if (p === peer && String(c.peer).startsWith(PRE)) wire(c, c.peer.slice(PRE.length), false); });
-    p.on('disconnected', () => { if (p !== peer) return; if (net === 'on') setNet('wait', '다시 접속하는 중…'); setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* 아래 again이 처리 */ } }, 2000 + Math.random() * 1500); });
+    const p = peer = new window.Peer(PRE + D.code, { debug: 0, token: D.tok, config: BB.Online.ICE });
+    p.on('open', () => { if (p !== peer) return; reTry = 0; p.was = true; setNet('on'); for (const f of D.friends) connect(f.c); for (const o of D.out) connect(o.c); restoreRoom(); upkeep(); });
+    p.on('connection', (c) => { if (p === peer && String(c.peer).startsWith(PRE)) { const k = c.peer.slice(PRE.length); hit(link(k)); onMeta(k, c.metadata); wire(c, k, false); } });
+    p.on('disconnected', () => { if (p !== peer) return; if (net === 'on') setNet('wait', '다시 접속하는 중…'); setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* 다음에 다시 */ } }, Math.min(20000, 1500 * 1.6 ** Math.min(6, reTry++)) + Math.random() * 1000); });
     p.on('error', (e) => {
       if (p !== peer) return; const t = e && e.type;
       if (t === 'peer-unavailable') { const m = /hoopduel-f1-([A-Z0-9]+)/.exec(e.message || ''); if (m) noPeer(m[1]); return; }
@@ -62,9 +62,9 @@ window.BB = window.BB || {};
       if (t === 'browser-incompatible') { stop(); setNet('err', '이 브라우저에서는 친구 기능을 쓸 수 없어요'); return; }
       if (p.destroyed || t === 'unavailable-id' || t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') {
         setNet('err', t === 'unavailable-id' ? '코드가 아직 사용 중이에요. 잠시 뒤 다시 접속해요' : '중계 서버에 접속하지 못했어요. 다시 시도하는 중…');
-        // 이미 연결된 친구가 있으면(경기 중일 수 있음) 끊지 않고 중계 서버만 다시 붙는다
-        if (!p.destroyed && p.disconnected && Object.values(links).some(isOpen)) setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (x) { /* 무시 */ } }, 6000);
-        else { stop(); again(); }
+        // [버그 수정 2026-12-22] 한 번이라도 접속했으면 친구 연결은 그대로 두고 중계 서버만 다시 붙는다(곧 'disconnected'가 와서 처리).
+        //  전에는 이 오류가 'disconnected'보다 먼저 온다는 걸 놓쳐서, 중계 서버가 잠깐 끊기면 멀쩡한 친구 연결과 경기까지 모두 끊었다
+        if (p.destroyed || !p.was) { stop(); again(); }
       }
     });
     if (!tick) tick = setInterval(upkeep, 1000);
@@ -83,26 +83,38 @@ window.BB = window.BB || {};
   const isOpen = (L) => !!pick(L);
   const linked = (c) => { const L = links[c]; return !!L && L.hi && isOpen(L); };
   const online = (c) => linked(c) && links[c].ok;
-  function connect(c) {
+  function connect(c, gap) {
     if (!peer || peer.disconnected || !c || c === D.code) return;
-    const L = link(c); if (isOpen(L) || now() - L.tryT < 9000) return;
-    L.tryT = now();
-    const x = peer.connect(PRE + c, { reliable: true, serialization: 'json' }); if (x) wire(x, c, true);
+    const L = link(c); if (isOpen(L) || now() - L.tryT < (gap || 9000)) return;
+    L.tryT = now(); const o = D.out.find((q) => q.c === c), me = meInfo();
+    // 친구 요청·수락·거절은 '연결해 줘' 쪽지(중계 서버가 전달)에도 적는다 → 직접 연결이 막힌 사이에서도 요청이 뜨고 친구가 될 수 있음
+    const x = peer.connect(PRE + c, { reliable: true, serialization: 'json', metadata: Object.assign({ n: me.n, l: me.l }, o ? { fq: o.k } : null, L.say) }); L.say = null;
+    if (x) { wire(x, c, true); x.on('iceStateChanged', () => { hit(L); L.away = 0; change(); }); } // 상대 쪽에서 답이 왔다 = 게임을 켜 놓고 있다
   }
+  // 상대가 켜 놓은 걸 확인(since = 그때부터 직접 연결을 기다린 시간을 잼)
+  function hit(L) { if (now() - (L.reach || 0) > 120000) L.since = now(); L.reach = now(); }
+  // 쪽지에 적혀 온 친구 요청·수락·거절
+  function onMeta(c, m) {
+    if (!m || typeof m !== 'object') return; const L = link(c); if (!L.hi) { L.n = clean(m.n) || L.n || '친구'; L.l = String(m.l || 'jun').slice(0, 12); }
+    if (m.fq) gotReq(L, m.fq); if (m.fk) gotOk(L, m.fk); if (m.fn) gotNo(L, m.fn);
+  }
+  // 연결돼 있으면 바로, 아니면 쪽지로 보냄
+  function tell(c, t, k) { if (linked(c) && send(c, { t, k })) return; const L = link(c); L.say = { [t]: k }; L.conns = L.conns.filter((x) => x.open); connect(c, 1); }
   function wire(x, c, mine) {
     const L = link(c); L.conns.push(x); x.mine = mine;
     x.on('open', () => {
-      L.seen = now(); x.send(Object.assign({ t: 'hi', v: PROTO, r: L.nonce, id: room && room.members.some((m) => m.c === c) ? room.id : undefined }, meInfo()));
+      const stale = L.seen && now() - L.seen > 3000; L.seen = now(); x.send(Object.assign({ t: 'hi', v: PROTO, r: L.nonce, id: room && room.members.some((m) => m.c === c) ? room.id : undefined }, meInfo()));
       // 서로 동시에 걸어 연결이 둘이면, 코드가 앞선 쪽이 건 연결만 남긴다(양쪽이 같은 답을 냄)
       const op = L.conns.filter((y) => y.open);
-      if (op.length > 1) { const keep = op.find((y) => (y.mine ? D.code < c : c < D.code)) || op[0]; L.conns = [keep].concat(L.conns.filter((y) => y !== keep)); setTimeout(() => { for (const y of op) if (y !== keep && keep.open) y.close(); }, 3000); }
+      if (op.length > 1 && stale) { L.conns = [x]; for (const y of op) if (y !== x) y.close(); } // 전 연결이 이미 조용했으면 새 연결로 갈아탐
+      else if (op.length > 1) { const keep = op.find((y) => (y.mine ? D.code < c : c < D.code)) || op[0]; L.conns = [keep].concat(L.conns.filter((y) => y !== keep)); setTimeout(() => { for (const y of op) if (y !== keep && keep.open) y.close(); }, 3000); }
     });
     x.on('data', (m) => { L.seen = now(); if (m && typeof m === 'object') onData(L, m); });
     const end = () => { L.conns = L.conns.filter((y) => y !== x); if (!isOpen(L)) lost(L); };
     x.on('close', end); x.on('error', end);
   }
   function lost(L) {
-    if (!L.hi) return; const was = L.ok; L.hi = false; L.ok = false; L.tryT = 0; L.nonce = rand(12);
+    if (!L.hi) return; const was = L.ok; L.hi = false; L.ok = false; L.tryT = 0; L.since = now(); L.nonce = rand(12);
     for (const k in tunnels) if (tunnels[k].to === L.c) tunnels[k].die();
     cb.msg(L.c, { t: 'lost' });
     if (room && isHost()) { const m = mem(L.c); if (m) { m.on = false; m.off = now(); push(); } }
@@ -110,7 +122,7 @@ window.BB = window.BB || {};
     change();
   }
   function noPeer(c) {
-    const L = links[c]; if (L) L.conns = L.conns.filter((x) => x.open);
+    const L = links[c]; if (L) { L.conns = L.conns.filter((x) => x.open); L.away = now(); L.reach = 0; change(); }
     const o = D.out.find((q) => q.c === c); if (o && o.fresh) { o.fresh = false; cb.toast({ kind: 'info', text: `${pretty(c)} 님이 지금 접속해 있지 않아요. 접속하면 친구 요청이 자동으로 가요` }); change(); }
     if (want && want.host === c && !room) joinFail('방장이 지금 접속해 있지 않아요');
   }
@@ -133,16 +145,9 @@ window.BB = window.BB || {};
     if (m.t === 'p') return;
     if (m.t === 'me') { readInfo(L, m); if (room && isHost()) { const q = mem(c); if (q && (q.n !== L.n || q.l !== L.l)) { q.n = L.n; q.l = L.l; push(); } } change(); return; }
     // 친구 요청
-    if (m.t === 'fq') {
-      const k = String(m.k || '').slice(0, 40); if (k.length < 12 || nope[c]) return;
-      const f = fr(c); if (f && f.k === k) { send(c, { t: 'fk', k }); return; }
-      const o = D.out.find((q) => q.c === c);
-      if (o) { addFriend(c, D.code < c ? o.k : k); return; } // 서로 동시에 신청 → 바로 친구(열쇠는 코드가 앞선 쪽 것)
-      const old = inbox.find((q) => q.c === c); if (old) { old.k = k; return; } if (inbox.length >= 10) return;
-      inbox.push({ c, k, n: L.n, l: L.l }); cb.toast({ kind: 'req', code: c, text: `${L.n} 님이 친구 요청을 보냈어요`, once: 'req' + c }); change(); return;
-    }
-    if (m.t === 'fk') { const o = D.out.find((q) => q.c === c); if (o && o.k === m.k) addFriend(c, o.k); return; }
-    if (m.t === 'fn') { if (D.out.some((q) => q.c === c)) { D.out = D.out.filter((q) => q.c !== c); save(); cb.toast({ kind: 'info', text: `${L.n} 님이 친구 요청을 거절했어요` }); change(); } return; }
+    if (m.t === 'fq') { gotReq(L, m.k); return; }
+    if (m.t === 'fk') { gotOk(L, m.k); return; }
+    if (m.t === 'fn') { gotNo(L, m.k); return; }
     if (m.t === 'fd') { if (L.ok) { D.friends = D.friends.filter((f) => f.c !== c); L.ok = false; save(); change(); } return; }
     // 대전 신청(초대): 진짜 친구가 보낸 것만
     if (m.t === 'iv') { if (L.ok && typeof m.id === 'string') cb.toast({ kind: 'invite', code: c, rid: m.id.slice(0, 12), once: 'iv' + c, ttl: 60000, text: m.auto ? `${L.n} 님이 대전을 신청했어요 (${BB.Cup.needText(m.need | 0)})` : `${L.n} 님이 모임방에 초대했어요` }); return; }
@@ -151,6 +156,17 @@ window.BB = window.BB || {};
     if (roomMsg(L, m)) return;
     cb.msg(c, m);
   }
+
+  function gotReq(L, key) {
+    const c = L.c, k = String(key || '').slice(0, 40); if (k.length < 12 || nope[c] === k) return;
+    const f = fr(c); if (f && f.k === k) { tell(c, 'fk', k); return; }
+    const o = D.out.find((q) => q.c === c);
+    if (o) { addFriend(c, D.code < c ? o.k : k); return; } // 서로 동시에 신청 → 바로 친구(열쇠는 코드가 앞선 쪽 것)
+    const old = inbox.find((q) => q.c === c); if (old) { old.k = k; return; } if (inbox.length >= 10) return;
+    inbox.push({ c, k, n: L.n, l: L.l }); cb.toast({ kind: 'req', code: c, text: `${L.n} 님이 친구 요청을 보냈어요`, once: 'req' + c }); change();
+  }
+  function gotOk(L, k) { const o = D.out.find((q) => q.c === L.c); if (o && o.k === k) addFriend(L.c, o.k); }
+  function gotNo(L, k) { const o = D.out.find((q) => q.c === L.c); if (!o || (k && k !== o.k)) return; D.out = D.out.filter((q) => q !== o); save(); cb.toast({ kind: 'info', text: `${L.n || pretty(L.c)} 님이 친구 요청을 거절했어요` }); change(); }
 
   // ── 친구 추가·삭제 ────────────────────────────────
   function addFriend(c, k) {
@@ -167,8 +183,8 @@ window.BB = window.BB || {};
     const o = D.out.find((q) => q.c === c); if (linked(c)) send(c, { t: 'fq', k: o.k }); else { link(c).tryT = 0; connect(c); }
     change(); return '';
   }
-  function accept(c) { const q = inbox.find((x) => x.c === c); if (!q) return; addFriend(c, q.k); if (fr(c)) send(c, { t: 'fk', k: q.k }); }
-  function decline(c) { const i = inbox.findIndex((x) => x.c === c); if (i >= 0) inbox.splice(i, 1); nope[c] = 1; send(c, { t: 'fn' }); change(); }
+  function accept(c) { const q = inbox.find((x) => x.c === c); if (!q) return; addFriend(c, q.k); if (fr(c)) tell(c, 'fk', q.k); }
+  function decline(c) { const i = inbox.findIndex((x) => x.c === c); if (i < 0) return; const k = inbox[i].k; inbox.splice(i, 1); nope[c] = k; tell(c, 'fn', k); change(); }
   function cancel(c) { D.out = D.out.filter((q) => q.c !== c); save(); change(); }
   function remove(c) { send(c, { t: 'fd' }); D.friends = D.friends.filter((f) => f.c !== c); const L = links[c]; if (L) L.ok = false; save(); change(); }
 
@@ -269,13 +285,19 @@ window.BB = window.BB || {};
     if (beat % 4 === 0 && room && !isHost() && linked(room.host)) resend();
     if (net === 'on') {
       if (beat % 60 === 0) for (const f of D.friends) if (!linked(f.c)) connect(f.c); // 놓친 친구를 1분마다 다시 찾음
-      if (beat % 60 === 30) for (const o of D.out) if (!linked(o.c)) connect(o.c);
+      if (beat % 10 === 5) for (const o of D.out) if (!linked(o.c)) connect(o.c);
       if (room && beat % 3 === 0) for (const m of room.members) if (m.c !== D.code && !linked(m.c) && (D.code < m.c || beat % 9 === 0)) connect(m.c); // 방 사람끼리는 모두 직접 연결
       if (want && !linked(want.host)) connect(want.host);
     }
     if (want && now() - want.t > 25000) joinFail('연결이 안 돼요. 다른 네트워크에서 다시 해 보세요');
     if (room && isHost()) for (const m of room.members.slice()) if (!m.on && m.off && now() - m.off > (room.phase === 'play' ? GONE_PLAY : GONE_ROOM)) { cb.toast({ kind: 'info', text: `${m.n} 님의 연결이 돌아오지 않아 방에서 뺐어요` }); removeMember(m.c); }
     if (room && !isHost()) { if (linked(room.host)) room.gone = 0; else if (!room.gone) { room.gone = now(); change(); } else if (now() - room.gone > GONE_PLAY) endRoom('방장과 연결이 끊겼어요'); }
+  }
+
+  // 경기 도중 조용해진 연결을 새로 검: 아직 '열림'으로 보여도 몇 초째 아무것도 안 오면 버리고 다시 건다. 이어졌으면 새 통로를 돌려줌
+  function redial(c, id) {
+    const L = link(c); if (isOpen(L) && now() - L.seen > 4500) { const cs = L.conns; L.conns = []; for (const x of cs) try { x.close(); } catch (e) { /* 무시 */ } lost(L); }
+    if (linked(c)) return tunnel(c, id); connect(c, 4000); return null;
   }
 
   // ── 경기 통로: 연결 하나 안에서 경기 메시지만 따로 주고받는 가짜 연결(PeerJS 연결처럼 생김) ──
@@ -290,8 +312,10 @@ window.BB = window.BB || {};
   }
   window.addEventListener('pagehide', () => { if (peer) stop(); });
 
-  BB.Friends = { cb, enable, disable, start, connect, request, accept, decline, cancel, remove, send, online, linked, tunnel, pretty, norm, createRoom, invite, refuse, join, leaveRoom, kick, setOpt, startCup, backToRoom, result, owes: (mid) => !!room && owed.some((m) => m.i === mid && m.no === room.no), isHost, MAX_FRIENDS,
+  BB.Friends = { cb, enable, disable, start, connect, request, accept, decline, cancel, remove, send, online, linked, tunnel, redial, pretty, norm, createRoom, invite, refuse, join, leaveRoom, kick, setOpt, startCup, backToRoom, result, owes: (mid) => !!room && owed.some((m) => m.i === mid && m.no === room.no), isHost, MAX_FRIENDS,
     link: (room) => `${location.origin}${location.pathname}?party=${room.host}.${room.id}`,
     refresh() { for (const f of D.friends) if (!linked(f.c)) connect(f.c); },
-    info: (c) => links[c] || null, get on() { return D.on; }, get code() { return D.code; }, get friends() { return D.friends; }, get out() { return D.out; }, get inbox() { return inbox; }, get net() { return net; }, get netText() { return netText; }, get room() { return room; }, get joining() { return want; } };
+    info: (c) => links[c] || null,
+    // 직접 연결은 안 됐지만 상대가 게임을 켜 놓은 건 확인됨(2분 안에 답이 옴)
+    reached: (c) => !!links[c] && !linked(c) && now() - (links[c].reach || 0) < 120000, get on() { return D.on; }, get code() { return D.code; }, get friends() { return D.friends; }, get out() { return D.out; }, get inbox() { return inbox; }, get net() { return net; }, get netText() { return netText; }, get room() { return room; }, get joining() { return want; } };
 })();

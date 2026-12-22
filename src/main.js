@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=67';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=68';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -94,7 +94,7 @@ window.BB = window.BB || {};
     $('hint').textContent = cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'watch' ? '👀 관전 중 · Esc 모임방으로 · M 소리'
-      : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 창을 내리거나 다른 탭으로 가면 상대 화면이 멈춰요 · Esc 나가기'
+      : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 다른 탭으로 가도 경기는 계속 흘러요 · Esc 나가기'
       : '↓ 펌프 페이크 / 수비 때 꾹 누르면 손 들기(앞 공격수 X슛 봉쇄) · ↑ 블록 점프 · Esc 일시정지 · F2 판정 표시 · F3 조작감 조절 · M 소리';
     BB.Audio.ensure();
   }
@@ -255,8 +255,16 @@ window.BB = window.BB || {};
   }
 
   // ── 루프 ──────────────────────────────────────────
-  function frame(now) {
-    requestAnimationFrame(frame);
+  // 다른 탭·최소화: 브라우저가 화면 갱신을 멈추면 상대 화면까지 멈추므로, 온라인 경기 중에는 작은 일꾼(Worker) 시계로 계산만 계속한다
+  let bg = null;
+  function bgSync() {
+    const need = document.hidden && app.mode === 'online' && app.screen === 'match' && !!app.net;
+    if (need && !bg) { try { bg = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)']))); bg.onmessage = () => { if (document.hidden && app.mode === 'online' && app.screen === 'match' && app.net) step(performance.now()); }; } catch (e) { bg = null; } }
+    else if (!need && bg) { bg.terminate(); bg = null; }
+  }
+  document.addEventListener('visibilitychange', () => { BB.Input.clear(); bgSync(); }); setInterval(bgSync, 500);
+  function frame(now) { requestAnimationFrame(frame); step(now); }
+  function step(now) {
     const dtReal = Math.min(0.1, (now - (app.last || now)) / 1000);
     app.last = now;
     if (app.screen === 'replay') { replayFrame(dtReal); return; }
@@ -267,7 +275,7 @@ window.BB = window.BB || {};
     }
     if (app.screen === 'demo' && app.demo) { demoFrame(dtReal); if (app.demo) { trainHud(); R.draw(app.demo.frac > 0 && !app.demo.outro ? lerpState(app.demo.prev, app.demo.s, app.demo.frac) : app.demo.s, app.view); return; } }
     if (app.screen === 'match' && !app.paused) {
-      if (app.mode === 'watch') watchTick(dtReal); else app.acc += dtReal;
+      if (app.mode === 'watch') watchTick(dtReal); else app.acc += dtReal * (app.mode === 'online' && app.net ? app.net.pace() : 1);
       let n = 0;
       while (app.acc >= C.dt && n < 6) {
         if (app.mode === 'online') onlineTick();
@@ -304,7 +312,7 @@ window.BB = window.BB || {};
       if (app.train) { app.view.coach = BB.Train.coach(app.train, app.state); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
     }
     const s = curState();
-    if (s && app.view) { app.view.debug = app.debug; app.view.paused = app.paused; R.draw(s, app.view); }
+    if (s && app.view) { app.view.debug = app.debug; app.view.paused = app.paused; if (!bg) R.draw(s, app.view); }
     else R.drawIdle();
   }
 
@@ -702,12 +710,19 @@ window.BB = window.BB || {};
     else pb.classList.add('hidden');
     BB.Party.render();
   }
+  // 연결이 끊겨도 경기 상태는 두 컴퓨터에 그대로 있다 → 다시 붙으면 서로 못 받은 입력만 채워 받고 그 순간부터 이어 한다
+  const askMissing = (r) => { if (app.net && app.cfg) BB.Online.send({ t: 'rs', s: app.cfg.seed >>> 0, f: app.net.S.remConfirmed + 1, r }); };
   const callbacks = {
     onStatus: netStatus,
+    canResume: () => app.mode === 'online' && !!app.net && O.phase === 'match' && !(O.ser && O.ser.done) && ['match', 'ceremony', 'result', 'replay'].includes(app.screen),
+    onLost: () => { O.lost = true; if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
+    onReopen: () => askMissing(0),
+    onResumed: () => { O.lost = false; askMissing(0); if (O.mineAgain) BB.Online.send({ t: 'again' }); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
     onCode: (code) => { $('roomBox').classList.remove('hidden'); $('roomCode').textContent = code; netStatus('친구를 기다리는 중 · 코드나 링크를 보내세요', 'wait'); },
     onOpen: (role) => { O.phase = 'lobby'; O.me = role === 'host' ? 0 : 1; netStatus(role === 'host' ? '친구가 들어왔어요!' : '방에 들어왔어요!', 'ok'); sendHello(); },
     onMsg: onNetMsg,
     onClose: (reason) => {
+      O.lost = false;
       if (O.ser) { if (!O.ser.done) BB.Party.dropped(reason); return; } // 모임방 경기: 방으로 돌아감(끝난 뒤 상대가 먼저 나간 건 그대로 둠)
       O.peer = null;
       if (app.screen === 'match' || app.screen === 'ceremony' || app.screen === 'result' || app.screen === 'replay') {
@@ -721,11 +736,12 @@ window.BB = window.BB || {};
     },
   };
   // v3: 특수기·선수가 늘어남(v2와는 같이 못 함 — 모르는 특수기를 다르게 계산해 어긋남)
-  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 5, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
+  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 6, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
+  // v6: 속도 맞춤 방식이 바뀜(옛 버전과 섞이면 한쪽만 느려짐)
   function onNetMsg(m) {
     if (m.t === 'full') { netStatus('그 방은 이미 두 명이 있어요', 'err'); BB.Online.leave(); return; }
     if (m.t === 'hello') {
-      if (m.v !== 5) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
+      if (m.v !== 6) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
       O.peer = { char: R.CHARS[m.char] ? m.char : 'jun', super: BB.SUPERS[m.super] ? m.super : 'meteor', kit: R.KITS[m.kit] ? m.kit : 'classic', item: BB.ITEMS[m.item] ? m.item : 'none', name: cleanName(m.name) || '친구' };
       renderOnline();
       if (BB.Online.role === 'host' && O.phase === 'lobby') { O.phase = 'starting'; setTimeout(hostStart, 1500); } // 잠깐 기다려 지연(RTT) 측정
@@ -734,6 +750,11 @@ window.BB = window.BB || {};
     // [버그 수정] 시작 신호는 방장만 보낼 수 있고, 인사(hello)를 받은 뒤에만 받는다
     if (m.t === 'start') { if (BB.Online.role === 'guest' && O.peer && Number.isFinite(m.seed) && Array.isArray(m.supers) && Array.isArray(m.looks)) beginOnline(m); return; }
     if (m.t === 'again') { O.peerAgain = true; if (BB.Online.role === 'host' && O.mineAgain) hostStart(); else if (app.screen === 'result') againMsg(O.ser ? '상대는 준비됐어요! 다음 판을 누르면 바로 시작해요' : '상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); return; }
+    if (m.t === 'rs') { // 다시 연결된 상대가 못 받은 입력을 달라고 함
+      if (app.net && app.cfg && m.s === app.cfg.seed >>> 0) { const h = app.net.history(m.f); if (h.length) BB.Online.send({ t: 'n', m: h }); if (!m.r) askMissing(1); }
+      else if (BB.Online.role === 'host' && O.lastStart) BB.Online.send(O.lastStart); // 끊긴 사이 새 판이 시작됨 → 시작 신호를 다시 보냄
+      return;
+    }
     if (m.t === 'n' && app.net && Array.isArray(m.m)) { for (const x of m.m) app.net.receive(x); }
   }
   function hostStart() {
@@ -743,9 +764,10 @@ window.BB = window.BB || {};
     const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     const it = (k) => (BB.ITEMS[k] ? { k, lv: 3 } : null); // 온라인(친선전)은 모든 아이템 Lv3로 공평하게
     const m = { t: 'start', seed, delay, supers: [app.oSuper, O.peer.super], kits: [app.oKit, O.peer.kit], items: [it(app.oItem), it(O.peer.item)], arena: ARENA_KEYS[seed % ARENA_KEYS.length], looks: [app.oChar, O.peer.char === app.oChar ? (app.oChar === 'dre' ? 'jun' : 'dre') : O.peer.char] };
-    BB.Online.send(m); beginOnline(m);
+    O.lastStart = m; BB.Online.send(m); beginOnline(m);
   }
   function beginOnline(m) {
+    if (O.phase === 'match' && app.mode === 'online' && app.net && app.cfg && app.cfg.seed === m.seed >>> 0) return; // 다시 받은 같은 시작 신호
     O.mineAgain = false; O.peerAgain = false; O.phase = 'match'; O.stallT = 0;
     startMatch({ mode: 'online', me: O.me, seed: m.seed >>> 0, delay: Math.max(2, Math.min(8, Math.round(m.delay) || 3)), supers: m.supers, looks: m.looks, kits: m.kits, arena: BB.ARENAS[m.arena] ? m.arena : 'dusk',
       items: Array.isArray(m.items) ? m.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null],
@@ -759,7 +781,8 @@ window.BB = window.BB || {};
     if (out.length) BB.Online.send({ t: 'n', m: out });
     if (O.ser) BB.Party.pump(false);
     O.stallT = r.stalled ? O.stallT + C.dt : 0;
-    app.view.net = { rtt: BB.Online.rtt, waiting: O.stallT > 0.3, desync: app.net.S.desync };
+    if (r.stalled && O.stallT > 1 && Math.floor(O.stallT) !== Math.floor(O.stallT - C.dt)) askMissing(0); // 오래 멈추면 빠진 입력이 있는지 1초마다 물어봄
+    app.view.net = { lost: O.lost, rtt: BB.Online.rtt, waiting: O.stallT > 0.3, desync: app.net.S.desync };
   }
   // 재대전 안내 한 줄(야투율 표는 그대로 두고 맨 위에 보여 줌)
   function againMsg(t) { let e = $('againMsg'); if (!e) { e = document.createElement('div'); e.id = 'againMsg'; e.style.cssText = 'text-align:center;color:#ffd23f;font-weight:800;font-size:15px;margin-bottom:4px'; $('resultDetail').prepend(e); } e.textContent = t; }
@@ -780,7 +803,7 @@ window.BB = window.BB || {};
     onlineLeave(); go('menu');
   });
   // ── 친구·모임방 경기 연결(party.js) ──
-  function startSeries(conn, role, ser) { onlineLeave(); O.ser = ser; O.mineAgain = O.peerAgain = false; BB.Online.attach(conn, role, callbacks); }
+  function startSeries(conn, again, role, ser) { onlineLeave(); O.ser = ser; O.mineAgain = O.peerAgain = false; BB.Online.attach(conn, role, callbacks, again); }
   function leaveSeries() { O.ser = null; O.mineAgain = O.peerAgain = false; onlineLeave(); }
   function serLeave() { BB.Party.stopFeed(!(O.ser && O.ser.done)); leaveSeries(); BB.Party.setTab('room'); go('online'); }
   function setName(v) { app.name = cleanName(v); store('hd_name', app.name); $('myName').value = app.name; $('frName').value = app.name; }
