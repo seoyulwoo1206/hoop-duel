@@ -235,9 +235,35 @@ function pose(F, J) {
 // ══ 사실적인 사람 모델(믹사모 캐릭터: Remy·Bryce·Shannon, assets/models/*.glb) ══════════════
 // 뼈대(mixamorig)를 2D 관절 방향에 맞춰 매 프레임 돌린다. 옷은 팀 색(주름 노멀맵은 그대로), 피부·머리색은 선수마다 물들임.
 // 선수 → 믹사모 캐릭터(얼굴·체격). 파일이 아직 없으면 FALLBACK 모델을 쓴다
-const MODEL_OF = { jun: 'leonard', max: 'remy', dre: 'david', kofi: 'james', leo: 'josh', tae: 'josh', ray: 'shannon', yuna: 'sophie', sol: 'brian', zion: 'lewis', mina: 'megan', kai: 'bryce', coach: 'remy' };
+const MODEL_OF = { jun: 'tjun', max: 'remy', dre: 'david', kofi: 'james', leo: 'josh', tae: 'josh', ray: 'shannon', yuna: 'sophie', sol: 'brian', zion: 'lewis', mina: 'megan', kai: 'bryce', coach: 'remy' };
 const FALLBACK = {};
-const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david']; // assets/models 에 있는 것
+// [사용자 요청 2026-12-22] "Tripo AI로 캐릭터를 더 디테일하게" → Tripo로 만든 완성형 모델(머리·얼굴·유니폼이 한 그림에 다 그려져 있음)
+//  머리카락·얼굴·체형을 덧붙이지 않고, 유니폼 색(kit: 원래 유니폼의 색상·채도 범위)만 팀 색으로 바꾼다. 준비: tools/tripo-convert.js
+const TRIPO = { tjun: { hue: [4, 36], s0: 0.62, s1: 0.76, v0: 0.3, base: 0.9, sFull: 0.9, edgeV: 0.86 } };
+function tripoMap(name, map, T) {
+  const K = TRIPO[name], key = name + '|' + map.uuid + '|' + T.main; if (TEXC[key]) return TEXC[key];
+  const img = map.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const D = x.getImageData(0, 0, w, h), p = D.data;
+  const m = [1, 3, 5].map((i) => parseInt(T.main.slice(i, i + 2), 16));
+  // 1) 유니폼 픽셀(진한 원래 색) 찾기 → 2) 둘레 4칸 안의 밝은 픽셀은 흰 테두리와 섞인 가장자리이므로 섞인 만큼만 바꿈(원래 색이 테두리에 남지 않게)
+  const near = new Uint8Array(w * h), sat = (i) => {
+    const r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; if (mx < K.v0 * 255 || !dl) return 0;
+    let hh = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh = (hh * 60 + 360) % 360; return hh < K.hue[0] || hh > K.hue[1] ? 0 : dl / mx; };
+  for (let q = 0; q < w * h; q++) if (sat(q * 4) > K.s1) near[q] = 5;
+  for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) { const q = y * w + X; if (near[q] < 5) near[q] = Math.max(near[q], X ? near[q - 1] - 1 : 0, y ? near[q - w] - 1 : 0, 0); }
+  for (let y = h - 1; y >= 0; y--) for (let X = w - 1; X >= 0; X--) { const q = y * w + X; if (near[q] < 5) near[q] = Math.max(near[q], X < w - 1 ? near[q + 1] - 1 : 0, y < h - 1 ? near[q + w] - 1 : 0, 0); }
+  for (let i = 0; i < p.length; i += 4) {
+    const s = sat(i); if (!s) continue; const r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b);
+    if (s <= K.s1 && near[i / 4] && mx > K.edgeV * 255) { const f = Math.min(1, s / K.sFull); p[i] = mx * (1 - f) + m[0] * f; p[i + 1] = mx * (1 - f) + m[1] * f; p[i + 2] = mx * (1 - f) + m[2] * f; continue; }
+    if (s <= K.s0) continue;
+    const a = Math.min(1, (s - K.s0) / (K.s1 - K.s0)), k = mx / 255 / K.base; // 원래 명암(주름)은 남김
+    p[i] += (Math.min(255, m[0] * k) - r) * a; p[i + 1] += (Math.min(255, m[1] * k) - g) * a; p[i + 2] += (Math.min(255, m[2] * k) - b) * a;
+  }
+  x.putImageData(D, 0, 0);
+  const t = new CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = SRGBColorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
+  TEXC[key] = t; return t;
+}
+const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david', 'tjun']; // assets/models 에 있는 것
 // 옷과 몸이 한 장의 그림(텍스처)으로 합쳐진 모델: 옷 색 픽셀을 찾아 팀 색으로 바꾼다
 //  hue: 이 색상 범위(도)인 픽셀 / dark: 채도·밝기가 낮은(검은 옷) 픽셀. split보다 밝으면 상의(main), 어두우면 하의(dark)
 const RECOLOR = { lewis: { hue: [165, 265], sMin: 0.05, split: 0.4, alsoDark: { cMax: 0.1, vMax: 0.42 } }, james: { dark: true, cMax: 0.08, vMax: 0.36, split: -1 } };
@@ -279,7 +305,7 @@ function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다
   if (LOAD[n]) return; LOAD[n] = true;
   if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
   const id = (seedOf('file:' + n) >>> 0).toString(36);
-  fetch('assets/models/' + id + '.hdm?v=2').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
+  fetch('assets/models/' + id + '.hdm?v=3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
     const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM1') throw new Error('bad');
     loader.parse(unmix(u.subarray(4), n), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
   }).catch(() => { BASE[n] = null; });
@@ -293,6 +319,7 @@ function buildModel(ch, T) {
     if (o.isBone) B[boneKey(o.name)] = o;
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    if (TRIPO[modelName(ch.__key)]) { o.material = o.material.clone(); if (o.material.map && o.material.map.image) o.material.map = tripoMap(modelName(ch.__key), o.material.map, T); return; }
     const n = (o.name + ' ' + (o.material.name || '')).toLowerCase(), m = o.material.clone(); o.material = m;
     const mname = modelName(ch.__key);
     if (RECOLOR[mname] && m.map && m.map.image && /body/.test(n) && !/lash/.test(n)) m.map = recolorMap(mname, m.map, T);
@@ -305,11 +332,13 @@ function buildModel(ch, T) {
     else if (/hair|lash|brow/.test(n)) { m.color = hexMul(ch.hair, 2.2); if (/lash/.test(n)) { m.color = new Color('#2a1c14'); m.transparent = true; m.alphaTest = 0.35; m.depthWrite = false; if (mname === 'remy') o.visible = false; /* Remy 속눈썹은 투명도가 없어 검은 테처럼 보임 */ } if (ch.style === 'bald' && /hair/.test(n) && !/lash/.test(n)) o.visible = false; }
     else if (/body|eye/.test(n) && !/eye(?!lash)/.test(n) && !RECOLOR[mname]) { m.color = skinTint(ch.skin); m.roughness = 0.56; }
   });
+  if (!TRIPO[modelName(ch.__key)]) {
   athleteBody(G, B, ch.__key, ch); // 농구선수 비율(긴 팔다리·넓은 어깨·작은 머리)
   dressUp(G, B, ch);
   // 유니폼 무늬: 등번호·팀 이름·옆줄·테두리
   const isTop = (n) => !/collar|trim/.test(n) && /top|shirt|sweater|hood|jacket|tee|polo|coat|vest|sweat|suit|cloth/.test(n), isBot = (n) => /bottom|short|pant|jean|trouser|jogger/.test(n);
   paintKit(modelName(ch.__key), ch.__key, G, B, ch, T, isTop, isBot, !!RECOLOR[modelName(ch.__key)]);
+  }
   toonify(G, ch);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   scene.add(G);
