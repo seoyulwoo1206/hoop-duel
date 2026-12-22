@@ -305,7 +305,9 @@ window.BB = window.BB || {};
     const L = P.lines[i], prev = P.lines[i - 1]; P.i = i;
     const A = BB.ARENAS[CR().CHAPTERS[Math.max(0, L.ci)].arena] || BB.ARENAS.dusk;
     const box = $('story');
-    box.style.background = `linear-gradient(180deg, ${A.sky[0]} 0%, ${A.sky[1]} 36%, ${A.sky[2]} 56%, ${A.floor[0]} 57%, ${A.floor[2]} 100%)`;
+    // [사용자 피드백 2026-12-22] "이런 이미지들 깔끔하게" → 빈 하늘·바닥 색 대신 그 장의 경기장을 흐리게 깔아 둔다(뒤의 게임 화면을 비침)
+    BB.Screens.getR().setArena(CR().CHAPTERS[Math.max(0, L.ci)].arena);
+    box.style.background = `linear-gradient(180deg, ${A.sky[0]}22 0%, rgba(10,8,30,0.12) 55%, rgba(10,8,30,0.6) 100%)`;
     $('stChap').textContent = L.label;
     if (!prev || prev.label !== L.label) { const c = $('stChap'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
     // 왼쪽 = 나(항상), 오른쪽 = 지금(또는 마지막) 말한 다른 사람

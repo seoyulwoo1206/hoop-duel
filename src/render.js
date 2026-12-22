@@ -2378,6 +2378,7 @@ window.BB = window.BB || {};
 
     // 메뉴 카드용 초상화
     function drawPortrait(cv, look, team, kit, face) {
+      const stage = cv.dataset.stage === 'story'; // 스토리 장면: 네모난 조명 배경 없이 인물만, 아래쪽은 부드럽게 사라짐
       if (BB.use3d) { // 3D: 사람 모델 얼굴 사진(3D 파일·모델이 아직 준비 안 됐으면 2D로 그리고 잠시 뒤 다시)
         // [사용자 피드백] "캐릭터 화면도 예쁘게, 3D가 적용이 안 됨" → 팀 색 조명 무대 위에 사람 모델 얼굴 사진
         const T3 = kitColors(team, kit), big = Math.max(cv.width, cv.height) > 200;
@@ -2385,6 +2386,15 @@ window.BB = window.BB || {};
         if (ph) {
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height, sz = Math.max(h * 1.5, w * 0.58);
           c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
+          if (stage) {
+            const s2 = Math.max(w, h) * 1.12;
+            c2.save(); if (team === 1) { c2.translate(w, 0); c2.scale(-1, 1); }
+            c2.shadowColor = 'rgba(0,0,0,0.4)'; c2.shadowBlur = h * 0.04; c2.drawImage(ph, (w - s2) / 2, h - s2 * 0.95, s2, s2); c2.restore();
+            c2.save(); c2.globalCompositeOperation = 'destination-out'; // 네 변을 투명하게 녹여 잘린 선이 안 보이게
+            const cut = (x0, y0, x1, y1, a, b) => { const q = c2.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(a, 'rgba(0,0,0,0.9)'); q.addColorStop(b, 'rgba(0,0,0,0)'); c2.fillStyle = q; c2.fillRect(0, 0, w, h); };
+            cut(0, h, 0, 0, 0.02, 0.16); cut(0, 0, w, 0, 0.01, 0.12); cut(w, 0, 0, 0, 0.01, 0.12);
+            c2.restore(); return;
+          }
           const sp = c2.createRadialGradient(w / 2, h * 1.02, 4, w / 2, h * 0.9, Math.max(w, h) * 0.75); // 뒤에서 비추는 팀 색 조명
           sp.addColorStop(0, hexA(T3.light, 0.75)); sp.addColorStop(0.45, hexA(T3.main, 0.35)); sp.addColorStop(1, hexA(T3.dark, 0));
           c2.fillStyle = sp; c2.fillRect(0, 0, w, h);

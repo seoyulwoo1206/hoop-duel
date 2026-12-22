@@ -561,7 +561,7 @@ function portrait(look, T, size, zoom) {
   cam.left = cx - half; cam.right = cx + half; cam.top = cy + half; cam.bottom = cy - half; cam.updateProjectionMatrix();
   key.position.set(cx + 200, cy + 300, 500); key.target.position.set(cx, cy, 0); fill.position.set(cx + 80, cy + 60, 700); fill.target.position.set(cx, cy, 0); rim.position.set(cx - 300, cy + 100, -300); rim.target.position.set(cx, cy, 0);
   const fits = size <= cvs.width && size <= cvs.height, prevSize = fits ? null : renderer.getSize(new Vector2());
-  if (fits) { renderer.setViewport(0, 0, size, size); renderer.setScissor(0, 0, size, size); renderer.setScissorTest(true); } else renderer.setSize(size, size, false);
+  if (fits) { renderer.setViewport(0, 0, size, size); renderer.setScissor(0, 0, size, size); renderer.setScissorTest(true); } else { renderer.setScissorTest(false); renderer.setSize(size, size, false); } // [버그 수정 2026-12-22] 앞서 찍은 작은 사진의 가위(scissor)가 남아 큰 얼굴 사진의 위·옆이 잘리던 문제
   renderer.render(scene, cam);
   const out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(cvs, 0, fits ? cvs.height - size : 0, size, size, 0, 0, size, size);
   if (!fits) renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();

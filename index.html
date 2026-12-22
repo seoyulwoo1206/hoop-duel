@@ -284,14 +284,14 @@
   .rline { display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.06); } .rline.note { opacity:0.6; }
   .unlock { color:#7dff8a; font-weight:900; } .lvup { color:var(--gold); font-weight:900; }
   /* 스토리 장면 */
-  #story { background:#123; backdrop-filter:none; flex-direction:column; justify-content:flex-end; align-items:stretch; overflow:hidden; }
+  #story { background:transparent; backdrop-filter:blur(7px) saturate(1.1); flex-direction:column; justify-content:flex-end; align-items:stretch; overflow:hidden; }
   #story::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0) 45%, rgba(6,6,22,0.55) 100%); pointer-events:none; }
   .st-top { position:absolute; top:14px; left:18px; right:18px; display:flex; justify-content:space-between; align-items:center; gap:10px; z-index:2; }
   #stChap { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:clamp(15px,1.8vw,22px); color:#fff; background:rgba(10,10,30,0.6); padding:6px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.25); text-shadow:0 2px 0 rgba(0,0,0,0.4); }
   #stChap.pop { animation:stPop .5s cubic-bezier(.2,1.5,.4,1); }
   @keyframes stPop { from { transform:translateY(-10px) scale(.92); opacity:0; } to { transform:none; opacity:1; } }
-  .st-cast { position:absolute; left:0; right:0; bottom:150px; display:flex; justify-content:space-between; padding:0 4%; pointer-events:none; }
-  .st-cast canvas { width:min(30vw,330px); height:auto; pointer-events:auto; cursor:pointer; filter:brightness(.55) saturate(.7); transform:scale(.92); transform-origin:bottom center; transition:filter .2s, transform .2s; }
+  .st-cast { position:absolute; left:0; right:0; bottom:128px; display:flex; justify-content:space-between; padding:0 4%; pointer-events:none; }
+  .st-cast canvas { width:min(38vw,430px); height:auto; pointer-events:auto; cursor:pointer; filter:brightness(.55) saturate(.7); transform:scale(.92); transform-origin:bottom center; transition:filter .2s, transform .2s; }
   .st-cast canvas.talk { filter:none; transform:scale(1.02); }
   #stR { transform:scaleX(-1) scale(.92); } #stR.talk { transform:scaleX(-1) scale(1.02); } #stR.gone { visibility:hidden; }
   #stBox { position:relative; z-index:2; margin:0 4% 22px; min-height:116px; padding:16px 22px 26px; border-radius:16px; background:rgba(10,12,34,0.92); border:2px solid rgba(255,255,255,0.22); cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.45); }
@@ -481,7 +481,7 @@
 
   <div id="story" class="overlay hidden">
     <div class="st-top"><span id="stChap"></span><button class="mini" id="stSkip">건너뛰기 (Esc)</button></div>
-    <div class="st-cast"><canvas id="stL" width="330" height="290"></canvas><canvas id="stR" width="330" height="290"></canvas></div>
+    <div class="st-cast"><canvas id="stL" data-stage="story" width="560" height="560"></canvas><canvas id="stR" data-stage="story" width="560" height="560"></canvas></div>
     <div id="stBox"><div id="stName"></div><div id="stText"></div><div class="st-foot"><span id="stPage"></span> · 클릭 · Enter ▶</div></div>
   </div>
 
@@ -510,21 +510,21 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=49"></script>
-<script src="src/sim.js?v=49"></script>
-<script src="src/ai.js?v=49"></script>
-<script src="src/career.js?v=49"></script>
-<script src="src/netcode.js?v=49"></script>
-<script src="src/online.js?v=49"></script>
-<script src="src/input.js?v=49"></script>
-<script src="src/audio.js?v=49"></script>
-<script src="src/render.js?v=49"></script>
-<script src="src/train.js?v=49"></script>
-<script src="src/patchnotes.js?v=49"></script>
-<script src="src/screens.js?v=49"></script>
-<script src="src/careerui.js?v=49"></script>
-<script src="src/story.js?v=49"></script>
-<script src="src/dev.js?v=49"></script>
+<script src="src/config.js?v=50"></script>
+<script src="src/sim.js?v=50"></script>
+<script src="src/ai.js?v=50"></script>
+<script src="src/career.js?v=50"></script>
+<script src="src/netcode.js?v=50"></script>
+<script src="src/online.js?v=50"></script>
+<script src="src/input.js?v=50"></script>
+<script src="src/audio.js?v=50"></script>
+<script src="src/render.js?v=50"></script>
+<script src="src/train.js?v=50"></script>
+<script src="src/patchnotes.js?v=50"></script>
+<script src="src/screens.js?v=50"></script>
+<script src="src/careerui.js?v=50"></script>
+<script src="src/story.js?v=50"></script>
+<script src="src/dev.js?v=50"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -535,6 +535,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=49"></script>
+<script src="src/main.js?v=50"></script>
 </body>
 </html>
