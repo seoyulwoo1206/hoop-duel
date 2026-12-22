@@ -51,4 +51,4 @@ for (let n = 1; n <= N; n++) {
 const d = CR.load(), R = CR.rankInfo(d.rank);
 console.log(marks.join('\n'));
 const stars = Object.values(d.stars).reduce((a, b) => a + b, 0);
-console.log(`\n총 ${N}경기(${fakeDay}일) | ${d.stats.wins}승 ${d.stats.losses}패 | Lv${d.level} (${d.xp}/${CR.xpNeed(d.level)}) | 별 ${stars}/${CR.ALL_STAGES.length * 3} | 지역 ${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length} | 랭크 ${R.label} ${R.rp}점 | 코인 ${d.coins} 토큰 ${d.tokens} | 선수 ${d.chars.length} 특수기 ${d.supers.length}`);
+console.log(`\n총 ${N}경기(${fakeDay}일) | ${d.stats.wins}승 ${d.stats.losses}패 | Lv${d.level} (${d.xp}/${CR.xpNeed(d.level)}) | 별 ${stars}/${CR.ALL_STAGES.length * 3} | 지역 ${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length} | 랭크 ${R.label} ${R.pts}점/${R.log.length}판 | 코인 ${d.coins} 토큰 ${d.tokens} | 선수 ${d.chars.length} 특수기 ${d.supers.length}`);

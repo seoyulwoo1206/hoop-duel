@@ -131,7 +131,7 @@ window.BB = window.BB || {};
     xpBoost: { name: 'XP 부스터', icon: '📘', desc: '다음 3경기 경험치 ×1.5', price: 120, uses: 3 },
     coinBoost: { name: '코인 부스터', icon: '💰', desc: '다음 3경기 코인 ×1.5', price: 120, uses: 3 },
     drink: { name: '특수기 드링크', icon: '🥤', desc: '다음 도장 경기를 특수기 게이지 50%로 시작(랭크전 제외)', price: 80, uses: 1 },
-    shield: { name: '랭크 방패', icon: '🔰', desc: '다음 랭크전 패배 1번: 점수가 깎이지 않음', price: 100, uses: 1 },
+    shield: { name: '랭크 방패', icon: '🔰', desc: '다음 랭크전에서 지면 그 판은 없던 걸로(시즌 판 수에 안 들어감)', price: 100, uses: 1 },
     reroll: { name: '목표 새로고침', icon: '🔄', desc: '도장 경기 목표 3개를 다시 뽑음(바로 사용)', price: 30, uses: 0 },
   };
 
@@ -181,7 +181,7 @@ window.BB = window.BB || {};
   const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'], big: ['three2', 'fake2', 'noBlocked'], trickster: ['nosteal', 'hold10', 'block2'] };
   const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'item2', 'margin6'];
 
-  // ── 랭크 리그: 티어 × 디비전, 디비전마다 100점. 티어가 바뀌는 곳은 승급전 ─────
+  // ── 랭크 리그: 17단계(브론즈 III → … → 다이아 I → 마스터 → MAX). 단계마다 10판 시즌, 쌓은 승점으로 승급·잔류·강등 ─────
   const TIERS = [
     { id: 'bronze', name: '브론즈', icon: '🥉', color: '#c98a52', level: 'easy', perks: 0, item: false, reward: { coins: 0, tokens: 0 } },
     { id: 'silver', name: '실버', icon: '🥈', color: '#c9d2e0', level: 'normal', perks: 0, item: false, reward: { coins: 150, tokens: 3 } },
@@ -191,22 +191,26 @@ window.BB = window.BB || {};
     { id: 'master', name: '마스터', icon: '👑', color: '#c86bff', level: 'legend', perks: 2, item: true, reward: { coins: 700, tokens: 14 } },
     { id: 'legend', name: 'MAX 레전드', icon: '🔥', color: '#ff5d3a', level: 'genius', perks: 3, item: true, reward: { coins: 1000, tokens: 20, kit: 'gold' } },
   ];
-  const DIVS = 3; // 브론즈~다이아는 III·II·I, 마스터는 1단계(MASTER_CAP점 모으면 레전드 승급전), 레전드는 끝없이 점수만
-  // [사용자 피드백 2026-12-22] "MAX 찍기 좀 쉬운 듯" → 연승 보너스를 줄이고, 높은 티어일수록 질 때 많이 깎이고,
-  //  다이아→마스터·마스터→MAX 승급전은 2연승. "MAX는 학습형 출몰" → 마스터부터 학습형 AI가 섞여 나오고 MAX 승급전·MAX는 항상 학습형
-  const RANK_WIN = 18, RANK_STREAK = 2, RANK_STREAK_MAX = 6, RANK_COMEBACK = 4, RANK_LOSS = [5, 12, 15, 17, 19, 21, 21], MASTER_CAP = 400, GENIUS_CHANCE = 40;
-  // [사용자 요청 2026-12-22] "레벨마다 승강 없어?" → "포인트제도로 가자": 강등전 없이 점수로 티어 강등. 티어 맨 아래에서 0점일 때 또 지면 아래 티어 I(70점)로.
-  //  0점이 되는 판에서는 경고만 하고, 새 티어에 올라온 뒤 RANK_GUARD판은 강등되지 않음
-  const RANK_GUARD = 3, backRp = (tier) => (tier === 5 ? Math.round(MASTER_CAP * 0.7) : 70);
-  const promoNeed = (tier) => (tier >= 4 ? 2 : 1);
-  // 랭크 위치를 숫자 하나로: step = 티어*3 + (3 - 디비전) … 계산은 rankInfo에서
+  // [사용자 요청 2026-12-22] "피파에서처럼 승급 단계를" + "10판을 플레이해서 쌓은 포인트 기준 강등·승급·잔류"
+  //  이기면 3점, 연장에서 지면 1점, 지면 0점. up점이면 한 단계 승급, stay점이면 잔류, 모자라면 한 단계 강등. 결과가 정해지면 남은 판은 건너뜀
+  //  [사용자 피드백 2026-12-22] "MAX 찍기 좀 쉬운 듯", "MAX는 학습형 출몰" → 위로 갈수록 승점이 많이 필요하고, 마스터부터 학습형이 섞여 나옴
+  const SEASON_N = 10, PT_WIN = 3, PT_OT = 1, GENIUS_CHANCE = 40, STEP_N = 17;
+  const SEASON = [{ up: 12, stay: 3 }, { up: 15, stay: 6 }, { up: 18, stay: 9 }, { up: 18, stay: 9 }, { up: 21, stay: 12 }, { up: 24, stay: 12 }, { up: 0, stay: 12 }]; // 티어별 기준(MAX는 승급 없음)
+  const stepIdx = (r) => (r.tier >= 5 ? 10 + r.tier : r.tier * 3 + 3 - r.div); // 0(브론즈 III) ~ 14(다이아 I), 15 마스터, 16 MAX
+  function stepAt(i) { const tier = i >= 15 ? i - 10 : Math.floor(i / 3), div = i >= 15 ? 0 : 3 - (i % 3), T = TIERS[tier]; return { i, tier, div, icon: T.icon, color: T.color, label: T.name + (div ? ' ' + ['', 'I', 'II', 'III'][div] : ''), coins: 30 + 20 * tier }; }
+  const freshSeason = () => ({ pts: 0, log: [] }); // log: 'W' 승 / 'O' 연장 패 / 'L' 패
   function rankInfo(r) {
-    const t = TIERS[r.tier];
-    const top = r.tier >= 5;
-    const div = top ? 0 : r.div; // 3,2,1
-    const cap = r.tier === 5 ? MASTER_CAP : r.tier === 6 ? Infinity : 100;
-    return { tier: t, tierIdx: r.tier, div, rp: r.rp, cap, label: t.name + (top ? '' : ' ' + ['', 'I', 'II', 'III'][div]), promo: r.promo, promoW: r.promoW | 0, promoNeed: promoNeed(r.tier), loss: RANK_LOSS[r.tier],
-      guard: r.guard | 0, danger: r.tier > 0 && (top || r.div === 3) && r.rp === 0 && !r.promo && !(r.guard | 0), down: r.tier > 0 ? TIERS[r.tier - 1].name + (r.tier - 1 >= 5 ? '' : ' I') : '' };
+    const i = stepIdx(r), S = stepAt(i), Q = SEASON[r.tier], s = r.season || freshSeason(), left = SEASON_N - s.log.length, stay = i === 0 ? 0 : Q.stay;
+    return { tier: TIERS[r.tier], tierIdx: r.tier, div: S.div, label: S.label, step: i, pts: s.pts, log: s.log, left, up: Q.up, stay, next: i < STEP_N - 1 ? stepAt(i + 1) : null, prev: i > 0 ? stepAt(i - 1) : null,
+      winsUp: Q.up ? Math.ceil(Math.max(0, Q.up - s.pts) / PT_WIN) : 0, winsStay: Math.ceil(Math.max(0, stay - s.pts) / PT_WIN), canUp: Q.up > 0 && s.pts + left * PT_WIN >= Q.up, safe: s.pts >= stay, match: Q.up > 0 && s.pts + PT_WIN >= Q.up };
+  }
+  // 시즌 판정: null이면 아직 진행 중
+  function seasonResult(r) {
+    const I = rankInfo(r), max = I.pts + I.left * PT_WIN;
+    if (I.up && I.pts >= I.up) return 'up';
+    if (max < I.stay) return 'down';
+    if (I.left === 0 || (I.safe && !I.canUp && I.up)) return I.safe ? 'stay' : 'down';
+    return null;
   }
 
   // ── 데일리 미션(매일 3개) ─────────────────────────────
@@ -257,7 +261,7 @@ window.BB = window.BB || {};
       chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic',
       items: { shoes: 1 }, item: 'shoes', cons: { xpBoost: 0, coinBoost: 0, drink: 0, shield: 0 },
       char: 'jun', superKind: 'meteor',
-      rank: { tier: 0, div: 3, rp: 0, promo: false, promoW: 0, best: 0, streak: 0, games: 0, n: 0, reached: { 0: true }, hist: [] },
+      rank: { tier: 0, div: 3, rp: 0, promo: false, promoW: 0, best: 0, streak: 0, games: 0, n: 0, reached: { 0: true }, hist: [], season: null, top: null },
       daily: { date: '', picks: [], prog: {}, claimed: [], bonus: false },
       missions: {},                                            // 미션 id → 받은 단계 수
       attend: { last: '', days: 0 },
@@ -326,6 +330,13 @@ window.BB = window.BB || {};
     if (!Number.isFinite(d.rank.rp) || d.rank.rp < 0) d.rank.rp = 0;
     if (!d.rank.reached || typeof d.rank.reached !== 'object') d.rank.reached = { 0: true };
     if (!Array.isArray(d.rank.hist)) d.rank.hist = [];
+    { const r = d.rank, s = r.season; // 예전 100점제 기록 → 지금 단계의 시즌으로(쌓은 점수만큼 승리를 인정, 승급전 중이었으면 1승만 남긴 상태)
+      if (!s || !Array.isArray(s.log) || !Number.isFinite(s.pts)) {
+        const Q = SEASON[r.tier], w = Q.up ? Math.min(Q.up / PT_WIN - 1, r.promo ? 99 : Math.floor(r.rp / (r.tier === 5 ? 400 : 100) * Q.up / PT_WIN)) : 0;
+        r.season = { pts: w * PT_WIN, log: Array(w).fill('W') }; r.hist = [];
+      }
+      if (!Number.isFinite(r.top)) { const t = Math.floor((r.best | 0) / 10), dv = 4 - (r.best | 0) % 10; r.top = Math.max(stepIdx(r), r.best ? stepIdx({ tier: Math.min(6, t), div: Math.max(1, Math.min(3, dv)) }) : 0); }
+      delete r.promo; delete r.promoW; delete r.guard; r.rp = 0; }
     if (!d.daily || typeof d.daily !== 'object') d.daily = f.daily;
     d.daily = Object.assign({}, f.daily, d.daily);
     if (!d.attend || typeof d.attend !== 'object') d.attend = f.attend;
@@ -441,7 +452,7 @@ window.BB = window.BB || {};
     const perks = seededPick(`rank:${r.n}:p`, perkKeys, T.perks);
     const supers = Object.keys(BB.SUPERS || { meteor: 1 });
     const itemKeys = Object.keys(BB.ITEMS || {});
-    const genius = T.level === 'genius' || (r.tier === 5 && (r.promo || h('g') % 100 < GENIUS_CHANCE)); // 🧠 학습형 출몰
+    const genius = T.level === 'genius' || (r.tier === 5 && (rankInfo(r).match || h('g') % 100 < GENIUS_CHANCE)); // 🧠 학습형 출몰
     return { kind: 'rank', id: 'rank-' + r.n, char: ch, style, level: genius ? 'genius' : T.level, perks, super: r.tier >= 2 ? supers[h('u') % supers.length] : null,
       item: T.item && itemKeys.length ? itemKeys[h('i') % itemKeys.length] : null, itemLv: r.tier >= 5 ? 3 : 2,
       title: `${T.name} · ${RANK_NAMES[style][h('n') % RANK_NAMES[style].length]}`, arena: ['street', 'city', 'region', 'nation', 'champ', 'world', 'world'][r.tier] };
@@ -554,40 +565,26 @@ window.BB = window.BB || {};
     } else {
       // 랭크: 점수 변화
       const r = d.rank;
-      const before = rankInfo(r).label;
-      let delta = 0;
+      const B0 = rankInfo(r), from = B0.step;
       r.games++; r.n++;
-      if (won) {
-        r.streak = Math.max(0, r.streak) + 1;
-        delta = RANK_WIN + Math.min(RANK_STREAK_MAX, (r.streak - 1) * RANK_STREAK) + (m.maxDeficit >= 5 ? RANK_COMEBACK : 0);
-        d.stats.rankWins++; dailyAdd(d, 'rankWins', 1);
-      } else {
+      let k = won ? 'W' : m.ot ? 'O' : 'L', gain = won ? PT_WIN : m.ot ? PT_OT : 0, shielded = false;
+      if (won) { r.streak = Math.max(0, r.streak) + 1; d.stats.rankWins++; dailyAdd(d, 'rankWins', 1); }
+      else {
         r.streak = Math.min(0, r.streak) - 1;
-        delta = -RANK_LOSS[r.tier];
-        if (d.cons.shield > 0) { d.cons.shield--; delta = 0; rep.unlocks.push('🔰 랭크 방패로 점수를 지켰어요'); }
+        if (d.cons.shield > 0) { d.cons.shield--; shielded = true; gain = 0; rep.unlocks.push('🔰 랭크 방패로 이번 판은 없던 걸로 했어요'); }
       }
-      let promoMsg = null;
-      if (r.promo) {
-        // 승급전: 이기면(다이아·마스터는 2연승) 다음 티어, 지면 70점(마스터는 기준의 70%)으로
-        if (won && (r.promoW | 0) + 1 < promoNeed(r.tier)) { r.promoW = (r.promoW | 0) + 1; delta = 0; promoMsg = '승급전 1승! 한 번 더 이기면 승급'; }
-        else if (won) { r.promoW = 0; r.tier++; r.div = 3; r.rp = 0; r.promo = false; r.guard = RANK_GUARD; promoMsg = `승급! ${TIERS[r.tier].icon} ${TIERS[r.tier].name}`; }
-        else { r.promo = false; r.promoW = 0; r.rp = delta === 0 ? r.rp : backRp(r.tier); promoMsg = '승급전 실패 · 다시 도전하세요'; }
-      } else {
-        const zero = r.rp === 0, safe = (r.guard | 0) > 0; if (safe) r.guard--;
-        r.rp += delta;
-        const cap = r.tier === 5 ? MASTER_CAP : r.tier === 6 ? Infinity : 100;
-        while (r.rp >= cap) {
-          if (r.tier <= 4 && r.div > 1) { r.rp -= 100; r.div--; promoMsg = `${TIERS[r.tier].name} ${['', 'I', 'II', 'III'][r.div]} 진입`; }
-          else if (r.tier < 6) { r.rp = cap; r.promo = true; r.promoW = 0; promoMsg = `승급전! ${promoNeed(r.tier) > 1 ? '2번 연속 이기면' : '다음 경기에서 이기면'} ${TIERS[r.tier + 1].name}`; break; }
-          else break;
-        }
-        if (r.rp < 0) {
-          if (r.tier <= 4 && r.div < 3) { r.div++; r.rp += 100; promoMsg = `강등: ${TIERS[r.tier].name} ${['', 'I', 'II', 'III'][r.div]}`; }
-          else if (r.tier === 0) r.rp = 0; // 브론즈 III이 맨 아래
-          else if (safe) { r.rp = 0; promoMsg = r.guard > 0 ? `🛡️ 승급 보호 · ${r.guard}판 남음` : '🛡️ 승급 보호 끝 · 이제 0점에서 지면 강등돼요'; }
-          else if (!zero) { r.rp = 0; promoMsg = `⚠️ 강등 위기! 0점에서 또 지면 ${TIERS[r.tier - 1].name}`; }
-          else { r.tier--; r.div = 1; r.rp = backRp(r.tier); r.streak = 0; promoMsg = `강등: ${TIERS[r.tier].icon} ${rankInfo(r).label} ${r.rp}점`; }
-        }
+      if (!shielded) { r.season.pts += gain; r.season.log.push(k); }
+      const S0 = rankInfo(r), end = shielded ? null : seasonResult(r); let promoMsg = null, stepUp = null;
+      if (end) {
+        const line = `${r.season.log.length}판 ${r.season.pts}점`;
+        if (end === 'up') {
+          const spare = S0.left; if (r.tier < 5 && r.div > 1) r.div--; else { r.tier++; r.div = 3; }
+          promoMsg = `승급! ${TIERS[r.tier].icon} ${rankInfo(r).label}`;
+          if (spare) add(`⚡ 빠른 승급(${spare}판 남기고)`, 0, spare * 10, 0);
+          const i = stepIdx(r); if (i > r.top) { stepUp = stepAt(i); r.top = i; if (r.reached[r.tier]) add(`${stepUp.icon} ${stepUp.label} 첫 도달`, 0, stepUp.coins, 1); }
+        } else if (end === 'down') { if (r.tier >= 5 || r.div === 3) { r.tier--; r.div = 1; } else r.div++; promoMsg = `강등: ${TIERS[r.tier].icon} ${rankInfo(r).label}`; }
+        else { promoMsg = `잔류 · ${S0.label} (${line})`; if (r.tier === 6 && S0.pts >= 24) add('🔥 MAX 시즌 8승 이상', 0, 300, 5); }
+        r.season = freshSeason();
       }
       // 처음 도달한 티어 보상
       if (!r.reached[r.tier]) {
@@ -597,9 +594,9 @@ window.BB = window.BB || {};
         if (T.reward.kit && d.kits.indexOf(T.reward.kit) < 0) { d.kits.push(T.reward.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[T.reward.kit].name : T.reward.kit}`); }
       }
       r.best = Math.max(r.best, r.tier * 10 + (4 - r.div));
-      r.hist.unshift({ w: won, s: `${m.points}:${m.allowed}`, d: delta });
+      r.hist.unshift({ w: won, s: `${m.points}:${m.allowed}`, d: gain });
       if (r.hist.length > 8) r.hist.length = 8;
-      rep.rank = { before, after: rankInfo(r).label, delta, msg: promoMsg, rp: r.rp, promo: r.promo };
+      rep.rank = { before: B0.label, after: rankInfo(r).label, gain, k, shielded, msg: promoMsg, end, from, to: stepIdx(r), info: S0 };
     }
     // 소모품: 부스터
     if (d.cons.xpBoost > 0) { const b = Math.round(xp * 0.5); if (b) add('📘 XP 부스터', b, 0); d.cons.xpBoost--; }
@@ -793,7 +790,7 @@ window.BB = window.BB || {};
   BB.Career = {
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
-    RANK_GUARD, RANK_WIN, RANK_STREAK_MAX, RANK_COMEBACK, MASTER_CAP, GENIUS_CHANCE, RANK_LOSS,
+    SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
     newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,

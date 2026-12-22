@@ -222,6 +222,12 @@
   .rankemb { font-size:72px; line-height:1; filter:drop-shadow(0 0 18px var(--tc)); }
   .ranklabel { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:32px; color:var(--tc); text-shadow:0 3px 0 var(--ink); }
   .rpbar { height:14px; border-radius:7px; background:#0b0d24; border:2px solid #343a85; overflow:hidden; margin:6px auto 2px; max-width:360px; } .rpbar i { display:block; height:100%; background:linear-gradient(90deg, var(--tc), #ffffff); }
+  .stairs { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:112px; margin:6px auto 4px; } .stp { position:relative; flex:1 1 0; max-width:26px; height:var(--h); border-radius:5px 5px 2px 2px; background:#1a1d48; border:1px solid #343a85; } .stp i { position:absolute; left:0; right:0; bottom:1px; font-style:normal; font-size:12px; text-align:center; opacity:.55; }
+  .stp.on { background:linear-gradient(180deg, var(--tc), color-mix(in srgb, var(--tc) 35%, #14173c)); border-color:var(--tc); } .stp.on i { opacity:1; } .stp.cur { box-shadow:0 0 14px var(--tc); border-color:#fff; } .stp em { position:absolute; top:-22px; left:50%; transform:translateX(-50%); font-style:normal; font-size:11px; font-weight:900; color:#0b0d24; background:#fff; border-radius:999px; padding:1px 6px; animation:nodePulse 1.2s infinite; } .stp.mark { outline:2px dashed rgba(255,255,255,.6); outline-offset:1px; }
+  .season { max-width:420px; margin:6px auto; } .sdots { display:flex; gap:4px; justify-content:center; } .sdots span { flex:1 1 0; font-size:12px; font-weight:900; padding:4px 0; border-radius:7px; text-align:center; background:#12143a; color:#6d74b5; border:1px solid #343a85; } .sdots .w { background:#1d7a45; color:#fff; border-color:#7dff8a; } .sdots .l { background:#7a2432; color:#ffd9d9; border-color:#ff8a8a; } .sdots .o { background:#7a5a1d; color:#fff3c4; border-color:#ffd23f; }
+  .spbar { position:relative; height:14px; border-radius:7px; background:#0b0d24; border:2px solid #343a85; margin:24px 0 4px; } .spbar i { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,#5fc8ff,#7dff8a); } .spbar b { position:absolute; top:-5px; bottom:-5px; width:3px; margin-left:-1px; background:#ffd23f; } .spbar b.lstay { background:#ff8a5d; } .spbar u { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); font-size:11px; text-decoration:none; white-space:nowrap; color:#ffe07a; } .spbar .lstay u { color:#ffb08a; } .spts { font-size:13px; text-align:center; } .sgoal { font-weight:900; color:var(--gold); margin:4px 0; }
+  #seasonPop { z-index:45; } .spcard { text-align:center; border-color:var(--tc) !important; min-width:min(520px,92vw); animation:resIn .45s cubic-bezier(.2,1.3,.4,1); } .sp-t { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-size:56px; line-height:1.1; color:var(--tc); text-shadow:0 4px 0 var(--ink); } .sp-stay .sp-t { color:#c9d2e0; } .sp-down .sp-t { color:#8fa0d8; }
+  .sp-row { display:flex; align-items:center; justify-content:center; gap:18px; margin:4px 0 22px; font-weight:900; font-size:18px; } .sp-e span { display:block; font-size:54px; line-height:1.1; } .sp-e.old { opacity:.55; } .sp-stay .sp-e.old { opacity:1; } .sp-up .sp-e.new span { animation:splashIn .7s .25s cubic-bezier(.2,1.4,.4,1) both; } .sp-ar { font-size:24px; color:var(--gold); }
   .promo { margin:8px auto; display:inline-block; padding:6px 14px; border-radius:999px; background:#5a1020; border:2px solid #ff5d3a; font-weight:900; animation:nodePulse 1.2s infinite; }
   .ropp { display:grid; grid-template-columns: 150px 1fr; gap:8px; align-items:center; text-align:left; background:#1a1d48; border-radius:12px; padding:6px; margin:8px 0; }
   .ropp canvas { width:150px; height:75px; }
@@ -489,6 +495,7 @@
     <div id="stBox"><div id="stName"></div><div id="stText"></div><div class="st-foot"><span id="stPage"></span> · 클릭 · Enter ▶</div></div>
   </div>
 
+  <div id="seasonPop" class="overlay hidden"></div>
   <div id="result" class="overlay hidden">
     <div class="card result">
       <div id="resultTitle" class="big">승리!</div>
@@ -514,22 +521,22 @@
 </div>
 <div id="hint"></div>
 
-<script src="src/config.js?v=65"></script>
-<script src="src/sim.js?v=65"></script>
-<script src="src/ai.js?v=65"></script>
-<script src="src/career.js?v=65"></script>
-<script src="src/netcode.js?v=65"></script>
-<script src="src/online.js?v=65"></script>
-<script src="src/input.js?v=65"></script>
-<script src="src/audio.js?v=65"></script>
-<script src="src/render.js?v=65"></script>
-<script src="src/ceremony.js?v=65"></script>
-<script src="src/train.js?v=65"></script>
-<script src="src/patchnotes.js?v=65"></script>
-<script src="src/screens.js?v=65"></script>
-<script src="src/careerui.js?v=65"></script>
-<script src="src/story.js?v=65"></script>
-<script src="src/dev.js?v=65"></script>
+<script src="src/config.js?v=66"></script>
+<script src="src/sim.js?v=66"></script>
+<script src="src/ai.js?v=66"></script>
+<script src="src/career.js?v=66"></script>
+<script src="src/netcode.js?v=66"></script>
+<script src="src/online.js?v=66"></script>
+<script src="src/input.js?v=66"></script>
+<script src="src/audio.js?v=66"></script>
+<script src="src/render.js?v=66"></script>
+<script src="src/ceremony.js?v=66"></script>
+<script src="src/train.js?v=66"></script>
+<script src="src/patchnotes.js?v=66"></script>
+<script src="src/screens.js?v=66"></script>
+<script src="src/careerui.js?v=66"></script>
+<script src="src/story.js?v=66"></script>
+<script src="src/dev.js?v=66"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -540,6 +547,6 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/main.js?v=65"></script>
+<script src="src/main.js?v=66"></script>
 </body>
 </html>

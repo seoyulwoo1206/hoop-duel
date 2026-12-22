@@ -154,27 +154,46 @@ window.BB = window.BB || {};
   }
 
   // ── 랭크 리그 ─────────────────────────────────────
+  // 17단계 승급 계단: 밟은 곳은 티어 색, 지금 자리에는 '나'
+  function stairsHTML(cur, top, mark) {
+    const CR = BB.Career; let h = '<div class="stairs">';
+    for (let i = 0; i < CR.STEP_N; i++) { const s = CR.stepAt(i); h += `<div class="stp ${i <= cur ? 'on' : ''} ${i === cur ? 'cur' : ''} ${i === mark ? 'mark' : ''}" style="--tc:${s.color};--h:${18 + i * 4.6}px" title="${esc(s.label)}">${i === cur ? '<em>나</em>' : ''}<i>${i % 3 === 0 && i < 15 || i >= 15 ? s.icon : i <= top ? '·' : ''}</i></div>`; }
+    return h + '</div>';
+  }
+  // 10판 시즌표: 판마다 승·패 칸 + 승점 막대(잔류선·승급선)
+  function seasonHTML(I) {
+    const CR = BB.Career, max = I.up ? I.up + 3 : CR.SEASON_N * CR.PT_WIN, x = (v) => Math.min(100, v / max * 100);
+    let h = '<div class="season"><div class="sdots">';
+    for (let i = 0; i < CR.SEASON_N; i++) { const k = I.log[i]; h += `<span class="${k === 'W' ? 'w' : k === 'O' ? 'o' : k === 'L' ? 'l' : ''}">${k === 'W' ? '승' : k === 'O' ? '연' : k === 'L' ? '패' : i + 1}</span>`; }
+    h += `</div><div class="spbar"><i style="width:${x(I.pts)}%"></i>${I.stay ? `<b class="lstay" style="left:${x(I.stay)}%"><u>잔류 ${I.stay}</u></b>` : ''}${I.up ? `<b class="lup" style="left:${x(I.up)}%"><u>승급 ${I.up}</u></b>` : ''}</div>`;
+    return h + `<div class="spts">승점 <b>${I.pts}점</b> · ${I.left ? `${I.left}판 남음` : '시즌 끝'}</div></div>`;
+  }
+  // 지금 뭘 해야 하는지 한 줄로
+  function seasonGoal(I) {
+    if (I.canUp) return I.winsUp <= 1 ? `⚔️ 한 번만 더 이기면 ${I.next.label} 승급!` : `${I.winsUp}번 더 이기면 ${I.next.label} 승급`;
+    if (!I.safe) return `⚠️ 강등 위기! ${I.winsStay}번 더 이겨야 잔류`;
+    return I.up ? '잔류 확정' : 'MAX 잔류 확정 · 8승이면 보너스';
+  }
   function renderRank(B, d, R) {
     const CR = BB.Career;
     if (d.level < CR.RANK_LEVEL) { B.innerHTML = `<div class="lockbig">🔒 랭크 리그는 <b>Lv ${CR.RANK_LEVEL}</b>에 열려요. 도장깨기로 레벨을 올리세요!</div>`; return; }
     const RI = CR.rankInfo(d.rank), o = CR.rankOpp(), T = RI.tier;
-    const pct = RI.cap === Infinity ? 100 : Math.min(100, RI.rp / RI.cap * 100);
     let h = `<div class="rankgrid"><section class="rankmain" style="--tc:${T.color}">
       <div class="rankemb">${T.icon}</div><div class="ranklabel">${esc(RI.label)}</div>
-      <div class="rpbar"><i style="width:${pct}%"></i></div><div class="dim">${RI.cap === Infinity ? `${RI.rp}점 · 끝없는 최상위` : `${RI.rp} / ${RI.cap}점`}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : d.rank.streak < -1 ? ` · ${-d.rank.streak}연패` : ''}</div>
-      ${RI.promo ? `<div class="promo">⚔️ 승급전! ${RI.promoNeed > 1 ? (RI.promoW ? '1승! 이번에 이기면' : '2번 연속 이기면') : '이번 경기를 이기면'} ${CR.TIERS[RI.tierIdx + 1].icon} ${esc(CR.TIERS[RI.tierIdx + 1].name)}</div>` : ''}
-      ${RI.danger ? `<div class="promo" style="background:#5a1420;border-color:#ff6b6b">⚠️ 강등 위기! 이번에 지면 ${esc(RI.down)}로 내려가요</div>` : RI.guard ? `<div class="dim">🛡️ 승급 보호 ${RI.guard}판 남음 (지금은 져도 강등 안 돼요)</div>` : ''}
-      <div class="dim small">이기면 +${CR.RANK_WIN}점(연승 보너스 최대 +${CR.RANK_STREAK_MAX}, 역전승 +${CR.RANK_COMEBACK}) · 지면 −${RI.loss}점${RI.tierIdx > 0 ? ` · 티어 맨 아래에서 0점일 때 지면 ${esc(RI.down)}로 강등` : ' · 브론즈는 강등 없음'}${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      ${stairsHTML(RI.step, d.rank.top)}
+      <div class="${!RI.safe && !RI.canUp || RI.match ? 'promo' : 'sgoal'}">${esc(seasonGoal(RI))}</div>
+      ${seasonHTML(RI)}
+      <div class="dim small">한 단계에 10판 · 이기면 +${CR.PT_WIN}점, 연장에서 지면 +${CR.PT_OT}점${RI.prev ? ` · ${RI.stay}점이 안 되면 ${esc(RI.prev.label)}로 강등` : ' · 여기서는 강등 없음'}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : ''}${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
       ${o.level === 'genius' ? '<div class="promo" style="background:#3a1060;border-color:#c86bff">🧠 학습형 출몰! 내 버릇을 읽고 전술을 바꿔요</div>' : ''}
       <div class="ropp"><canvas width="220" height="110" data-look="${o.char}" data-team="1"></canvas><div><b>다음 상대: ${esc(o.title)}</b> <span class="dim">${esc(R.CHARS[o.char].name)}</span>
         <div class="meta">${tag(S.STYLE_NAME[o.style])}${tag(S.LEVEL_NAME[o.level])}${o.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${o.item ? itemTag(o.item, o.itemLv) : ''}${o.super ? tag('특수기 ' + esc(BB.SUPERS[o.super].name)) : ''}</div>
         <div class="hint">${esc(S.STYLE_HINT[o.style])}</div></div></div>
-      <button class="primary big" id="btnRank">${RI.promo ? '⚔️ 승급전 시작' : '랭크전 시작'}</button>
-      <div class="rhist">${d.rank.hist.map((x) => `<span class="${x.w ? 'w' : 'l'}">${x.w ? '승' : '패'} ${esc(x.s)} ${x.d > 0 ? '+' : ''}${x.d}</span>`).join('') || '<span class="dim">아직 랭크전 기록이 없어요</span>'}</div>
+      <button class="primary big" id="btnRank">${RI.match ? '⚔️ 승급이 걸린 경기 시작' : `랭크전 시작 (${RI.log.length + 1}번째 판)`}</button>
+      <div class="rhist">${d.rank.hist.map((x) => `<span class="${x.w ? 'w' : 'l'}">${x.w ? '승' : '패'} ${esc(x.s)}${x.d > 0 ? ' +' + x.d : ''}</span>`).join('') || '<span class="dim">아직 랭크전 기록이 없어요</span>'}</div>
     </section><section class="ladder"><h3>티어 <span class="dim">(처음 도달하면 보상)</span></h3>`;
     CR.TIERS.slice().reverse().forEach((t) => {
       const idx = CR.TIERS.indexOf(t), got = d.rank.reached[idx], cur = idx === RI.tierIdx;
-      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}</span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
+      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}<br><b style="font-size:11px;color:#aeb6ff">${CR.SEASON[idx].up ? `10판 중 ${CR.SEASON[idx].up / 3}승이면 승급` : '최상위'}${idx ? ` · ${CR.SEASON[idx].stay / 3}승 잔류` : ''}</b></span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
     });
     h += `</section></div>`;
     B.innerHTML = h;
@@ -336,7 +355,7 @@ window.BB = window.BB || {};
       h += `<div class="rstars">${starsHTML(rep.stars.got, 38)}<div class="rs-line">이번 경기 별 <b>${rep.stars.got}개</b>${rep.stars.got > rep.stars.prev ? ' <span class="newstar">새 별 +' + (rep.stars.got - rep.stars.prev) + '!</span>' : best > rep.stars.got ? ` <span class="dim">(이 도장 최고 ${best}개)</span>` : ''}</div>` +
         (S ? `<div class="rs-sum"><span>${S.icon} ${esc(S.name)} <b>⭐ ${S.got}/${S.max}</b>${S.bossDone ? ' · 관장 격파' : S.got >= S.need ? ' · 관장 도전 가능!' : ` · 관장까지 ${S.need - S.got}개 더`}</span><span>전체 <b>⭐ ${S.total}/${S.totalMax}</b></span></div>` : '') + '</div>';
     }
-    if (rep.rank) h += `<div class="rrank">${esc(rep.rank.before)} → <b>${esc(rep.rank.after)}</b> <span class="${rep.rank.delta >= 0 ? 'up' : 'down'}">${rep.rank.delta > 0 ? '+' : ''}${rep.rank.delta}점</span>${rep.rank.msg ? `<div class="lvup">${esc(rep.rank.msg)}</div>` : ''}</div>`;
+    if (rep.rank) { const K = rep.rank; h += `<div class="rrank"><b>${esc(K.before)}</b> <span class="${K.gain ? 'up' : 'down'}">${K.shielded ? '방패로 무효' : `승점 +${K.gain}`}</span>${K.msg ? `<div class="lvup">${esc(K.msg)}</div>` : `<div class="dim">${esc(seasonGoal(K.info))}</div>`}${seasonHTML(K.info)}</div>`; }
     if (rep.goals.length) h += `<h3 style="margin:4px 0">경기 목표</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');
     h += `<h3 style="margin:8px 0 4px">보상</h3>` + rep.lines.map((l) => `<div class="rline ${l.note ? 'note' : ''}"><span>${esc(l.label)}</span><span>${l.note ? '' : `+${l.xp} XP · +${l.coins}c${l.tokens ? ` · +${l.tokens}🎟` : ''}`}</span></div>`).join('');
     h += `<div class="rline"><b>합계</b><b>+${rep.xp} XP · +${rep.coins} 코인${rep.tokens ? ` · +${rep.tokens} 토큰` : ''}</b></div>`;
@@ -349,5 +368,15 @@ window.BB = window.BB || {};
   }
 
   document.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => { cv.tab = b.dataset.ctab; rerender(); }));
-  Object.assign(BB.Screens, { careerRender, careerResultHTML, cv });
+  // 시즌이 끝났을 때 뜨는 큰 화면: 승급 / 잔류 / 강등
+  function seasonPop(K) {
+    const el = $('seasonPop'); if (!el || !K || !K.end) return false;
+    const CR = BB.Career, A = CR.stepAt(K.from), Z = CR.stepAt(K.to), T = { up: ['승급!', '다음 단계로 올라갔어요'], stay: ['잔류', '같은 단계에서 새 시즌을 시작해요'], down: ['강등', '한 단계 내려갔어요. 다시 올라가 봐요!'] }[K.end];
+    el.className = 'overlay sp-' + K.end;
+    el.innerHTML = `<div class="card spcard" style="--tc:${Z.color}"><div class="sp-t">${T[0]}</div><div class="sp-row"><div class="sp-e old"><span>${A.icon}</span>${esc(A.label)}</div>${K.end === 'stay' ? '' : `<div class="sp-ar">▶</div><div class="sp-e new"><span>${Z.icon}</span>${esc(Z.label)}</div>`}</div>${stairsHTML(K.to, CR.load().rank.top, K.from)}${seasonHTML(K.info)}<div class="dim">${T[1]}</div><div class="row" style="justify-content:center;margin-top:10px"><button class="primary" id="spOk">확인 (Enter)</button></div></div>`;
+    $('spOk').addEventListener('click', seasonPopHide); return true;
+  }
+  function seasonPopHide() { $('seasonPop').className = 'overlay hidden'; }
+  const seasonPopOpen = () => { const e = $('seasonPop'); return !!e && !e.classList.contains('hidden'); };
+  Object.assign(BB.Screens, { seasonPop, seasonPopHide, seasonPopOpen, careerRender, careerResultHTML, cv });
 })();

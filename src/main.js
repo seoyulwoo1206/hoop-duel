@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=65';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=66';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -361,10 +361,11 @@ window.BB = window.BB || {};
     const btns = { again: $('btnAgain'), menu: $('btnMenu2') };
     btns.again.disabled = false;
     if (app.mode === 'career') {
-      const m = app.mstats; m.points = s.score[0]; m.allowed = s.score[1]; m.won = win === 0;
+      const m = app.mstats; m.points = s.score[0]; m.allowed = s.score[1]; m.won = win === 0; m.ot = !!s.overtime;
       app.report = CR.finish(app.careerOpp, m, app.careerGoals);
       $('resultTitle').textContent = win === 0 ? '승리!' : '패배';
       detail.innerHTML = BB.Screens.careerResultHTML(app.report);
+      if (app.report.rank && app.report.rank.end) setTimeout(() => { if (app.screen === 'result' && app.report && BB.Screens.seasonPop(app.report.rank)) BB.Audio.sfx(app.report.rank.end === 'up' ? 'fanfare' : app.report.rank.end === 'down' ? 'lose' : 'swish'); }, 900);
       if (app.careerOpp.kind !== 'rank') { detail.innerHTML = BB.Story.resultLine(app.careerOpp, win === 0, storyMe()) + detail.innerHTML; BB.Screens.portraits(detail); }
       app.nextPlay = app.careerOpp.kind === 'rank' ? null : CR.nextPlay(app.careerOpp.id);
       // 마지막 장 관장을 처음 이기면 엔딩
@@ -585,6 +586,7 @@ window.BB = window.BB || {};
 
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
+    if (BB.Screens.seasonPopOpen()) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { BB.Screens.seasonPopHide(); e.preventDefault(); } return; }
     if (app.screen === 'story') { BB.Story.key(e); return; }
     if (app.screen === 'ceremony') { if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCeremony(); e.preventDefault(); } return; }
     if (app.screen === 'replay') {
