@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=59';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=60';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
@@ -422,7 +422,7 @@ window.BB = window.BB || {};
   $('btnPatch').addEventListener('click', () => { BB.Patch.show(); $('pnNew').textContent = ''; });
   $('pnClose').addEventListener('click', () => BB.Patch.hide());
   $('pnShot').addEventListener('click', () => { BB.Patch.hide(); app.trainCat = 'shot'; go('train'); });
-  if (BB.Patch.unseen()) { $('pnNew').textContent = 'NEW'; setTimeout(() => { if (app.screen === 'menu') { BB.Patch.show(); $('pnNew').textContent = ''; } }, 2000); }
+  if (BB.Patch.unseen()) { $('pnNew').textContent = 'NEW'; setTimeout(() => { if (app.screen === 'menu') { BB.Patch.show(true); $('pnNew').textContent = ''; } }, 2000); }
   $('btnTrainNext').addEventListener('click', trainNext);
   $('btnTrainAgain').addEventListener('click', () => trainStart(app.lesson, true));
   $('btnTrainList').addEventListener('click', () => go('train'));

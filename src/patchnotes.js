@@ -229,15 +229,20 @@ window.BB = window.BB || {};
     document.querySelectorAll('[data-news]').forEach((el) => el.querySelector('.pn-row').addEventListener('click', () => { openId = openId === el.dataset.news ? '' : el.dataset.news; render(); }));
   }
   function lastSeen() { try { const v = localStorage.getItem(KEY); return v === '2026-12-21' ? '2026-12-21b' : v; } catch (e) { return NEWS[0].id; } } // (첫 공고의 옛 id)
-  function show() {
+  // [사용자 요청 2026-12-22] "새로운 거 안 올라왔으면 다시 안 뜨는 걸로" → 본 소식 id를 모두 기억한다.
+  //  (맨 앞 id 하나만 비교하면, 브라우저가 잠깐 옛 버전을 불러왔을 때 이미 본 소식이 또 떴다)
+  function seenIds() { try { const v = JSON.parse(localStorage.getItem(KEY + '_ids')); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function show(auto) { // auto: 첫 화면에서 저절로 뜬 것
+    document.getElementById('pnClose').textContent = auto === true ? '다시 보지 않기 (Enter)' : '확인 (Enter)';
+    document.getElementById('pnOnce').classList.toggle('hidden', auto !== true);
     const el = document.getElementById('patchNote'); if (!el) return;
     openId = NEWS[0].id; render();
     el.classList.remove('hidden');
     document.getElementById('pnBody').scrollTop = 0;
-    try { localStorage.setItem(KEY, NEWS[0].id); } catch (e) { /* 저장 불가 */ }
+    try { localStorage.setItem(KEY + '_ids', JSON.stringify([...new Set(seenIds().concat(NEWS.map((n) => n.id)))])); localStorage.setItem(KEY, NEWS[0].id); } catch (e) { /* 저장 불가 */ }
   }
   function hide() { const el = document.getElementById('patchNote'); if (el) el.classList.add('hidden'); }
   function isOpen() { const el = document.getElementById('patchNote'); return !!el && !el.classList.contains('hidden'); }
-  function unseen() { return lastSeen() !== NEWS[0].id; }
+  function unseen() { return lastSeen() !== NEWS[0].id && seenIds().indexOf(NEWS[0].id) < 0; }
   BB.Patch = { NEWS, show, hide, isOpen, unseen };
 })();
