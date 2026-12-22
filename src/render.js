@@ -1218,7 +1218,7 @@ window.BB = window.BB || {};
     // ── 3D 그리기(시험판)용: drawPlayer와 똑같은 계산으로 관절 위치를 화면 좌표로 돌려준다 ──
     function joints(p, idx, s, look, o) {
       const ch = CHARS[look] || CHARS.band, f = p.facing || 1;
-      const [x, feet] = playerOrigin(p);
+      const [x, feet] = o.org || playerOrigin(p);
       const HK = PS * (ch.h || 1), WK = ch.w || 1;
       const kx = f * HK * o.turnX, sqx = 1 + (1 - o.sq) * 0.4, sqy = o.sq, cs = Math.cos(o.spin || 0), sn = Math.sin(o.spin || 0);
       const M = (l) => { let X = l[0] * sqx, Y = l[1] * sqy; if (o.spin) { Y += 70; const X2 = X * cs - Y * sn; Y = X * sn + Y * cs - 70; X = X2; } return [x + X * kx, feet + Y * HK]; };
@@ -2360,6 +2360,58 @@ window.BB = window.BB || {};
       }
     }
 
+    // ── 승리 세리머니 ── c: { look, team, kit, name, t, slide(0→1 결과 카드가 뜨면 왼쪽으로) } → 3D가 준비 안 됐으면 false
+    function drawCeremony(c, dtReal) {
+      const CE = BB.Ceremony, T = kitColors(c.team, c.kit), P = CE.at(c.look, c.t), M = P.M;
+      const o = { org: [P.x, -P.y], hip: P.hip, lean: P.lean, tilt: P.tilt, sq: 1, spin: 0, turnX: 1, footN: P.fN, footF: P.fF, handN: P.hN, handF: P.hF, toeN: P.toe, toeF: P.toe, face: 'happy' };
+      const hit = c.t >= M.ti ? c.t - M.ti + (c.held || 0) : -1, J = Object.assign(joints({ facing: 1 }, 0, null, c.look, o), { outU: P.oU, outF: P.oF });
+      const shot = BB.R3D && BB.R3D.hero && BB.R3D.hero(J, T, { ball: P.ball, ballAng: P.ballAng, spinBall: M.loop === 'fingerspin', cam: P.cam, spin: P.spin, flip: P.flip, hoop: M.hoop, hx: M.hx || CE.HX, hit, shift: 0.23 * (c.slide || 0), roll: hit >= 0 ? 0.05 * Math.exp(-hit * 5) : 0 });
+      if (!shot) return false;
+      time += dtReal; fit(); if (!bg) buildBackground(); lastNow = performance.now();
+      const sh = hit >= 0 ? Math.exp(-hit * 7) * 16 : 0, slide = c.slide || 0, cx = lerp(W / 2, W * 0.27, slide), after = hit >= 0;
+      g.save(); g.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+      g.drawImage(bg, 0, 0, W, H); g.fillStyle = 'rgba(8,6,24,0.72)'; g.fillRect(-20, -20, W + 40, H + 40);
+      // 뒤에서 도는 빛살(팀 색)
+      g.save(); g.translate(cx, H * 0.52); g.rotate(time * 0.18); const n = 14, RR = 1100;
+      for (let k = 0; k < n; k++) { const a0 = (k / n) * TAU, a1 = a0 + TAU / n / 2; const gr = g.createRadialGradient(0, 0, 60, 0, 0, RR * 0.7); gr.addColorStop(0, hexA(T.light, after ? 0.5 : 0.22)); gr.addColorStop(1, hexA(T.main, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * RR, Math.sin(a0) * RR); g.lineTo(Math.cos(a1) * RR, Math.sin(a1) * RR); g.closePath(); g.fill(); }
+      g.restore();
+      const glow = g.createRadialGradient(cx, H * 0.55, 20, cx, H * 0.55, 420); glow.addColorStop(0, hexA(T.main, 0.55)); glow.addColorStop(1, hexA(T.main, 0)); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+      // 선수 뒤에 꽂히는 큰 글자
+      if (after) { const k = clamp(hit / 0.16, 0, 1), big = lerp(2.6, 1, 1 - (1 - k) * (1 - k)), sz = lerp(270, 165, slide); const dx = lerp(290, 205, slide), y = lerp(H * 0.4, H * 0.34, slide); comicText('승', cx - dx - (1 - k) * 260, y, sz * big, T.light, T.main, -0.09, k); comicText('리!', cx + dx + (1 - k) * 260, y, sz * big, T.light, T.main, 0.07, k); }
+      else { // 달려오는 동안: 속도선
+        g.strokeStyle = hexA('#ffffff', 0.25); g.lineWidth = 3; for (let k = 0; k < 22; k++) { const y = (k * 97.3) % H, l = 120 + (k * 53) % 260, x = W + 300 - ((time * 2600 + k * 313) % (W + 700)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
+      }
+      const hw = W, z = 1 + (hit >= 0 ? 0.08 * Math.exp(-hit * 6) : 0); g.imageSmoothingQuality = 'high';
+      g.drawImage(shot, W / 2 - hw * z / 2, H / 2 - H * z / 2, hw * z, H * z);
+      // 색종이·불꽃(맞은 순간부터)
+      if (after && !c.fired) { c.fired = true; fx.parts = []; confetti(W * 0.15, H * 0.75, 70, 160); confetti(W * 0.85, H * 0.75, 70, 160); sparks(cx + 30, H * 0.4, 40, [T.light, '#ffffff', '#ffd23f'], 620); }
+      if (after && Math.random() < dtReal * 9) confetti(Math.random() * W, -10, 3, 200);
+      drawCeremonyParts(dtReal);
+      g.restore();
+      // 기술 이름표
+      if (after) {
+        const k = elastic(clamp((hit - 0.12) / 0.5, 0, 1)), y = H - 46;
+        g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(M.name).width + 90);
+        g.fillStyle = OUT; g.beginPath(); g.moveTo(-tw / 2 - 6, 34); g.lineTo(-tw / 2 + 18, -34); g.lineTo(tw / 2 + 6, -34); g.lineTo(tw / 2 - 18, 34); g.closePath(); g.fill();
+        g.fillStyle = T.main; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
+        comicText(M.name, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', '#fff3c4', 0, 1);
+        comicText(c.name, cx - tw / 2 + 30, y - 40, 24, '#ffffff', T.light, 0, clamp((hit - 0.3) * 4, 0, 1));
+      }
+      if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('Space · 클릭: 넘기기', W - 20, H - 20); }
+      if (hit >= 0 && hit < 0.22) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - hit / 0.22)})`; g.fillRect(0, 0, W, H); }
+      if (c.t < 0.22) { g.fillStyle = `rgba(0,0,0,${1 - c.t / 0.22})`; g.fillRect(0, 0, W, H); }
+      return true;
+    }
+    function drawCeremonyParts(dt) {
+      for (const p of fx.parts) {
+        p.t += dt; if (p.t < 0) continue; p.vy += p.grav * dt; if (p.type === 'confetti') p.vy = Math.min(p.vy, 170); p.x += p.vx * dt; p.y += p.vy * dt; p.rot += (p.vr || 0) * dt;
+        const a = clamp((p.life - p.t) * 3, 0, 1); g.save(); g.globalAlpha = a; g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.color;
+        if (p.type === 'confetti') g.fillRect(-p.size, -p.size * 0.5 * Math.abs(Math.cos(p.t * 9)) - 0.6, p.size * 2, p.size * Math.abs(Math.cos(p.t * 9)) + 1.2); else { g.beginPath(); g.arc(0, 0, p.size, 0, TAU); g.fill(); }
+        g.restore();
+      }
+      fx.parts = fx.parts.filter((p) => p.t < p.life);
+    }
+
     // 메뉴 뒤 배경(경기 없음)
     function drawIdle() {
       const now = performance.now();
@@ -2425,7 +2477,7 @@ window.BB = window.BB || {};
     }
 
     return {
-      draw, drawIdle, drawPortrait, onEvents,
+      draw, drawIdle, drawPortrait, drawCeremony, onEvents,
       reset: () => { fx.banners = []; fx.pops = []; fx.parts = []; fx.rings = []; fx.frozen = [null, null]; fx.trail = []; fx.anim = [newAnim(), newAnim()]; fx.perfectBall = false; fx.superBall = false; fx.fadeIn = 0; fx.led = null; fx.bolts = []; fx.magnetT = null; fx.flash = 0; fx.shake = 0; fx.camFlash = []; },
       rebuild: () => { bg = null; }, LOOKS, TEAMS, CHARS, ROSTER, KITS, ARENAS, _fx: fx, _pose: (s, i, look) => poseOf(s.players[i], i, s, look),
       setArena: (k) => { const n = ARENAS[k] || ARENAS.dusk; if (n !== AR) { AR = n; bg = null; } },

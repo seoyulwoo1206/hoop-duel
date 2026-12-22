@@ -45,6 +45,8 @@ window.BB = window.BB || {};
     block: () => { tone(200, 0.15, 'square', 0.12, 0.4); },
     whistle: () => { tone(2100, 0.35, 'sine', 0.08); tone(2150, 0.35, 'sine', 0.06); },
     buzzer: () => tone(180, 0.8, 'sawtooth', 0.12),
+    slamHit: () => { tone(70, 0.5, 'sawtooth', 0.26, 0.4); tone(140, 0.25, 'square', 0.12, 0.5); noise(0.3, 0.22, 400); },
+    fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, i === 3 ? 0.5 : 0.14, 'square', 0.05), i * 110)); },
     perfect: () => tone(1320, 0.1, 'sine', 0.06),
   };
   function onEvents(events) {
@@ -66,5 +68,5 @@ window.BB = window.BB || {};
       }
     }
   }
-  BB.Audio = { ensure, onEvents, toggle: () => (muted = !muted), get muted() { return muted; } };
+  BB.Audio = { ensure, onEvents, sfx: (k, a) => SFX[k] && SFX[k](a), toggle: () => (muted = !muted), get muted() { return muted; } };
 })();

@@ -27,7 +27,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=53';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=54';
     sc.onerror = () => { app.use3d = false; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => refreshPortraits();
     document.head.appendChild(sc);
@@ -60,7 +60,7 @@ window.BB = window.BB || {};
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
-    app.demo = null; app.myKeys = newKeyLog();
+    app.demo = null; app.cele = null; app.celeNo = false; app.myKeys = newKeyLog();
     app.trainShown = '';
     app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
     const soloLike = cfg.mode !== 'local2';
@@ -246,6 +246,7 @@ window.BB = window.BB || {};
     const dtReal = Math.min(0.1, (now - (app.last || now)) / 1000);
     app.last = now;
     if (app.screen === 'replay') { replayFrame(dtReal); return; }
+    if (app.cele && (app.screen === 'ceremony' || app.screen === 'result')) { ceremonyFrame(dtReal); return; }
     if (app.screen === 'demo' && app.demo) { demoFrame(dtReal); if (app.demo) { trainHud(); R.draw(app.demo.frac > 0 && !app.demo.outro ? lerpState(app.demo.prev, app.demo.s, app.demo.frac) : app.demo.s, app.view); return; } }
     if (app.screen === 'match' && !app.paused) {
       app.acc += dtReal;
@@ -266,6 +267,7 @@ window.BB = window.BB || {};
       if (n === 6) app.acc = 0;
       const s = curState();
       const confirmed = app.mode !== 'online' || app.net.S.remConfirmed >= app.net.S.frame - 1;
+      if (s && s.phase === 'over' && s.phaseT > 0.8 && confirmed && startCeremony(s)) return;
       if (s && s.phase === 'over' && s.phaseT > 1.6 && confirmed) showResult();
       if (app.mode === 'career' && app.careerGoals && app.careerGoals.length && app.mstats) {
         const gl = CR.goalsLive(app.careerGoals, app.mstats, app.state), now = performance.now();
@@ -283,7 +285,7 @@ window.BB = window.BB || {};
   // ── 화면 전환 ─────────────────────────────────────
   function showOnly(id) { for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('hidden', el.id !== id); }
   function go(id) {
-    app.screen = id; app.state = null; app.net = null; app.view = null; app.demo = null;
+    app.screen = id; app.state = null; app.net = null; app.view = null; app.demo = null; app.cele = null;
     if (id === 'menu') refreshHome();
     if (id === 'quick') renderQuick();
     if (id === 'career') renderCareer();
@@ -304,8 +306,28 @@ window.BB = window.BB || {};
     const row = (t) => { const f = s.fg[t], m = f[1] + f[3] + f[5], a = f[0] + f[2] + f[4]; return `<tr><td>${esc((app.view && app.view.names && app.view.names[t]) || (t ? '상대' : '나'))}</td><td><b>${a ? Math.round(m / a * 100) + '%' : '-'}</b> <span class="dim">${m}/${a}</span></td><td>${cell(f[1], f[0])}</td><td>${cell(f[3], f[2])}</td><td>${cell(f[5], f[4])}</td></tr>`; };
     return `<div class="fgbox"><table><tr><th></th><th>야투율</th><th>골밑</th><th>미들</th><th>3점</th></tr>${row(0)}${row(1)}</table></div>`;
   }
+  // ── 승리 세리머니 ── 이긴 쪽이 나(2인용은 이긴 쪽)일 때 선수마다 다른 기술을 3D로 보여 주고, 그 포즈 옆에 결과 카드를 띄운다
+  function startCeremony(s) {
+    if (app.cele || app.celeNo || app.mode === 'train') return false;
+    const me = app.mode === 'online' ? app.cfg.me : app.mode === 'local2' ? s.winner : 0, look = app.view.looks[s.winner];
+    if (s.winner !== me || !app.view.use3d || !BB.R3D || !BB.R3D.hero || !BB.Ceremony.has(look)) { app.celeNo = true; return false; }
+    app.cele = { look, team: s.players[s.winner].team, kit: (app.view.kits || [])[s.winner] || null, name: app.view.names[s.winner], t: 0, held: 0, slide: 0 };
+    app.screen = 'ceremony'; BB.Audio.sfx('squeak'); return true;
+  }
+  function ceremonyFrame(dt) {
+    const c = app.cele, M = BB.Ceremony.MOVES[c.look];
+    if (c.t < M.ti && c.t + dt >= M.ti) { c.t = M.ti; BB.Audio.sfx('slamHit'); BB.Audio.sfx('cheer', true); BB.Audio.sfx('fanfare'); }
+    else if (c.t === M.ti && c.held < BB.Ceremony.hold) c.held += dt; // '탁' 멈춤
+    else c.t += dt * (c.t < M.ti && c.t > M.ti - 0.35 ? 0.55 : 1); // 꽂기 직전은 살짝 느리게
+    if (app.screen === 'result') c.slide = Math.min(1, c.slide + dt * 3.2);
+    const e = c.slide * c.slide * (3 - 2 * c.slide), q = Object.assign({}, c, { slide: e }), ok = R.drawCeremony(q, dt); c.fired = q.fired;
+    if (!ok) { app.cele = null; app.celeNo = true; if (app.screen === 'ceremony') app.screen = 'match'; return; }
+    if (app.screen === 'ceremony' && c.t > M.end + 0.75) showResult();
+  }
+  function skipCeremony() { const c = app.cele, M = BB.Ceremony.MOVES[c.look]; if (c.t < M.end) { c.t = M.end; c.held = 9; } showResult(); }
   function showResult() {
     if (app.screen === 'result') return;
+    $('result').classList.toggle('win3d', !!app.cele);
     app.screen = 'result';
     const s = curState(), win = s.winner;
     // 학습형 AI: 이번 경기에서 본 내 습관과 전술 성적을 저장(다음 경기에 이어짐)
@@ -525,6 +547,7 @@ window.BB = window.BB || {};
   // 화면을 클릭하면 다음(왼쪽 1/4은 이전), 왼쪽·오른쪽으로 밀면 다음·이전
   let hlDown = null;
   canvas.addEventListener('pointerdown', (e) => { hlDown = app.screen === 'replay' ? e.clientX : null; });
+  canvas.addEventListener('click', () => { if (app.screen === 'ceremony') skipCeremony(); });
   window.addEventListener('pointerup', (e) => {
     if (hlDown === null || app.screen !== 'replay') { hlDown = null; return; }
     const dx = e.clientX - hlDown, r = canvas.getBoundingClientRect(); hlDown = null;
@@ -535,6 +558,7 @@ window.BB = window.BB || {};
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
     if (app.screen === 'story') { BB.Story.key(e); return; }
+    if (app.screen === 'ceremony') { if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCeremony(); e.preventDefault(); } return; }
     if (app.screen === 'replay') {
       if (e.code === 'Escape') { endHighlights(); e.preventDefault(); }
       else if (e.code === 'ArrowLeft') { if (!e.repeat) prevClip(); e.preventDefault(); }
@@ -620,7 +644,7 @@ window.BB = window.BB || {};
     onMsg: onNetMsg,
     onClose: (reason) => {
       O.peer = null;
-      if (app.screen === 'match' || app.screen === 'result' || app.screen === 'replay') {
+      if (app.screen === 'match' || app.screen === 'ceremony' || app.screen === 'result' || app.screen === 'replay') {
         if (app.view) app.view.replay = null;
         $('hlNav').classList.add('hidden');
         app.screen = 'result'; showOnly('result');

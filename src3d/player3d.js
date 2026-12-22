@@ -4,7 +4,7 @@
 //  - 선수 한 명 둘레의 작은 상자만 렌더링해서 2D 화면 속 같은 자리에 붙인다(배경·골대·이펙트·HUD는 2D 그대로).
 //  - 좌표: 3D x = 화면 x(논리 픽셀), 3D y = -화면 y, z = 화면 앞쪽(+)
 import {
-  WebGLRenderer, Scene, OrthographicCamera, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SphereGeometry, CylinderGeometry,
+  WebGLRenderer, Scene, OrthographicCamera, PerspectiveCamera, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SphereGeometry, CylinderGeometry,
   CapsuleGeometry, BoxGeometry, TorusGeometry, ConeGeometry, LatheGeometry, PlaneGeometry, IcosahedronGeometry, Vector2, Vector3, Matrix4, Quaternion,
   DirectionalLight, HemisphereLight, AmbientLight, Color, MeshToonMaterial, MeshBasicMaterial, SkinnedMesh, DataTexture, NearestFilter, BackSide, RGBAFormat, CanvasTexture, PMREMGenerator, NeutralToneMapping, SRGBColorSpace, PCFSoftShadowMap, DoubleSide,
 } from 'three';
@@ -479,8 +479,8 @@ function poseModel(F, J0, dtIn, opt) {
   const near = f > 0 ? 'Right' : 'Left', far = f > 0 ? 'Left' : 'Right';
   for (const [side, k] of [[near, 'N'], [far, 'F']]) {
     const o = side === 'Left' ? 1 : -1; // 몸 바깥쪽(왼팔은 모델 왼쪽으로)
-    aim(B[side + 'Arm'], B[side + 'ForeArm'], d('sh' + k, 'el' + k, 0.22 * o));
-    aim(B[side + 'ForeArm'], B[side + 'Hand'], d('el' + k, 'ha' + k, 0.08 * o));
+    aim(B[side + 'Arm'], B[side + 'ForeArm'], d('sh' + k, 'el' + k, (0.22 + (J0.outU || 0)) * o));
+    aim(B[side + 'ForeArm'], B[side + 'Hand'], d('el' + k, 'ha' + k, (0.08 + (J0.outF || 0)) * o));
     aim(B[side + 'UpLeg'], B[side + 'Leg'], d('hp' + k, 'kn' + k, 0.1 * o));
     aim(B[side + 'Leg'], B[side + 'Foot'], d('kn' + k, 'an' + k, 0.04 * o));
     const toe = J['toe' + k] || 0; aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(Math.cos(toe)).addScaledVector(UP, -Math.sin(toe) - 0.2).addScaledVector(LEFT, 0.12 * o));
@@ -603,4 +603,69 @@ function portrait(look, T, size, zoom) {
   if (!fits) renderer.setSize(prevSize.x, prevSize.y, false); [cam.left, cam.right, cam.top, cam.bottom] = old; cam.updateProjectionMatrix();
   scene.remove(G); SHOTS[sk] = out; return out;
 }
-BB.R3D = { ready: true, renderPlayer, renderBall, portrait, dbg: LOOKDBG };
+// ── 승리 세리머니: 원근 카메라로 선수·공·골대·무대를 한 장(투명 배경)에 그린다 ──
+//  WebGL 캔버스 크기는 바꾸지 않고(바꾸면 멈칫함) 화면을 타일로 나눠 여러 번 그려 이어 붙인다
+let HERO = null, pcam = null, heroCv = null;
+const HERO_W = 1760, HERO_H = 990; // 16:9, 440×495 타일 8장
+function heroProps() {
+  const G = new Group(), hoop = new Group(), line = new MeshBasicMaterial({ color: new Color('#140c0c'), side: BackSide });
+  const box = (w, h, d, c, x, y, z, ol) => { const m = new Mesh(new BoxGeometry(w, h, d), new MeshToonMaterial({ color: new Color(c), gradientMap: gradTex() })); m.position.set(x, y, z); hoop.add(m); if (ol) { const o = new Mesh(new BoxGeometry(w + ol, h + ol, d + ol), line); o.position.set(x, y, z); hoop.add(o); } return m; };
+  box(5, 122, 186, '#eef2ff', 50, 62, 0, 5); box(1.5, 44, 62, '#ff5a2a', 46.6, 30, 0); box(1.6, 36, 54, '#eef2ff', 46.2, 30, 0); // 백보드 + 네모
+  box(16, 7, 14, '#ff5a2a', 40, -1, 0, 3); box(90, 12, 14, '#3a3f66', 98, 40, 0, 4);
+  const rim = new Mesh(new TorusGeometry(29, 2.6, 10, 40), new MeshToonMaterial({ color: new Color('#ff5a2a'), gradientMap: gradTex() })); rim.rotation.x = Math.PI / 2; hoop.add(rim);
+  const ro = new Mesh(new TorusGeometry(29, 4.2, 10, 40), line); ro.rotation.x = Math.PI / 2; hoop.add(ro);
+  const net = new Group(), nm = new MeshBasicMaterial({ color: new Color('#ffffff') }), N = 12, rows = 4;
+  const at = (k, r) => { const a = (k / N) * Math.PI * 2, q = 27 - r * 3.4; return new Vector3(Math.cos(a) * q, -r * 12, Math.sin(a) * q); };
+  for (let r = 0; r < rows; r++) for (let k = 0; k < N; k++) for (const s of [-0.5, 0.5]) { const p = at(k + (r % 2) * 0.5, r), q = at(k + (r % 2) * 0.5 + s, r + 1), d = q.clone().sub(p), m = new Mesh(new CylinderGeometry(0.75, 0.75, d.length(), 4, 1), nm); m.position.copy(p).add(q).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); net.add(m); }
+  hoop.add(net); G.add(hoop);
+  const stage = new Mesh(new CylinderGeometry(330, 350, 16, 64), new MeshToonMaterial({ color: new Color('#1b1d44'), gradientMap: gradTex() })); stage.position.y = -8.5; G.add(stage);
+  const rings = [324, 210, 96].map((r) => { const m = new Mesh(new TorusGeometry(r, 2.4, 6, 90), new MeshBasicMaterial({ color: new Color('#ffffff') })); m.rotation.x = Math.PI / 2; m.position.y = 0.4; G.add(m); return m; });
+  const shock = new Mesh(new TorusGeometry(1, 0.05, 6, 60), new MeshBasicMaterial({ color: new Color('#ffffff'), transparent: true, depthWrite: false })); shock.rotation.x = Math.PI / 2; G.add(shock);
+  const sh = new Mesh(new SphereGeometry(1, 24, 8), new MeshBasicMaterial({ color: new Color('#000000'), transparent: true, opacity: 0.35, depthWrite: false })); G.add(sh);
+  G.visible = false; scene.add(G); return { G, hoop, net, stage, rings, shock, sh };
+}
+// J: 관절(render.js joints, 원점 x·발 높이), S: { ball, ballAng, cam, spin, flip, hoop, hx, hit(꽂은 뒤 초) }
+function hero(J, T, S) {
+  if (!renderer && !init()) return null;
+  const mn = modelName(J.look); loadModel(mn); if (!BASE[mn]) return null;
+  if (!HERO) { HERO = heroProps(); pcam = new PerspectiveCamera(32, HERO_W / HERO_H, 20, 4000); heroCv = document.createElement('canvas'); heroCv.width = HERO_W; heroCv.height = HERO_H; }
+  const fk = 'R|' + J.look + '|' + T.main + T.dark + T.trim + T.shoe;
+  if (!figs[fk]) { J.ch.__key = J.look; figs[fk] = buildModel(J.ch, T); }
+  for (const k in figs) if (figs[k]) figs[k].G.visible = false;
+  const F = figs[fk], G = F.G; G.visible = true;
+  const hand = poseModel(F, J, 1, { spin: S.spin, fast: true });
+  if (S.flip) { // 공중제비: 엉덩이를 축으로 몸 전체를 뒤로 돌림
+    const c = F.B.Hips.getWorldPosition(new Vector3()), q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), S.flip * Math.PI * 2);
+    G.position.sub(c).applyQuaternion(q).add(c); G.quaternion.premultiply(q); G.updateMatrixWorld(true);
+    for (const k of ['N', 'F']) if (hand[k]) hand[k].sub(c).applyQuaternion(q).add(c);
+  }
+  // 공
+  ensureBall(); BALL.visible = true; const R = 15.5, mid = new Vector3().copy(hand.N).add(hand.F).multiplyScalar(0.5), sh = F.B.Neck.getWorldPosition(new Vector3());
+  const grip = (h) => h.clone().add(h.clone().sub(sh).normalize().multiplyScalar(R * 0.55)).add(new Vector3(0, 0, 4));
+  const pos = (b) => b[0] === 'N' ? grip(hand.N) : b[0] === 'F' ? grip(hand.F) : b[0] === 'NF' ? grip(mid) : b[0] === 'S' ? hand.N.clone().add(new Vector3(2, R * 1.35, 0))
+    : b[0] === 'W' ? new Vector3(J.x + Math.cos(b[1] * Math.PI * 2 + 0.4) * 38, -J.hip[1] + 18, Math.sin(b[1] * Math.PI * 2 + 0.4) * 38) : new Vector3(b[1], b[2], b[3] || 0);
+  const bl = S.ball; if (bl.a[0] === 'W' && bl.b[0] === 'W') BALL.position.copy(pos(['W', bl.a[1] + (bl.b[1] - bl.a[1]) * bl.u])); else BALL.position.copy(pos(bl.a)).lerp(pos(bl.b), bl.u);
+  BALL.scale.setScalar(R); BALL.rotation.set(0.3, S.ballAng, S.spinBall ? 0 : -S.ballAng * 0.6);
+  // 무대·골대
+  const H = HERO; H.G.visible = true; H.hoop.visible = !!S.hoop; const rimY = 317;
+  H.hoop.position.set(S.hx, rimY, 0); const k = S.hit >= 0 ? Math.exp(-S.hit * 4) : 0;
+  H.hoop.rotation.z = -0.13 * k * Math.cos((S.hit || 0) * 26); H.net.scale.set(1 + 0.2 * k * Math.sin((S.hit || 0) * 30), 1 + 0.45 * k * Math.abs(Math.cos((S.hit || 0) * 16)), 1);
+  H.rings.forEach((r, i) => r.material.color.set(i === 1 ? (T.trim || '#ffffff') : T.main)); H.stage.material.color.set(T.dark).multiplyScalar(0.35);
+  H.shock.visible = S.hit >= 0 && S.hit < 0.7; if (H.shock.visible) { const q = 30 + S.hit * 620; H.shock.scale.set(q, q, 60); H.shock.position.set(S.hoop && S.hx < 200 ? S.hx : J.x, S.hoop ? rimY : 3, 0); H.shock.material.opacity = 1 - S.hit / 0.7; H.shock.rotation.x = Math.PI / 2; }
+  H.sh.position.set(J.x, 0.6, 0); { const h = Math.max(0, -J.feet), q = 1 - Math.min(0.5, h / 400); H.sh.scale.set(40 * q, 0.5, 24 * q); H.sh.material.opacity = 0.42 * q; }
+  // 카메라
+  const [az, el, dist0, tx, ty] = S.cam, dist = dist0 * 0.8; pcam.position.set(tx + Math.sin(az) * Math.cos(el) * dist, Math.max(10, ty + Math.sin(el) * dist), Math.cos(az) * Math.cos(el) * dist); pcam.up.set(Math.sin(S.roll || 0), Math.cos(S.roll || 0), 0); pcam.lookAt(tx, ty, 0);
+  const side = new Vector3().subVectors(pcam.position, new Vector3(tx, ty, 0)).normalize();
+  key.position.set(tx + side.x * 400 + 260, ty + 420, side.z * 500 + 120); key.target.position.set(tx, ty, 0); fill.position.set(tx + side.x * 800, ty + 60, side.z * 800); fill.target.position.set(tx, ty, 0);
+  rim.color.set('#ffffff'); rim.intensity = 1.5; const fi = fill.intensity, ki = key.intensity; fill.intensity = 0.35; key.intensity = 1.6; rim.position.set(tx - side.x * 400 - 200, ty + 260, -side.z * 400); rim.target.position.set(tx, ty, 0);
+  const low = QS < 0.8, tw = 440, th = 495, sw = low ? HERO_W / 2 : HERO_W, shh = low ? HERO_H / 2 : HERO_H, sx0 = (S.shift || 0) * sw, c = heroCv.getContext('2d');
+  c.clearRect(0, 0, HERO_W, HERO_H);
+  renderer.setViewport(0, 0, tw, th); renderer.setScissor(0, 0, tw, th); renderer.setScissorTest(true);
+  for (let y = 0; y < shh; y += th) for (let x = 0; x < sw; x += tw) {
+    pcam.setViewOffset(sw, shh, x + sx0, y, tw, th); renderer.render(scene, pcam);
+    const z = HERO_W / sw; c.drawImage(cvs, 0, cvs.height - th, tw, th, x * z, y * z, tw * z, th * z);
+  }
+  renderer.setScissorTest(false); H.G.visible = false; fill.intensity = fi; key.intensity = ki;
+  return heroCv;
+}
+BB.R3D = { ready: true, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };
