@@ -451,7 +451,7 @@ function poseModel(F, J0, dtIn, opt) {
   const LEG = 60 * J.scale, Jx = Object.assign({}, J);
   for (const k of ['N', 'F']) {
     const h = J['hp' + k], a = J['an' + k]; let vx = a[0] - h[0], vy = a[1] - h[1]; const L = Math.hypot(vx, vy) || 1;
-    const want = Math.min(LEG * 0.985, L * 1.2); // [사용자 피드백] "아직 구부정" → 1.13 → 1.2(수비 자세도 덜 주저앉게) vx *= want / L; vy *= want / L;
+    const want = Math.min(LEG * 0.985, L * (J0.legK || 1.2)); /* legK: 슛에서 무릎을 일부러 굽힐 때 1 */ // [사용자 피드백] "아직 구부정" → 1.13 → 1.2(수비 자세도 덜 주저앉게) vx *= want / L; vy *= want / L;
     const hgt = Math.sqrt(Math.max(0, LEG * LEG / 4 - want * want / 4)); let px = -vy / want, py = vx / want; if (px * f < 0) { px = -px; py = -py; }
     Jx['an' + k] = [h[0] + vx, h[1] + vy]; Jx['kn' + k] = [h[0] + vx / 2 + px * hgt, h[1] + vy / 2 + py * hgt];
   }
@@ -482,6 +482,8 @@ function poseModel(F, J0, dtIn, opt) {
     const o = side === 'Left' ? 1 : -1; // 몸 바깥쪽(왼팔은 모델 왼쪽으로)
     aim(B[side + 'Arm'], B[side + 'ForeArm'], d('sh' + k, 'el' + k, (0.22 + (J0.outU || 0)) * o));
     aim(B[side + 'ForeArm'], B[side + 'Hand'], d('el' + k, 'ha' + k, (0.08 + (J0.outF || 0)) * o));
+    const wr = J0['wr' + k]; // 손목 꺾기(+ 앞으로, − 뒤로 젖힘): 팔뚝 방향을 앞뒤로 돌린 쪽으로 손을 향하게
+    if (wr && B[side + 'Hand'] && B[side + 'HandMiddle1']) { B[side + 'ForeArm'].getWorldPosition(vA); const fd = B[side + 'Hand'].getWorldPosition(new Vector3()).sub(vA).normalize().applyAxisAngle(LEFT, wr); aim(B[side + 'Hand'], B[side + 'HandMiddle1'], fd); }
     aim(B[side + 'UpLeg'], B[side + 'Leg'], d('hp' + k, 'kn' + k, 0.1 * o));
     aim(B[side + 'Leg'], B[side + 'Foot'], d('kn' + k, 'an' + k, 0.04 * o));
     const toe = J['toe' + k] || 0; aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(Math.cos(toe)).addScaledVector(UP, -Math.sin(toe) - 0.2).addScaledVector(LEFT, 0.12 * o));

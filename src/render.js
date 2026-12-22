@@ -795,13 +795,20 @@ window.BB = window.BB || {};
       // ── 슛: 가슴 → 이마 위 세트 포인트(0.16초) → 무릎(제자리 슛)·점프로 힘을 실어 릴리스 ──
       if (hasBall && p.charging && !p.dunk) {
         o.snap = true;
-        const k = ease(clamp(p.chargeT / 0.16, 0, 1));
-        const bx = lerp(24, 14, k), by = lerp(-82, -154, k);
+        // [사용자 요청 2026-12-22] "슛 모션 좀 더 자세히" → ① 공을 허리로 내리며 모으기 ② 몸 가까이로 끌어올리기 ③ 이마 위에서 손목을 젖히고 버티기
+        const t = p.chargeT, dip = ease(clamp(t / 0.08, 0, 1)), rise = ease(clamp((t - 0.1) / 0.17, 0, 1)), hang = ease(clamp((t - 0.25) / 0.4, 0, 1));
+        const bx = lerp(lerp(24, 19, dip), 13, rise) + Math.sin(rise * Math.PI) * 5 - hang * 2, by = lerp(lerp(-82, -58, dip), -154, rise) - hang * 6;
         setBall(bx, by);
-        o.handN = [bx - 5, by + BR - 1]; o.handF = [bx - 12, by + 1];
+        o.handN = [bx - 3, by + BR + 1]; o.handF = [bx - 6, by + 3]; if (rise > 0.45) o.elN = -1;                      // 슛하는 손은 공 밑, 다른 손은 옆에서 받침
+        o.wrN = -0.8 * rise; o.wrF = -0.3 * rise; o.outU = -0.36 * dip; o.outF = -0.55 * dip;     // 손목을 뒤로 젖혀 공을 얹음
         o.face = 'focus';
-        if (p.charging === 2) { o.hip += 4 + p.marker * 9; o.footN = [12, -2]; o.footF = [-10, -2]; o.lean = 0.05 - p.marker * 0.06; }
-        else { o.footN = [7, -5]; o.footF = [0, -2]; o.toeN = 0.9; o.toeF = 0.8; o.lean = -0.05; o.tilt = -0.03; } // 점프 슛: 두 다리를 모아 곧게 뻗고 발끝은 아래(실제 슛 폼)
+        if (p.charging === 2) { // 제자리 슛: 무릎을 깊이 굽혔다가 발끝까지 펴며 힘을 공에 싣기
+          const up2 = ease(clamp((p.marker - 0.4) / 0.4, 0, 1)); o.hip += 5 + 15 * dip * (1 - up2) - 6 * up2; o.legK = lerp(1, 1.2, up2); o.footN = [12, -2]; o.footF = [-9, -2]; o.toeN = o.toeF = 0.45 * up2; o.lean = lerp(0.1 * dip, -0.03, up2);
+        } else { // 점프 슛: 무릎을 당기며 뛰어 → 두 다리를 곧게 뻗고 발끝은 아래 → 꼭대기에서 종아리가 살짝 뒤로
+          const c = dip * (1 - rise); o.legK = lerp(1.2, 1, c);
+          o.footN = [lerp(8, 6, rise) - hang * 4, lerp(-30 * dip, 1, rise) - hang * 7]; o.footF = [lerp(-8, 0, rise) - hang * 13, lerp(-26 * dip, 1, rise) - hang * 15];
+          o.toeN = lerp(0.1, 0.95, rise); o.toeF = lerp(0.1, 0.95, rise); o.lean = lerp(0.3 * dip, -0.07, rise); o.tilt = lerp(0.1 * dip, -0.08, rise) - 0.04 * hang;
+        }
       }
       // ── 펌프 페이크: 공을 세트 포인트까지 번쩍 올렸다 내림 ──
       if (hasBall && p.act === 'fake') {
@@ -826,7 +833,7 @@ window.BB = window.BB || {};
         o.face = 'roar'; o.lean = k < 0.6 ? -0.16 : 0.14; o.tilt = k < 0.6 ? -0.1 : 0.08;
       }
       // 페이더웨이: 몸을 뒤로 젖히고 앞다리를 들어 공간을 만듦
-      if (hasBall && p.charging === 1 && p.fade) { o.lean = -0.26; o.tilt = -0.12; o.footN = [16, -14]; o.footF = [-8, -2]; o.toeN = 0.6; }
+      if (hasBall && p.charging === 1 && p.fade) { const k = ease(clamp(p.chargeT / 0.24, 0, 1)); o.lean = -0.27 * k; o.tilt = -0.12 * k; o.footN = [10 + 9 * k, -8 - 9 * k]; o.footF = [-6, -2 + k]; o.toeN = 0.6; o.toeF = 0.8; }
       // 더블 클러치: 머리 위의 공을 허리 아래로 끌어내렸다가 반대 손으로 다시 올림
       if (hasBall && p.act === 'clutch') {
         o.snap = true;
@@ -880,10 +887,15 @@ window.BB = window.BB || {};
         if (ballL) { o.handN = [ballL[0] + 5, ballL[1] + 4]; o.handF = [ballL[0] - 10, ballL[1] + 2]; }
       }
       // 슛 뒤 팔로스루: 슛한 팔을 쭉 뻗고 손목을 꺾은 채(구스넥) 잠깐 유지
-      if (!hasBall && A.relT < 0.7) {
-        const k = 1 - A.relT / 0.7;
-        o.handN = [lerp(o.handN[0], 30, k), lerp(o.handN[1], -162, k)];
-        o.handF = [lerp(o.handF[0], 14, k), lerp(o.handF[1], -138, k)];
+      //  ④ 팔을 끝까지 펴며 손목을 앞으로 꺾기(0.1초) → 받치던 손은 옆으로 떨어짐 → 꺾은 채 버티기 → 착지하며 내리기
+      if (!hasBall && A.relT < 1.02 && !BUSY[p.act] && !(p.dashT > 0)) {
+        const t = A.relT, kN = 1 - ease(clamp((t - (running ? 0.35 : 0.72)) / 0.3, 0, 1)), kF = 1 - ease(clamp((t - 0.1) / 0.45, 0, 1)), snapK = ease(clamp(t / 0.1, 0, 1));
+        if (!p.onGround) { o.handN = [16, -92]; o.handF = [2, -92]; } // (공중 기본 자세는 두 손을 든 리바운드 자세라, 내릴 때는 편하게 내린 팔로)
+        o.handN = [lerp(o.handN[0], lerp(16, 62, snapK), kN), lerp(o.handN[1], lerp(-158, -222, snapK), kN)];
+        o.handF = [lerp(o.handF[0], lerp(8, 20, snapK), kF), lerp(o.handF[1], lerp(-150, -118, snapK), kF)];
+        o.wrN = lerp(-0.8, 1.3, snapK) * kN; o.wrF = 0.15 * kF; o.outU = lerp(-0.36, -0.16, snapK) * kN; o.outF = lerp(-0.55, 0, snapK) * kN;
+        if (!p.onGround) { o.footN = [lerp(o.footN[0], 7, kN), lerp(o.footN[1], -1, kN)]; o.footF = [lerp(o.footF[0], -5, kN), lerp(o.footF[1], -2, kN)]; o.toeN = 0.85; o.toeF = 0.8; o.lean = lerp(o.lean, p.fade ? -0.2 : 0.03, kN); }
+        else if (!running) { const q = Math.exp(-A.landT * 6); o.hip += 20 * q; o.lean += 0.16 * q; o.legK = lerp(1.2, 1, q); o.footN = [14, -2]; o.footF = [-12, -2]; } // 두 발로 무릎을 굽히며 착지
         o.face = 'hope';
       }
       // 림에 매달리기
@@ -1077,7 +1089,7 @@ window.BB = window.BB || {};
       const armCol = ch.skin, armFar = ch.shade, hiCol = hexA('#ffffff', 0.2);
       // 손이 목보다 높으면 앞팔은 머리 뒤로 올라가고 손만 앞에 보인다(얼굴을 가리지 않게)
       const nearHigh = o.handN[1] < NECK - 16, farHigh = o.handF[1] < NECK - 16;
-      const an = ik(shN[0], shN[1], o.handN[0], o.handN[1], A1, A2, 1, 1.22);
+      const an = ik(shN[0], shN[1], o.handN[0], o.handN[1], A1, A2, o.elN || 1, 1.22);
       const af = ik(shF[0], shF[1], o.handF[0], o.handF[1], A1, A2, 1, 1.22);
       const R3 = !!ch.r3d, gear = (R3 && ch.gear) || {};
       const hand = (a, col, r) => {
@@ -1225,7 +1237,7 @@ window.BB = window.BB || {};
       const hipY = HIP + o.hip, shY = SHO + o.hip * 0.92, ang = o.lean + o.tilt * 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
       const up = (lx, ly) => { const vy = ly - hipY; return [lx * ca - vy * sa, lx * sa + vy * ca + hipY]; };
       const shN = up(7 * WK, shY), shF = up(-6 * WK, shY);
-      const an = ik(shN[0], shN[1], o.handN[0], o.handN[1], A1, A2, 1, 1.22), af = ik(shF[0], shF[1], o.handF[0], o.handF[1], A1, A2, 1, 1.22);
+      const an = ik(shN[0], shN[1], o.handN[0], o.handN[1], A1, A2, o.elN || 1, 1.22), af = ik(shF[0], shF[1], o.handF[0], o.handF[1], A1, A2, 1, 1.22);
       const ln = ik(5, hipY + 2, o.footN[0], o.footN[1] - 7, L1, L2, -1), lf = ik(-4, hipY + 2, o.footF[0], o.footF[1] - 7, L1, L2, -1);
       const nb = up(1, shY - 2), ha = o.lean * 0.5 + o.tilt, hc = [nb[0] + Math.cos(ha) * 1 - Math.sin(ha) * (HEADC - NECK), nb[1] + Math.sin(ha) * 1 + Math.cos(ha) * (HEADC - NECK)];
       const P = (a, i) => M([a[i], a[i + 1]]);
@@ -1672,7 +1684,7 @@ window.BB = window.BB || {};
             break;
           }
           case 'jump': A.sqV = 6; A.sq = 1.12; dust(sx(p.x), FLOOR, 4); break;
-          case 'land': A.sq = 0.82; A.sqV = 0; dust(sx(p.x), FLOOR + 4, 6); break;
+          case 'land': A.sq = 0.82; A.sqV = 0; A.landT = 0; dust(sx(p.x), FLOOR + 4, 6); break;
           case 'dash': dust(sx(p.x), FLOOR + 4, 14, -(p.facing || 1)); for (let k = 0; k < 6; k++) part({ type: 'line', x: sx(p.x) - (p.facing || 1) * (20 + k * 12), y: sy(p.y) - 20 - k * 22, vx: -(p.facing || 1) * 420, vy: 0, life: 0.22, size: 34 + Math.random() * 26, color: 'rgba(255,255,255,' }); break; // 대시 순간 바람 줄기
           case 'super': {
             const SF = SUPER_FX[e.kind] || SUPER_FX.meteor;
@@ -1784,7 +1796,7 @@ window.BB = window.BB || {};
         A.blink -= dt; if (A.blink < 0) A.blink = 2 + Math.random() * 2.5;
         // 스프링으로 찌그러짐 복원
         A.sqV += (1 - A.sq) * 260 * dt; A.sqV *= Math.pow(0.0005, dt); A.sq += A.sqV * dt;
-        A.relT += dt; A.stealT += dt; A.zapT += dt;
+        A.relT += dt; A.landT += dt; A.stealT += dt; A.zapT += dt;
         if (dt > 0) { A.hist.push([p.x, p.y]); if (A.hist.length > 8) A.hist.shift(); }
         if (p.act === 'thunder' && Math.random() < 0.5) sparks(sx(p.x), sy(p.y) - 60 - Math.random() * 60, 2, ['#bfe9ff', '#ffffff', '#5fc8ff'], 200);
         if (p.act === 'frozen' && Math.random() < 0.3) part({ type: 'snow', x: sx(p.x) + (Math.random() - 0.5) * 90, y: sy(p.y) - 180, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 30, life: 1.2, size: 3 + Math.random() * 3, color: '#ffffff' });
@@ -2126,7 +2138,7 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, joints(p, i, s, view.looks[i], o), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
+          const R3 = BB.R3D.renderPlayer(i, Object.assign(joints(p, i, s, view.looks[i], o), { outU: o.outU, outF: o.outF, wrN: o.wrN, wrF: o.wrF, legK: o.legK }), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
