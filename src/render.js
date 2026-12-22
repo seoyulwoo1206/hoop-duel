@@ -2177,7 +2177,7 @@ window.BB = window.BB || {};
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
       if (view.goals && view.goals.length && !view.replay) drawGoals(view.goals);
-      if (view.demo) drawDemoBars(view.demo);
+      if (view.demo) { if (view.demo.hold) { drawDemoCard(view.demo.hold, s); if (view.coach) drawCoach(s, view.coach); } drawDemoBars(view.demo); }
       // 득점 후 화면 전환(어두워졌다 밝아짐)
       let fade = 0;
       if (s.phase === 'scored' && !(s.clock <= 0 || s.overtime)) fade = clamp((s.phaseT - (C.scoreDelay - 0.3)) / 0.3, 0, 1);
@@ -2271,14 +2271,38 @@ window.BB = window.BB || {};
         g.globalAlpha = 1; kx += w + 6;
       }
     }
+    // 시범 설명 카드: 화면을 멈추고, 그 동작을 하는 선수만 밝게 + 반대편에 '몇 단계 · 무엇을 · 왜'
+    function wrapText(t, max) {
+      const out = []; let line = '';
+      for (const w of t.split(' ')) { const n = line ? line + ' ' + w : w; if (line && g.measureText(n).width > max) { out.push(line); line = w; } else line = n; }
+      if (line) out.push(line); return out;
+    }
+    function drawDemoCard(h, s) {
+      const p = s.players[h.who === 1 ? 1 : 0], px = sx(p.x), py = sy(p.y) - 85;
+      g.save(); // 스포트라이트
+      const sp = g.createRadialGradient(px, py, 105, px, py, 210); sp.addColorStop(0, 'rgba(5,3,20,0)'); sp.addColorStop(1, 'rgba(5,3,20,0.55)');
+      g.fillStyle = sp; g.fillRect(0, 30, W, H - 100);
+      const w = 450, x = px > W / 2 ? 36 : W - w - 36, col = h.k.length ? '#7dff8a' : h.post ? '#ffd23f' : '#7dd3ff';
+      g.font = `bold 19px ${FONT_UI}`; const lines = wrapText(h.why, w - 44), hh = 92 + lines.length * 28 + 14, y = H - 90 - hh;
+      g.fillStyle = 'rgba(10,10,34,0.94)'; rr(x, y, w, hh, 16); g.fill();
+      g.strokeStyle = col; g.lineWidth = 3; rr(x, y, w, hh, 16); g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = col; g.font = `bold 14px ${FONT_UI}`;
+      g.fillText(`${h.no} / ${h.of} · ${h.no === 1 ? '언제 써요?' : h.k.length ? '이렇게 눌러요' : '이렇게 돼요'}`, x + 22, y + 24);
+      g.fillStyle = '#ffffff'; g.font = `27px ${FONT}`; const tw = g.measureText(h.text).width;
+      if (tw > w - 44) g.font = `${Math.floor(27 * (w - 44) / tw)}px ${FONT}`;
+      g.fillText(h.text, x + 22, y + 58);
+      g.fillStyle = '#dfe4ff'; g.font = `bold 19px ${FONT_UI}`; lines.forEach((l, i) => g.fillText(l, x + 22, y + 100 + i * 28));
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 22, y + hh - 9, w - 44, 3); // 다음으로 넘어갈 때까지 남은 시간
+      g.fillStyle = col; g.fillRect(x + 22, y + hh - 9, (w - 44) * clamp(h.left, 0, 1), 3);
+      g.restore();
+    }
     function drawDemoBars(dm) {
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
       g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
       g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
-      g.fillText(dm.pass === 1 ? '시범 영상 1/2' : '슬로모션으로 다시 보기 2/2', 40, 16);
-      if (dm.slow) { g.fillStyle = '#ffd23f'; g.fillText('🐢 슬로모션', 290, 16); }
-      g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = `12px ${FONT_UI}`;
-      g.fillText('Enter·Space: 바로 시작   R: 처음부터   Esc: 목록', W - 150, 16);
+      g.fillText(dm.pass === 1 ? '시범 영상 1/2' : '슬로모션 설명 2/2', 40, 16);
+      if (dm.hold || dm.slow) { g.fillStyle = '#ffd23f'; g.fillText(dm.hold ? '⏸ 설명' : '🐢 슬로모션', 230, 16); }
       // 자막
       g.font = `28px ${FONT}`; const lw = g.measureText(dm.caption).width, room = W - 120;
       comicText(dm.caption, W / 2, H - 35, lw > room ? Math.max(14, 28 * room / lw) : 28, '#ffffff', dm.slow ? '#ffd23f' : '#7dd3ff', 0, 1);

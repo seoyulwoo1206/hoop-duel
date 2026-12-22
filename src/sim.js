@@ -255,13 +255,14 @@ window.BB = window.BB || {};
     const p = s.players[i], b = s.ball, hoop = targetHoop(p.team), rx = rimX(hoop);
     const hp = heldBallPos(s, p), dist = Math.abs(rx - p.x);
     const dir = Math.sign(rx - p.x) || towardTarget(p.team);
-    const make = rand(s) < underRimCap(p, Math.min(1, prob * p.stats.shot));
+    // [버그 수정 2026-12-22] 골대 밑 슛 제한(underRimCap)은 위로 똑바로 던지는 슛에만: 골밑으로 파고드는 레이업까지 15%로 막혀 있었음
+    const make = rand(s) < Math.min(1, prob * p.stats.shot);
     const offset = make ? (rand(s) - 0.5) * 0.08 : (rand(s) < 0.5 ? -(C.rimR + 0.08 + rand(s) * 0.15) : C.rimR + 0.15 + rand(s) * 0.3);
     const tx = rx + dir * offset;
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
     b.dunk = false; b.superShot = false; b.noScore = !make; b.sure = make; b.rimHits = 0; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
     b.x = hp.x; b.y = hp.y; b.vx = (tx - b.x) / T; b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
-    b.value = 2; b.lock[i] = Math.round(0.25 / C.dt); b.touchKind = kind;
+    b.value = 2; b.lock[i] = Math.round(0.25 / C.dt); b.touchKind = kind; b.relAt = s.tick;
     fgAtt(s, i, zoneOf(dist, false));
     p.charging = 0; p.dunk = false;
     s.lastShotInfo = { team: p.team, marker: 0, grade: kind, offset, dist, value: 2, prob, make, kind: kind === 'clutch' ? '더블 클러치' : '플로터' };
@@ -282,7 +283,7 @@ window.BB = window.BB || {};
     if (p.scopeT > 0) { p.greenHalf *= 1.7; p.scopeT = 0; p.scopeOn = true; }
     if (kind === 1 && handsOn(s, i)) { p.greenHalf *= C.guardGreenMul; emit(s, 'handsShot', { who: i }); }
     p.facing = Math.sign(rimX(targetHoop(p.team)) - p.x) || p.facing;
-    if (kind === 1) { p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.act = 'jump'; emit(s, 'jump', { who: i }); }
+    if (kind === 1) { p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.jumpAt = s.tick; p.act = 'jump'; emit(s, 'jump', { who: i }); }
     else { p.act = 'charge'; p.vx = 0; }
   }
 
@@ -588,7 +589,7 @@ window.BB = window.BB || {};
         p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; if (has(p, 'fake')) p.fakeBuff = Math.round(1.0 / dt); emit(s, 'fake', { who: i }); return;
       }
       if (!hasBall && upPress) {
-        p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.act = 'jump'; emit(s, 'jump', { who: i }); return;
+        p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.jumpAt = s.tick; p.act = 'jump'; emit(s, 'jump', { who: i }); return;
       }
       if (!hasBall && (pressed & BTN.ACT) && p.stealCD === 0) { tryStea(s, i); }
       if (dashDir && p.dashCD === 0 && p.act !== 'fake') {
@@ -824,7 +825,9 @@ window.BB = window.BB || {};
     if (b.state === 'flight' && !b.superShot && !b.dunk && b.flightT < (b.floater ? C.touchBlockWindow : C.blockWindow) && b.vy > 0 && s.phase === 'play') {
       const d = 1 - b.shooter, p = s.players[d];
       // 플로터·더블 클러치는 수비가 점프 꼭대기 근처(타이밍 좋게 뛴 경우)일 때만 막힌다
-      if (!p.onGround && (!b.floater || Math.abs(p.vy) < C.touchBlockVy) && ballInBox(b, handBox(p))) doBlock(s, d, false);
+      // [버그 수정 2026-12-22] 더블 클러치는 덩크에 속아 먼저 뛴 수비에게도 늘 막혔다 → 공을 놓는 순간에 맞춰 뛴 수비만 막을 수 있음
+      const timed = !b.floater || (b.touchKind === 'clutch' ? (p.jumpAt | 0) >= (b.relAt | 0) - C.clutchBlockLead : Math.abs(p.vy) < C.touchBlockVy);
+      if (!p.onGround && timed && ballInBox(b, handBox(p))) doBlock(s, d, false);
     }
   }
 

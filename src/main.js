@@ -129,7 +129,7 @@ window.BB = window.BB || {};
       names: [myName(), '연습 상대'] });
     if (!noDemo) startDemo();
   }
-  // ── 시범 영상: 모범 조작을 1번은 보통 속도, 2번째는 핵심 순간 슬로모션으로 보여 준 뒤 연습 시작 ──
+  // ── 시범 영상: 모범 조작을 1번은 보통 속도, 2번째는 단계마다 멈춰 설명 카드를 보여 주며 슬로모션으로 → 연습 시작 ──
   function startDemo() {
     const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
     if (!P) return; // 시범을 못 만들면 바로 연습
@@ -139,7 +139,7 @@ window.BB = window.BB || {};
   }
   function demoRewind() {
     const D = app.demo, x = BB.Train.demoState(D.P);
-    D.s = x.s; D.T = x.T; D.f = D.P.start; D.frac = 0; D.klog = newKeyLog(); D.prev = JSON.parse(JSON.stringify(D.s));
+    D.s = x.s; D.T = x.T; D.f = D.P.start; D.frac = 0; D.si = 0; D.hold = null; D.holdT = 0; app.view.paused = false; D.klog = newKeyLog(); D.prev = JSON.parse(JSON.stringify(D.s));
     R.reset();
   }
   // 누른 키 기록: 새로 누른 순간마다 한 칸씩 쌓고 1.5초(90틱) 뒤 사라짐(누르고 있는 키는 남음), 최대 5칸
@@ -156,17 +156,27 @@ window.BB = window.BB || {};
   function demoRestart() { if (!app.demo) return; app.demo.pass = 1; app.demo.outro = 0; demoRewind(); }
   function endDemo() {
     if (!app.demo) return;
-    app.demo = null; app.view.demo = null; app.view.coach = null; app.screen = 'match'; app.acc = 0; app.trainShown = '';
+    app.demo = null; app.view.demo = null; app.view.coach = null; app.view.paused = false; app.screen = 'match'; app.acc = 0; app.trainShown = '';
     R.reset(); BB.Input.clear();
+  }
+  // Space·클릭: 설명 중이면 다음으로, 1번째 재생 중이면 바로 슬로모션 설명으로
+  function demoSkip() {
+    const D = app.demo; if (!D || D.outro > 0) return;
+    if (D.hold) D.holdT = 0;
+    else if (D.pass === 1) { D.pass = 2; demoRewind(); }
   }
   function demoFrame(dt) {
     const D = app.demo, P = D.P;
-    if (D.outro > 0) { D.outro -= dt; if (D.outro <= 0) { endDemo(); return; } }
+    if (D.hold) { D.holdT -= dt; if (D.holdT <= 0) D.hold = null; }
+    if (D.hold) { /* 설명을 읽는 동안 화면을 멈춤 */ }
+    else if (D.outro > 0) { D.outro -= dt; if (D.outro <= 0) { endDemo(); return; } }
     else {
       const slow = D.pass === 2 && P.slow.some((f) => D.f >= f - 36 && D.f <= f + 30);
       D.slow = slow;
-      D.frac += dt * 60 * (slow ? 0.28 : 1);
+      D.frac += dt * 60 * (slow ? 0.25 : D.pass === 2 ? 0.7 : 1);
       while (D.frac >= 1) {
+        const st = D.pass === 2 && D.si < P.stops.length && P.stops[D.si].f <= D.f ? P.stops[D.si] : null;
+        if (st) { D.si++; D.hold = st; D.holdMax = D.holdT = 1.4 + (st.text.length + st.why.length) * 0.065; D.frac = 0; break; }
         D.frac -= 1;
         if (D.f >= P.end) { if (D.pass === 1) { D.pass = 2; demoRewind(); } else { D.outro = 1.4; D.frac = 0; } break; }
         D.prev = JSON.parse(JSON.stringify(D.s));
@@ -176,11 +186,13 @@ window.BB = window.BB || {};
         D.f++;
       }
     }
-    let cap = '잘 보세요!';
+    let cap = D.pass === 1 ? '먼저 한 번 잘 보세요!' : '이번엔 천천히!';
     for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
     const pk = keyLogView(D.klog, D.f).filter((p) => p.held || p.age < 0.35);
     app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true } : null;
-    app.view.demo = { pass: D.pass, slow: !!D.slow, caption: cap, presses: null, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
+    app.view.paused = !!D.hold;
+    if (D.hold) app.view.coach = D.hold.k.length ? { k: D.hold.k, t: D.hold.act || '', now: true, demo: true } : null;
+    app.view.demo = { hold: D.hold ? Object.assign({ no: D.si, of: P.stops.length, left: D.holdT / D.holdMax }, D.hold) : null, pass: D.pass, slow: !!D.slow, caption: D.hold ? D.hold.text : cap, presses: null, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), CATS = BB.Train.CATS, cat = app.trainCat || 'basic', CT = CATS.find((c) => c.id === cat) || CATS[0];
@@ -199,7 +211,7 @@ window.BB = window.BB || {};
     if (key === app.trainShown) return; app.trainShown = key;
     $('thName').textContent = T.L.icon + ' ' + T.L.name;
     $('thHow').textContent = T.L.how;
-    if (app.demo) { $('thProg').textContent = '▶ 시범 영상 → 슬로모션 → 연습 시작'; const m = $('thMsg'); m.textContent = 'Enter·Space: 바로 시작 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
+    if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
     const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0);
@@ -520,7 +532,7 @@ window.BB = window.BB || {};
     if (e.code === 'KeyM') { BB.Audio.toggle(); $('btnSound').classList.toggle('off', BB.Audio.muted); }
     if (e.code === 'Enter' && app.screen === 'result' && app.mode !== 'online') { if (app.mode === 'career' && app.nextPlay) goNextPlay(); else resultAgain(); }
     if (BB.Patch && BB.Patch.isOpen()) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { BB.Patch.hide(); e.preventDefault(); } return; }
-    if (app.screen === 'demo') { if (e.code === 'Enter' || e.code === 'Space') { endDemo(); e.preventDefault(); } else if (e.code === 'KeyR') demoRestart(); else if (e.code === 'Escape') go('train'); return; }
+    if (app.screen === 'demo') { if (e.code === 'Space') { if (!e.repeat) demoSkip(); e.preventDefault(); } else if (e.code === 'Enter') { endDemo(); e.preventDefault(); } else if (e.code === 'KeyR') demoRestart(); else if (e.code === 'Escape') go('train'); return; }
     if (app.screen === 'match' && app.mode === 'train' && e.code === 'KeyR' && !app.paused) startDemo();
     if (app.screen === 'trainEnd') { if (e.code === 'Enter') trainNext(); else if (e.code === 'Escape') go('train'); }
   });

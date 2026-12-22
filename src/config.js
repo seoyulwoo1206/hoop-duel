@@ -120,6 +120,7 @@ BB.CONFIG = {
   // [사용자 요청 2026-12-21] 수비 손 들기(↓): 앞(골대 쪽) 이 거리 안 공격수는 X슛 불가·점프슛 초록 ×guardGreenMul, 손 든 동안 이동 ×guardSpeedMul
   guardRange: 1.5, guardGreenMul: 0.6, guardSpeedMul: 0.7,
   underRimDist: 0.35, underRimProb: 0.15, // 림 바로 밑에서 던진 슛(위로 똑바로) 최대 성공률. 백보드 뒤는 0
+  clutchBlockLead: 4, // 더블 클러치: 공을 놓기 이만큼(틱) 전부터 뛴 수비만 블록 가능(그보다 먼저 뛴 수비는 덩크에 속은 것)
   touchBlockWindow: 0.6, touchBlockVy: 1.6, // 플로터·더블 클러치: 올라가는 동안 이 시간 안 + 수비가 점프 꼭대기 근처(|세로 속도| < touchBlockVy)일 때만 블록
 
   // ── 스틸 ──────────────────────────────────────────────

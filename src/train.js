@@ -12,7 +12,7 @@ window.BB = window.BB || {};
   const LESSONS = [
     { id: 'dash', cat: 'basic', icon: '💨', name: '대시', goal: 3,
       how: '같은 방향키를 빠르게 두 번(← ← 또는 → →), 또는 Shift + 방향키',
-      tip: '대시는 1.1초마다 한 번. 대시 중에는 스틸을 당하지 않아요.',
+      tip: '대시는 1.4초마다 한 번. 대시 중에는 스틸을 당하지 않아요.',
       bot: 'away', place: (s) => setPos(s, 4.0, 1, 0),
       count: (e, s, T) => e.type === 'dash' && e.who === 0 },
     { id: 'shot', cat: 'shot', icon: '🎯', name: '점프슛 초록 타이밍', goal: 3,
@@ -61,6 +61,13 @@ window.BB = window.BB || {};
       bot: 'shooter', place: (s) => { setPos(s, 5.6, 1, 1); s.players[1].x = 6.2; s.players[1].facing = -1; },
       count: (e) => e.type === 'block' && e.who === 0,
       fail: (e) => e.type === 'shot' && e.who === 1 ? '놓쳤어요. 상대가 뛰는 순간 같이 뛰기' : null },
+    // [사용자 요청 2026-12-22] 손 들기 레슨: 상대가 X슛 → ↑ 점프슛을 번갈아 노림
+    { id: 'hands', cat: 'basic', icon: '🙌', name: '손 들기 (슛 방해)', goal: 3,
+      how: '공을 든 상대 앞(1.5m 안)에 붙어서 ↓를 꾹 누르고 있기',
+      tip: '손을 들면 앞의 상대는 X 제자리슛을 못 쏘고, 점프슛도 초록 칸이 40% 좁아져요. 뛰는 게 아니라서 페이크에 속지 않아요. 상대가 뛰면 ↓를 놓고 ↑로 블록!',
+      bot: 'xshooter', place: (s) => { setPos(s, 4.0, 1, 1); s.players[1].x = 6.2; s.players[1].facing = -1; },
+      count: (e) => (e.type === 'handsNoX' || e.type === 'handsShot') && e.who === 1,
+      fail: (e, s, T) => T.resetAt >= 0 ? null : e.type === 'shot' && e.who === 1 ? (s.players[0].hands ? '너무 멀어요! 상대 바로 앞까지 붙기' : '손을 안 들었어요. 붙어서 ↓를 꾹!') : e.type === 'jump' && e.who === 0 ? '↑는 블록 점프예요. ↓를 꾹 누르세요' : null },
     { id: 'item', cat: 'basic', icon: '🎒', name: '아이템', goal: 2,
       how: '이름표 옆 작은 원이 다 차서 초록으로 깜빡이면 C',
       tip: '아이템은 경기 중 한 번 쓰고 다시 충전하는 기술이에요. 빠른 경기에서 고른 아이템으로 연습해요(없으면 로켓 운동화).',
@@ -98,7 +105,7 @@ window.BB = window.BB || {};
       fail: (e) => e.type === 'shot' && e.who === 0 ? (!e.fade ? '←를 누른 채 ↑를 눌러야 페이더웨이예요' : e.grade !== 'perfect' ? '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요') : null) : null },
     { id: 'floater', cat: 'shot', icon: '🪶', name: '플로터', goal: 2,
       how: '골대 쪽으로 달리다가(→) 림에서 1.4~3.4m에서 X → 공을 높이 띄워 넘기기',
-      tip: '골밑에 큰 수비가 버티고 있을 때 좋아요. 블록할 수 없고, 가까울수록 잘 들어가요(약 48~64%).',
+      tip: '골밑에 큰 수비가 버티고 있을 때 좋아요. 가까울수록 잘 들어가고(약 48~64%), 수비가 타이밍을 딱 맞춰 뛰면 막힐 수 있어요.',
       bot: 'rimguard', spot: () => RIM_ME() - 0.7, place: (s) => { setPos(s, RIM_ME() - 6.0, 1, 0); s.players[1].x = RIM_ME() - 0.7; s.players[1].facing = -1; },
       count: (e) => e.type === 'score' && e.team === 0 && e.touch === 'floater',
       fail: (e) => e.type === 'block' && e.who === 1 ? '막혔어요! 덩크 대신 조금 앞에서 X' : e.type === 'shot' && e.who === 0 && e.touch === 'floater' ? null : e.type === 'shot' && e.who === 0 ? '달리면서 X를 눌러야 플로터예요' : null },
@@ -118,13 +125,13 @@ window.BB = window.BB || {};
   ];
   // 목록 화면의 묶음: 기본기 / 슛 교실 / 마무리 기술
   const CATS = [
-    { id: 'basic', icon: '🎓', name: '기본기', desc: '대시·덩크·페이크·드리블·수비·아이템·특수기' },
+    { id: 'basic', icon: '🎓', name: '기본기', desc: '대시·덩크·페이크·드리블·스틸·블록·손 들기·아이템·특수기' },
     { id: 'shot', icon: '🎯', name: '슛 교실', desc: '초록 타이밍부터 제자리 슛·3점·뱅크슛·페이더웨이·플로터까지' },
     { id: 'move', icon: '✨', name: '마무리 기술', desc: '셀프 앨리웁·더블 클러치·유로 스텝' },
   ];
 
   function setPos(s, x, facing, holder) {
-    const calm = { y: 0, vx: 0, vy: 0, onGround: true, act: 'idle', actT: 0, charging: 0, dunk: false, dashT: 0, evadeT: 0, xoverT: 0, xoverCD: 0, fakeBuff: 0 };
+    const calm = { y: 0, vx: 0, vy: 0, onGround: true, act: 'idle', actT: 0, charging: 0, dunk: false, dashT: 0, evadeT: 0, xoverT: 0, xoverCD: 0, fakeBuff: 0, hands: false, handsCD: 0 };
     Object.assign(s.players[0], calm, { x, facing });
     Object.assign(s.players[1], calm, { x: 1.0, facing: 1 });
     const b = s.ball;
@@ -182,7 +189,7 @@ window.BB = window.BB || {};
     // 상대는 공을 줍지 않음(연습 상대가 공을 가져가는 레슨 제외)
     if (L.bot === 'away' || L.bot === 'biter' || L.bot === 'shadow' || L.bot === 'reacher' || L.bot === 'wall' || L.bot === 'rimguard') b.lock[1] = Math.max(b.lock[1], 5);
   }
-  function needsReplace(L) { return L.cat !== 'basic' || L.id === 'item' || L.id === 'shot' || L.id === 'dunk' || L.id === 'fake' || L.id === 'block' || L.id === 'steal' || L.id === 'xover' || L.id === 'evade'; }
+  function needsReplace(L) { return L.cat !== 'basic' || L.id === 'item' || L.id === 'shot' || L.id === 'dunk' || L.id === 'fake' || L.id === 'block' || L.id === 'hands' || L.id === 'steal' || L.id === 'xover' || L.id === 'evade'; }
 
   function finish(T) {
     const d = load(), first = !d[T.L.id];
@@ -235,6 +242,13 @@ window.BB = window.BB || {};
         if (cyc > 72) btn = toward(p, home + (((T.botT / 108) | 0) % 2 ? 0.5 : -0.5), 0.05);
         break;
       }
+      case 'xshooter': {
+        // 공을 들고 기다렸다가 슛: 홀수 번째는 X 제자리슛, 짝수 번째는 ↑ 점프슛
+        if (b.holder !== 1) break;
+        if (T.botPhase === 0) { if (T.botT > 130) { T.botPhase = 1; T.botT = 0; T.botKey = T.n % 2 ? B.UP : B.ACT; } }
+        else if (T.botPhase === 1) { btn = T.botKey; if (T.botT > 26) { T.botPhase = 0; T.botT = 60; btn = 0; } }
+        break;
+      }
       case 'shooter': {
         // 공을 들고 1.4~2.2초 기다렸다가 점프슛(↑를 0.45초 누름). 너무 멀면 조금 다가옴
         if (b.holder !== 1) break;
@@ -246,33 +260,84 @@ window.BB = window.BB || {};
     }
     // 같은 버튼을 누르고 있으면 다시 눌러야 하는 동작(↑·X)은 한 번 떼기
     const edge = B.UP | B.ACT;
-    if ((btn & edge) && (T.prev & edge & btn) && L.bot !== 'shooter') btn &= ~edge;
+    if ((btn & edge) && (T.prev & edge & btn) && L.bot !== 'shooter' && L.bot !== 'xshooter') btn &= ~edge;
     T.prev = btn;
     return btn;
   }
 
   // ── 시범(레슨 시작 전 영상) ──
   // 레슨 장면을 그대로 두고 '모범 조작'으로 성공할 때까지 미리 계산해 둔 뒤, 그 입력을 다시 재생한다.
-  // 1번째는 보통 속도, 2번째는 핵심 순간을 슬로모션으로. 자막은 이벤트가 나올 때마다 바뀐다
+  // 1번째는 보통 속도, 2번째는 핵심 순간마다 슬로모션 + 멈춤 설명. 자막은 이벤트가 나올 때마다 바뀐다
+  // 단계: [이벤트(또는 상태 조건 함수), 누구(-1=아무나), 자막, { k: 누르는 키, act: 어떻게, why: 자세한 설명, post: 동작이 일어난 '뒤'에 멈춤 }]
+  //  'start'는 장면 시작(언제 쓰는 기술인지). [사용자 요청 2026-12-22] "스킬 설명을 더 잘, 슬로모션으로"
+  //  → 2번째 재생에서는 단계마다 화면을 멈추고 '무슨 키를·언제·왜'를 카드로 보여 준다(prepareDemo의 stops)
+  const pct = (v) => Math.round(v * 100) + '%';
+  const rimD = (s) => BB.Sim.rimX(1) - s.players[0].x;
+  const GREEN = { act: '초록에서 떼기', why: '막대가 초록 칸에 들어온 바로 지금 손을 떼요. 살짝 빠르거나 늦으면 노랑, 많이 벗어나면 빨강이라 잘 안 들어가요.' };
   const STEPS = {
-    dash: [['dash', 0, '→ → 같은 방향키를 빠르게 두 번! 쭉 미끄러져요']],
-    shot: [['jump', 0, '↑를 꾹 누르면 뛰어오르며 게이지가 차요'], ['shot', 0, '막대가 초록 칸에 왔을 때 손을 떼요 → 퍼펙트!']],
-    dunk: [['jump', 0, '골대 가까이까지 달려가서 ↑'], ['slam', 0, '쾅! 덩크']],
-    fake: [['fake', 0, '↓ 슛하는 척(펌프 페이크)'], ['jump', 1, '수비가 속아서 떴어요!'], ['jump', 0, '수비가 떠 있는 동안 ↑ 진짜 슛']],
-    xover: [['crossover', 0, '수비를 달고 달리다가 반대 방향키로 꺾기!'], ['broke', 1, '같이 뛰던 수비가 휘청!']],
-    evade: [['crossover', 0, '손이 오기 직전에 방향을 꺾어요(대시도 OK)'], ['ankle', -1, '헛손질한 수비가 휘청!']],
-    steal: [['reach', 0, '공이 있는 쪽 정면에서 X'], ['steal', 0, '스틸 성공!']],
-    block: [['jump', 1, '상대가 슛하려고 뛰는 순간…'], ['jump', 0, '같이 ↑ 점프!'], ['block', 0, '블록!']],
-    item: [['item', 0, '원이 초록이면 C! 효과는 아이템마다 달라요']],
-    super: [['super', 0, '게이지가 가득 차면 Z!']],
-    set: [['shot', 0, '뛰지 않고 X를 꾹 → 초록에서 떼기']],
-    three: [['jump', 0, '3점 라인 밖에서 ↑ 꾹'], ['shot', 0, '초록에서 떼면 3점!']],
-    bank: [['jump', 0, '↑ 꾹 눌러 점프슛'], ['shot', 0, '떼는 순간 ↓ → 백보드 조준'], ['bank', -1, '백보드 맞고 쏙!']],
-    fade: [['fadeaway', 0, '← 누른 채 ↑ → 뒤로 물러나며 점프'], ['shot', 0, '초록에서 떼기 — 수비 손이 안 닿아요']],
-    floater: [['shot', 0, '달리면서 X → 공을 높이 띄워요'], ['jump', 1, '수비가 뛰어도 공은 손 위로']],
-    clutch: [['jump', 0, '↑ 덩크하러 점프'], ['clutch', 0, '올라가자마자 ↓ 공을 허리로 내렸다가'], ['jump', 1, '수비는 덩크를 막으러 허공에 점프!'], ['shot', 0, '반대 손 레이업!']],
-    euro: [['dash', 0, '골대 쪽으로 대시'], ['euro', 0, '대시 중 ↓ → 유로 스텝!'], ['jump', 0, '비켜 간 뒤 마무리']],
-    oop: [['dash', 0, '공을 들고 골대 쪽으로 대시'], ['oopToss', 0, '대시 중 ↑ — 공을 림 위로 띄우고'], ['alley', 0, '공중에서 잡아 앨리웁!']],
+    dash: [['start', -1, '빨리 달려 수비를 제치고 싶을 때', { why: '한순간 쭉 미끄러지듯 달리는 기술이에요. 대시하는 동안에는 공을 뺏기지 않아요.' }],
+      ['dash', 0, '→ → 빠르게 두 번!', { k: ['→', '→'], act: '빠르게 두 번', why: '첫 번째를 누르고 바로 떼었다가 한 번 더! Shift를 누른 채 방향키를 눌러도 똑같아요.' }],
+      ['dash', 0, '쭉 미끄러져요', { post: 9, why: '한 번 쓰면 ' + C.dashCooldown + '초 뒤에 다시 쓸 수 있어요.' }]],
+    shot: [['start', -1, '모든 슛의 기본, 초록 타이밍', { why: '슛은 ↑를 누르고 있다가 떼는 순간이 전부예요. 머리 옆 게이지를 보세요.' }],
+      ['jump', 0, '↑를 꾹 누르기', { k: ['↑'], act: '꾹 누르고 있기', why: '누르는 동안 뛰어오르면서 게이지의 막대가 움직여요. 아직 떼면 안 돼요!' }],
+      ['shot', 0, '초록 칸에서 손 떼기!', Object.assign({ k: ['↑'] }, GREEN)],
+      ['score', -1, '퍼펙트! 쏙', { post: 3, why: '골대에서 멀수록 초록 칸이 좁아지고, 수비가 붙으면 덜 들어가요.' }]],
+    dunk: [['start', -1, '골밑이 비었을 때', { why: '가장 확실한 득점이에요. 골대 바로 앞까지 달려가는 게 먼저예요.' }],
+      ['jump', 0, '골대 앞에서 ↑', { k: ['↑'], act: '누르고 있기', why: '림에서 ' + C.dunkRange + 'm 안이면 ↑가 점프슛 대신 덩크가 돼요. 더 멀면 그냥 점프슛이 나가요.' }],
+      ['slam', 0, '쾅! 덩크', { post: 2, why: '게이지는 신경 쓰지 않아도 돼요. 대신 수비가 같이 뛰면 막힐 수 있어요.' }]],
+    fake: [['start', -1, '수비가 앞에서 블록을 노릴 때', { why: '슛하는 척만 해서 수비를 먼저 뛰게 만드는 기술이에요.' }],
+      ['fake', 0, '↓ 슛하는 척', { k: ['↓'], act: '짧게 한 번', why: '제자리에서 ↓를 톡! 공을 들어 올리는 시늉만 하고 실제로는 뛰지 않아요.' }],
+      ['jump', 1, '수비가 속아서 떴어요!', { post: 6, why: '공중에 뜬 수비는 내려올 때까지 아무것도 못 해요. 수비가 안 뛰면 쏘지 말고 다시 페이크!' }],
+      ['jump', 0, '이때 ↑ 진짜 슛', { k: ['↑'], act: '꾹 누르기', why: '수비가 내려오는 중이라 손이 안 닿아요. 이제 평소처럼 초록에서 떼면 돼요.' }]],
+    xover: [['start', -1, '수비가 끈질기게 따라올 때', { why: '수비를 한쪽으로 뛰게 만든 다음, 반대로 꺾어서 떼어 내는 드리블이에요.' }],
+      ['crossover', 0, '반대 방향키로 확 꺾기!', { k: ['→'], act: '달리던 반대쪽', why: '수비가 나와 같은 쪽으로 뛰고 있는 지금! 수비가 멈춰 있을 때 꺾으면 안 속아요.' }],
+      ['broke', 1, '수비가 휘청!', { post: 5, why: pct(C.ankleBreakChance) + ' 확률로 수비가 주저앉을 뻔해요. 이 틈에 골대로 달리거나 슛하세요.' }]],
+    evade: [['start', -1, '수비가 공을 뺏으려고 붙었을 때', { why: '가만히 있으면 뺏겨요. 손이 오는 순간 몸을 움직여 피하는 연습이에요.' }],
+      ['crossover', 0, '손이 오기 직전에 꺾기', { k: ['←'], act: '반대 방향키', why: '꺾는 짧은 순간에는 공을 뺏을 수 없어요. 대시로 빠져나가도 똑같이 피해져요.' }],
+      ['ankle', -1, '헛손질한 수비가 휘청!', { post: 5, why: '손을 헛뻗은 수비는 잠깐 못 움직여요. 바로 공격하세요!' }]],
+    steal: [['start', -1, '상대가 공을 들고 서 있을 때', { why: '상대 앞에 바짝 붙어서 공을 쳐내는 수비예요.' }],
+      ['steal', 0, '공 있는 쪽 정면에서 X', { k: ['X'], act: '짧게 한 번', why: '상대가 멈춰 있는 지금! 상대가 대시하거나 방향을 꺾는 순간에 누르면 헛손질하고 내가 휘청해요.' }],
+      ['steal', 0, '스틸 성공!', { post: 5, why: '실패하면 잠깐 손을 못 뻗으니, 마구 누르지 말고 멈춘 순간을 기다리세요.' }]],
+    block: [['start', -1, '상대가 눈앞에서 슛하려 할 때', { why: '상대와 거의 같은 때에 뛰어서 공을 쳐내는 수비예요. 바로 앞에 붙어 있어야 해요.' }],
+      ['jump', 1, '상대가 뛰는 순간을 보기', { post: 0, why: '상대 발이 땅에서 떨어지는 게 신호예요. 그 전에 뛰면 페이크에 속아요.' }],
+      ['jump', 0, '바로 따라서 ↑', { k: ['↑'], act: '바로 한 번', why: '지금 뛰어야 공이 손을 떠날 때 내 손도 가장 높이 있어요.' }],
+      ['block', 0, '블록!', { post: 2, why: '플로터와 더블 클러치도 같은 방법으로 막을 수 있지만, 타이밍이 더 빠듯해요.' }]],
+    hands: [['start', -1, '상대가 앞에서 슛을 노릴 때', { why: '뛰지 않고 손만 들어서 슛을 어렵게 만드는 수비예요. 페이크에 속을 걱정이 없어요.' }],
+      [(s) => s.players[0].vx > 0.3, 0, '상대 앞으로 다가가기', { k: ['→'], act: '걸어가기', why: '상대와 내 골대 사이에 서서 ' + C.guardRange + 'm 안까지 붙어요. 멀면 손을 들어도 소용없어요.' }],
+      [(s) => !!s.players[0].hands, 0, '↓ 꾹 눌러 손 들기', { k: ['↓'], act: '꾹 누르고 있기', why: '누르고 있는 동안만 손을 들어요. 손 든 채로 ←→로 따라갈 수 있지만 조금 느려져요.' }],
+      ['handsNoX', 1, 'X슛이 막혔어요!', { post: 3, why: '상대는 X 제자리슛을 아예 못 쏴요. ↑ 점프슛은 쏠 수 있지만 초록 칸이 ' + pct(1 - C.guardGreenMul) + ' 좁아져요.' }]],
+    item: [['start', -1, '이름표 옆 작은 원이 다 찼을 때', { why: '아이템은 시간이 지나면 충전돼요. 지고 있으면 더 빨리 차요.' }],
+      ['item', 0, '초록으로 깜빡이면 C', { k: ['C'], act: '한 번', why: '효과는 아이템마다 달라요. 지금 든 아이템 설명은 연습 화면 위쪽에 나와요.' }]],
+    super: [['start', -1, '특수기 게이지가 가득 찼을 때', { why: '득점·블록·스틸을 할 때마다 게이지가 차요.' }],
+      ['super', 0, '가득 차면 Z!', { k: ['Z'], act: '한 번', why: '공중에서도 쓸 수 있어요. 공을 들고 쓰는 특수기와 공이 없을 때 쓰는 특수기가 있어요.' }]],
+    set: [['start', -1, '수비가 멀리 있을 때', { why: '뛰지 않고 제자리에서 쏘는 슛이에요. 손 든 수비 앞에서는 쏠 수 없어요.' }],
+      [(s) => s.players[0].charging === 2, 0, 'X를 꾹 누르기', { k: ['X'], act: '꾹 누르고 있기', why: '무릎을 굽히며 게이지가 차요. 쏘는 동안에는 움직일 수 없어서 스틸에 약해요.' }],
+      ['shot', 0, '초록에서 손 떼기!', Object.assign({ k: ['X'] }, GREEN)]],
+    three: [['start', -1, '3점 라인 밖에서 비었을 때', { why: '바닥에 그어진 선 밖에서 뛰어야 3점이에요. 선을 밟을 만큼 가까우면 2점이에요.' }],
+      ['jump', 0, '선 밖에서 ↑ 꾹', { k: ['↑'], act: '꾹 누르고 있기', why: '멀어서 초록 칸이 더 좁아요. 막대가 오는 걸 미리 보고 준비하세요.' }],
+      ['shot', 0, '초록에서 떼면 3점!', Object.assign({ k: ['↑'] }, GREEN)]],
+    bank: [['start', -1, '타이밍에 자신이 없을 때', { why: '백보드를 맞혀 넣는 슛이에요. 초록을 살짝 벗어나도 더 잘 들어가요(+' + pct(C.bankAimBonus) + '). 림에서 ' + C.bankMin + '~' + C.bankMax + 'm에서만 돼요.' }],
+      ['jump', 0, '↑ 꾹 눌러 점프슛', { k: ['↑'], act: '꾹 누르고 있기', why: '여기까지는 보통 점프슛과 똑같아요.' }],
+      ['shot', 0, '↓를 누른 채 ↑ 떼기', { k: ['↓'], act: '누른 채 ↑ 떼기', why: '↑를 떼기 조금 전에 ↓를 미리 눌러 두세요. 떼는 순간 ↓가 눌려 있으면 백보드를 노려요.' }],
+      ['bank', -1, '백보드 맞고 쏙!', { post: 2, why: '백보드에 맞은 공이 림으로 꺾여 들어가요.' }]],
+    fade: [['start', -1, '수비가 바짝 붙었을 때', { why: '뒤로 물러나며 쏴서 수비 손을 피하는 슛이에요. 수비 견제를 받지 않아요.' }],
+      ['fadeaway', 0, '← 누른 채 ↑', { k: ['←', '↑'], act: '←를 먼저', why: '골대 반대쪽 방향키를 먼저 누르고, 그대로 둔 채 ↑를 꾹 눌러요. 순서가 중요해요.' }],
+      ['shot', 0, '초록에서 떼기', { k: ['↑'], act: '초록에서 떼기', why: '몸이 뒤로 빠지는 중이라 초록 칸이 조금 좁아요. 막대가 초록에 온 지금 떼요.' }]],
+    floater: [['start', -1, '골밑에 수비가 버티고 있을 때', { why: '덩크하러 들어가면 막힐 것 같을 때, 그 앞에서 공을 높이 띄워 수비 위로 넘겨요.' }],
+      ['shot', 0, '달리면서 X!', { k: ['→', 'X'], act: '→ 누른 채 X', why: '달리는 중이어야 하고, 림에서 ' + C.dunkRange + '~' + C.floaterMax + 'm 사이여야 해요. 멈춰서 누르면 제자리 슛이 돼요. 게이지는 없어요.' }],
+      ['shot', 0, '공이 수비 손 위로', { post: 16, why: '가까울수록 잘 들어가요(' + pct(C.floaterProbFar) + '~' + pct(C.floaterProbNear) + '). 수비가 타이밍을 딱 맞춰 뛰면 막힐 수 있어요.' }]],
+    clutch: [['start', -1, '덩크를 막으려고 수비가 뛸 때', { why: '공중에서 공을 내렸다가 반대 손으로 올려놓아, 뛰어오른 수비를 피하는 기술이에요.' }],
+      ['jump', 0, '↑ 덩크하러 점프', { k: ['↑'], act: '누르고 있기', why: '먼저 진짜 덩크처럼 골밑에서 뛰어요. 그래야 수비가 막으러 따라 뛰어요.' }],
+      ['clutch', 0, '올라가자마자 ↓', { k: ['↓'], act: '바로 한 번', why: '발이 뜨고 나서 바로! 늦으면 덩크하다가 막혀요. 공을 허리까지 끌어내려요.' }],
+      ['shot', 0, '반대 손 레이업!', { post: 3, why: '여기서부터는 자동이에요. 약 ' + pct(C.clutchProb) + ' 들어가요.' }]],
+    euro: [['start', -1, '골대로 가는 길을 수비가 막을 때', { why: '대시하다가 옆으로 두 걸음 디뎌 앞의 수비를 비켜 가는 기술이에요.' }],
+      ['dash', 0, '골대 쪽으로 대시', { k: ['→', '→'], act: '빠르게 두 번', why: '유로 스텝은 대시 중에만 나와요. 먼저 골대 쪽으로 대시하세요.' }],
+      ['euro', 0, '대시 중에 ↓', { k: ['↓'], act: '바로 한 번', why: '수비 바로 앞에 왔을 때 눌러요. 수비가 휘청할 수 있고, ' + C.euroBuff + '초 동안 슛 견제도 받지 않아요.' }],
+      ['jump', 0, '바로 마무리', { k: ['↑'], act: '골밑에서', why: '수비를 지나쳤으면 망설이지 말고 덩크! 조금 멀면 슛이나 플로터도 좋아요.' }]],
+    oop: [['start', -1, '골대로 가는 길이 비었을 때', { why: '내가 띄운 공을 내가 공중에서 잡아 꽂는 화려한 덩크예요.' }],
+      ['dash', 0, '골대 쪽으로 대시', { k: ['→', '→'], act: '빠르게 두 번', why: '공을 든 채 골대 쪽으로 대시해요.' }],
+      ['oopToss', 0, '대시 중에 ↑', { k: ['↑'], act: '한 번', why: '림에서 ' + C.dunkRange + '~' + C.oopMax + 'm일 때 눌러요. 공이 림 위로 뜨고 나도 뛰어올라요.' }],
+      ['alley', 0, '공중에서 잡아 앨리웁!', { post: 2, why: '잡는 건 자동이에요. 공이 떠 있는 동안 수비가 같이 뛰면 막히니 비었을 때 쓰세요.' }]],
   };
   function demoInput(D, s, T) {
     const me = s.players[0], bot = s.players[1], hasBall = s.ball.holder === 0, k = ++D.k;
@@ -311,6 +376,7 @@ window.BB = window.BB || {};
       case 'evade': { if (since < 15) return 0; const c = T.botT % 50; return c >= 44 && c < 50 ? B.L : B.R; }
       case 'steal': { const tx = bot.x - 0.62; if (Math.abs(me.x - tx) > 0.12) return me.x < tx ? B.R : B.L; return bot.onGround && Math.abs(bot.vx) < 0.2 && !bot.xoverT && me.stealCD === 0 && k % 6 === 0 ? B.ACT : 0; }
       case 'block': { const tx = bot.x - 0.62; if (bot.onGround && Math.abs(me.x - tx) > 0.1) return me.x < tx ? B.R : B.L; return !bot.onGround && bot.vy > 5.0 && me.onGround ? B.UP : 0; }
+      case 'hands': { if (since < 30) return 0; return bot.x - me.x > 0.95 ? B.R : B.DOWN; }
       case 'super': return since > 35 ? B.SUP : 0;
       case 'item': return since > 35 && since < 40 ? B.ITEM : 0;
     }
@@ -320,27 +386,37 @@ window.BB = window.BB || {};
   function prepareDemo(id, init) {
     const s = JSON.parse(init), T = begin(id, s, true), D = { k: 0 }, inputs = [], marks = [];
     const steps = STEPS[T.L.id] || [];
-    let key = -1, seg = 0, lastPlaced = T.placedAt;
+    let key = -1, seg = 0, lastPlaced = T.placedAt; const on = steps.map(() => false);
     for (let f = 0; f < 60 * 40 && (key < 0 || f < key + 75); f++) {
       const ins = [demoInput(D, s, T), bot(T, s)];
       inputs.push(ins);
       BB.Sim.step(s, ins);
       for (const e of s.events) {
-        for (const st of steps) if (e.type === st[0] && (st[1] < 0 || (e.who != null ? e.who : e.by) === st[1])) marks.push({ f, text: st[2] });
+        steps.forEach((st, i) => { if (e.type === st[0] && (st[1] < 0 || (e.who != null ? e.who : e.by) === st[1])) marks.push({ f, text: st[2], i }); });
       }
+      steps.forEach((st, i) => { if (typeof st[0] !== 'function') return; const v = !!st[0](s); if (v && !on[i]) marks.push({ f, text: st[2], i }); on[i] = v; });
       const was = T.done;
       update(T, s);
       if (!was && T.done) key = f;
       if (T.placedAt !== lastPlaced) { lastPlaced = T.placedAt; if (key < 0) seg = f + 1; }
     }
     if (key < 0) return null;
-    const start = Math.max(seg, key - 300), end = Math.min(inputs.length, key + 75);
+    const start = Math.max(seg, key - 180), end = Math.min(inputs.length, key + 75);
     const ms = [];
-    for (const m of marks) { if (m.f < start || m.f > end) continue; const same = ms.find((q) => q.f === m.f); if (same) { if (same.text.indexOf(m.text) < 0) same.text += ' → ' + m.text; } else ms.push({ f: m.f, text: m.text }); } // 같은 순간의 자막은 이어 붙임
+    for (const m of marks) { if (m.f < start || m.f > end) continue; if (steps[m.i][3].post > 2) continue; const same = ms.find((q) => q.f === m.f); if (same) { if (same.text.indexOf(m.text) < 0) same.text += ' → ' + m.text; } else ms.push({ f: m.f, text: m.text }); } // 같은 순간의 자막은 이어 붙임
     // 슬로모션은 성공 직전의 마지막 동작들만(헛시도까지 모두 느리게 하지 않음)
-    const slow = [];
-    for (const st of steps) { const last = ms.filter((m) => m.text.indexOf(st[2]) >= 0 && m.f <= key + 2).pop(); if (last) slow.push(last.f); }
-    return { id: T.L.id, init, inputs, key, start, end, marks: ms, slow };
+    const slow = [], stops = [];
+    steps.forEach((st, i) => {
+      const o = st[3];
+      if (st[0] === 'start') { stops.push({ f: start, i, text: st[2], who: 0, k: [], why: o.why }); return; }
+      const mine = marks.filter((m) => m.i === i && m.f >= start), last = mine.filter((m) => m.f <= key).pop() || mine.find((m) => m.f < end);
+      if (!last) return;
+      slow.push(last.f);
+      // 동작 직전에 멈춤(post: 결과가 보이도록 몇 틱 뒤에 멈춤)
+      stops.push({ f: Math.min(end - 1, last.f + ('post' in o ? 1 + o.post : 0)), i, text: st[2], who: st[1], k: o.k || [], act: o.act || '', why: o.why, post: 'post' in o });
+    });
+    stops.sort((p, q) => p.f - q.f || p.i - q.i);
+    return { id: T.L.id, init, inputs, key, start, end, marks: ms, slow, stops };
   }
   // 재생용: 시작 구간까지 빨리 돌린 상태와 진행기
   function demoState(P) {
@@ -396,6 +472,12 @@ window.BB = window.BB || {};
         if (!bot.onGround && bot.vy > 2 && me.onGround) return { k: ['↑'], t: '지금 점프!', now: true };
         if (near > 0.75 && bot.onGround) return { k: [me.x < bot.x ? '→' : '←'], t: '상대 바로 앞에 붙기' };
         return { k: ['↑'], t: '상대가 뛰는 순간 같이 ↑ (기다리기)' };
+      }
+      case 'hands': {
+        if (b.holder !== 1) return { k: [], t: '잠깐 기다리기' };
+        if (me.x > bot.x) return { k: ['←'], t: '상대 앞(왼쪽)으로 돌아가기' };
+        if (bot.x - me.x > C.guardRange - 0.2) return { k: ['→'], t: '상대 바로 앞까지 붙기' };
+        return me.hands ? { k: ['↓'], t: '좋아요! 그대로 꾹 누르고 있기', hold: true } : { k: ['↓'], t: '꾹 눌러서 손 들기!', now: true };
       }
       case 'set': if (!has) return { k: [], t: '공이 다시 올 때까지 기다리기' }; return me.charging ? Object.assign(shotTip(), { k: ['X'] }) : { k: ['X'], t: '꾹 누르기 (제자리에서 게이지가 차요)', now: true };
       case 'three': if (!has) return { k: [], t: '공이 다시 올 때까지 기다리기' }; return me.charging ? shotTip() : { k: ['↑'], t: '3점 라인 밖에서 꾹', now: true };
