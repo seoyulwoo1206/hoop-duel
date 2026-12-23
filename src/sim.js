@@ -79,7 +79,7 @@ window.BB = window.BB || {};
       charging: 0,                   // 0 없음, 1 점프슛, 2 제자리슛
       chargeT: 0, marker: 0, chargeFrom3: false,
       dunk: false, dunkT: 0,
-      dashT: 0, dashCD: 0, stealCD: 0,
+      dashT: 0, dashCD: 0, stealCD: 0, readN: 0, readT: 0, stillT: 0, lungeV: 0, // read: 스틸이 읽힌 정도
       prevBtn: 0, tapDir: 0, tapT: -999,
       superM: 0, superTick: -99999, oop: false, dashEnd: -999, fade: false, bankAim: false, clutchT: 0, fireT: 0, spinHit: false,
       stats: Object.assign({}, DEFAULT_STATS, stats || {}),
@@ -451,6 +451,9 @@ window.BB = window.BB || {};
     if (o.act === 'fake' || o.charging === 2) chance += C.stealFakeBonus;
     if (has(p, 'pickpocket')) chance += 0.1;
     if (glove) chance += 0.3;
+    const read = p.readN | 0; // 같은 상대에게 연달아 노리면 읽힌다
+    for (let k = 0; k < read; k++) chance *= C.stealReadMul;
+    p.readN = Math.min(3, read + 1); p.readT = Math.round(C.stealReadTime / C.dt);
     chance *= p.stats.steal;
     if (rand(s) < chance) {
       const dir = p.facing || (dx > 0 ? 1 : -1);
@@ -460,8 +463,10 @@ window.BB = window.BB || {};
       gainSuper(p, C.superPerSteal);
       emit(s, 'steal', { who: i });
     } else {
-      p.act = 'whiff'; p.actT = Math.round(C.stealWhiff / C.dt);
-      emit(s, 'reach', { who: i });
+      // 실패: 몸이 앞으로 쏠려 뚫린다. 공을 가진 쪽은 잠깐 견제를 안 받고 다시 스틸당하지도 않는다
+      p.act = 'whiff'; p.actT = Math.round((C.stealBeat + read * C.stealBeatRead) / C.dt); p.lungeV = (Math.sign(dx) || p.facing) * C.stealLunge;
+      o.evadeT = Math.max(o.evadeT | 0, p.actT); o.fakeBuff = Math.max(o.fakeBuff | 0, p.actT);
+      emit(s, 'reach', { who: i, beat: true, read });
     }
   }
 
@@ -508,6 +513,8 @@ window.BB = window.BB || {};
     if (p.evadeT > 0) p.evadeT--;
     if (p.fakeBuff > 0) p.fakeBuff--;
     if (p.stealCD > 0) p.stealCD--;
+    if (p.readT > 0 && --p.readT === 0 && p.readN > 0 && --p.readN > 0) p.readT = Math.round(C.stealReadTime / dt); // 한동안 안 노리면 다시 통한다
+    p.stillT = hasBall && p.onGround && Math.abs(p.vx) < 0.6 && s.phase === 'play' ? (p.stillT | 0) + 1 : 0;
     if (p.xoverT > 0) p.xoverT = Math.max(0, p.xoverT - dt);
     if (p.xoverCD > 0) p.xoverCD--;
     if (p.handsCD > 0) p.handsCD--;
@@ -659,6 +666,7 @@ window.BB = window.BB || {};
     } else if (p.onGround) {
       const canMove = !locked && p.act !== 'fake' && p.charging !== 2;
       const target = canMove ? dir * C.runSpeed * p.stats.speed * (hasBall ? C.ballSpeedMul : 1) * (p.spdT > 0 ? 1.2 : 1) * (p.hands ? C.guardSpeedMul : 1) : 0;
+      if (p.lungeV) { if (p.act === 'whiff') p.vx = p.lungeV; p.lungeV = 0; } // 스틸 실패: 앞으로 쏠림
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);

@@ -51,7 +51,7 @@ window.BB = window.BB || {};
       fail: (e) => e.type === 'steal' && e.who === 1 ? '뺏겼어요! 손이 오기 전에 움직여요' : null },
     { id: 'steal', cat: 'basic', icon: '🖐️', name: '스틸', goal: 2,
       how: '공을 든 상대 앞(공이 있는 쪽)에 붙어서 X',
-      tip: '정면에서 손을 뻗어야 잘 돼요. 상대가 방향을 바꾸는 순간(크로스오버)에는 헛손질해요.',
+      tip: '정면에서, 상대가 멈춰 있을 때 노려요. 헛손질하면 앞으로 쏠려 뚫리고, 연달아 노리면 상대가 읽어서 더 안 돼요.',
       bot: 'dribbler', place: (s) => { setPos(s, 4.6, 1, 1); s.players[1].x = 6.0; s.players[1].facing = -1; },
       count: (e) => e.type === 'steal' && e.who === 0,
       fail: (e) => e.type === 'reach' && e.who === 0 ? '헛손질! 공 쪽에서, 상대가 꺾지 않을 때' : null },
@@ -159,6 +159,7 @@ window.BB = window.BB || {};
     s.clock = C.matchTime; s.score[1] = 0; // 시계·상대 점수는 의미 없음
     if (T.msgT > 0) T.msgT--;
     if (T.okT > 0) T.okT--;
+    if (L.id === 'steal' && s.players[0].stealCD === 0) s.players[0].readN = 0; // 연습에서는 읽힌 정도를 남기지 않는다
     for (const e of s.events) {
       if (e.type === 'fake' && e.who === 0) T.fakeAt = s.tick;
       if (e.type === 'euro' && e.who === 0) T.euroAt = s.tick;
@@ -297,7 +298,7 @@ window.BB = window.BB || {};
       ['ankle', -1, '헛손질한 수비가 휘청!', { post: 5, why: '손을 헛뻗은 수비는 잠깐 못 움직여요. 바로 공격하세요!' }]],
     steal: [['start', -1, '상대가 공을 들고 서 있을 때', { why: '상대 앞에 바짝 붙어서 공을 쳐내는 수비예요.' }],
       ['steal', 0, '공 있는 쪽 정면에서 X', { k: ['X'], act: '짧게 한 번', why: '상대가 멈춰 있는 지금! 상대가 대시하거나 방향을 꺾는 순간에 누르면 헛손질하고 내가 휘청해요.' }],
-      ['steal', 0, '스틸 성공!', { post: 5, why: '실패하면 잠깐 손을 못 뻗으니, 마구 누르지 말고 멈춘 순간을 기다리세요.' }]],
+      ['steal', 0, '스틸 성공!', { post: 5, why: '실패하면 앞으로 쏠려 뚫려요. 연달아 노리면 읽혀서 성공률이 뚝 떨어지니, 한 번 노렸으면 ' + C.stealReadTime + '초쯤 자리를 지키세요.' }]],
     block: [['start', -1, '상대가 눈앞에서 슛하려 할 때', { why: '상대와 거의 같은 때에 뛰어서 공을 쳐내는 수비예요. 바로 앞에 붙어 있어야 해요.' }],
       ['jump', 1, '상대가 뛰는 순간을 보기', { post: 0, why: '상대 발이 땅에서 떨어지는 게 신호예요. 그 전에 뛰면 페이크에 속아요.' }],
       ['jump', 0, '바로 따라서 ↑', { k: ['↑'], act: '바로 한 번', why: '지금 뛰어야 공이 손을 떠날 때 내 손도 가장 높이 있어요.' }],

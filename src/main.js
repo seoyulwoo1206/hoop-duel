@@ -8,7 +8,7 @@ window.BB = window.BB || {};
   const R = BB.Render.makeRenderer(canvas);
   const $ = (id) => document.getElementById(id);
   const CR = BB.Career;
-  const NET_V = 6; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
+  const NET_V = 7; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
   BB.Screens.init(R);
 
   const app = {
