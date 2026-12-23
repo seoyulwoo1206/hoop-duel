@@ -8,6 +8,7 @@ window.BB = window.BB || {};
   const R = BB.Render.makeRenderer(canvas);
   const $ = (id) => document.getElementById(id);
   const CR = BB.Career;
+  const NET_V = 7; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
   BB.Screens.init(R);
 
   const app = {
@@ -736,12 +737,12 @@ window.BB = window.BB || {};
     },
   };
   // v3: 특수기·선수가 늘어남(v2와는 같이 못 함 — 모르는 특수기를 다르게 계산해 어긋남)
-  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 6, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
+  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: NET_V, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
   // v6: 속도 맞춤 방식이 바뀜(옛 버전과 섞이면 한쪽만 느려짐)
   function onNetMsg(m) {
     if (m.t === 'full') { netStatus('그 방은 이미 두 명이 있어요', 'err'); BB.Online.leave(); return; }
     if (m.t === 'hello') {
-      if (m.v !== 6) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
+      if (m.v !== NET_V) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
       O.peer = { char: R.CHARS[m.char] ? m.char : 'jun', super: BB.SUPERS[m.super] ? m.super : 'meteor', kit: R.KITS[m.kit] ? m.kit : 'classic', item: BB.ITEMS[m.item] ? m.item : 'none', name: cleanName(m.name) || '친구' };
       renderOnline();
       if (BB.Online.role === 'host' && O.phase === 'lobby') { O.phase = 'starting'; setTimeout(hostStart, 1500); } // 잠깐 기다려 지연(RTT) 측정

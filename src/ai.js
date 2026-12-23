@@ -42,15 +42,17 @@ window.BB = window.BB || {};
   //  바짝 붙은 수비를 대시·크로스오버로 떼어 내며, 펌프 페이크에 덜 속는다.
   //  (능력치를 올리지 않음 — 사람과 같은 규칙·같은 버튼으로만 강해진다)
   BB.AI_LEVELS = {
-    rookie: { name: '입문',   sigmaMul: 3.6, reactAdd: 0.4, stealMul: 0.08, blockMul: 0.1, superUse: 0.15, think: 0.3,   miss: 0.4 },
-    easy:   { name: '쉬움',   sigmaMul: 2.2, reactAdd: 0.22, stealMul: 0.35, blockMul: 0.35, superUse: 0.3,  think: 0.18,  miss: 0.25 },
-    normal: { name: '보통',   sigmaMul: 1.6, reactAdd: 0.12, stealMul: 0.6,  blockMul: 0.6,  superUse: 0.6,  think: 0.08,  miss: 0.1 },
-    hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,    think: 0,     miss: 0 },
-    pro:    { name: '프로',   sigmaMul: 0.65, reactAdd: -0.05, stealMul: 1.3, blockMul: 1.3, superUse: 1.4, think: -0.06, miss: -0.15, smart: true, dashMul: 1.3 },
-    legend: { name: '전설',   sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.8, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6 },
+    rookie: { name: '입문',   sigmaMul: 3.6, reactAdd: 0.4, stealMul: 0.08, blockMul: 0.1, superUse: 0.15, think: 0.3,   miss: 0.4, rim: 0 },
+    easy:   { name: '쉬움',   sigmaMul: 2.2, reactAdd: 0.22, stealMul: 0.35, blockMul: 0.35, superUse: 0.3,  think: 0.18,  miss: 0.25, rim: 0.12 },
+    normal: { name: '보통',   sigmaMul: 1.6, reactAdd: 0.12, stealMul: 0.6,  blockMul: 0.6,  superUse: 0.6,  think: 0.08,  miss: 0.1, rim: 0.32 },
+    hard:   { name: '어려움', sigmaMul: 1.0, reactAdd: 0,    stealMul: 1,    blockMul: 1,    superUse: 1,    think: 0,     miss: 0, rim: 0.6, counter: true },
+    pro:    { name: '프로',   sigmaMul: 0.65, reactAdd: -0.05, stealMul: 1.3, blockMul: 1.3, superUse: 1.4, think: -0.06, miss: -0.15, smart: true, dashMul: 1.3, rim: 0.65, counter: true },
+    legend: { name: '전설',   sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.8, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6, rim: 0.7, counter: true },
     // 학습형(최고 난이도): 전설 수준의 정확도에, 상대(사람)의 습관을 경기 중에 세고 다음 경기에도 기억해서 전술을 바꾼다
-    genius: { name: '학습형', sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.6, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6, learn: true },
+    genius: { name: '학습형', sigmaMul: 0.28, reactAdd: -0.11, stealMul: 1.6, blockMul: 1.8, superUse: 1.8, think: -0.1,  miss: -0.3,  smart: true, dashMul: 1.6, rim: 0.7, counter: true, learn: true },
   };
+  //  rim: 골밑으로 돌진하는 상대의 덩크를 미리 읽고 뛸 확률(스타일의 블록 성향이 곱해짐). 읽고 뛰었는데 페이크·더블 클러치면 속는다
+  //  counter: 상대가 같은 공격을 되풀이하면 막는 방법을 바꾼다(어려움부터)
   BB.AI_LEVEL_ORDER = ['rookie', 'easy', 'normal', 'hard', 'pro', 'legend', 'genius'];
 
   // ── 학습형 AI: 상대 패턴 기록 ─────────────────────────
@@ -199,7 +201,7 @@ window.BB = window.BB || {};
     const st = Object.assign({}, base, {
       gaugeSigma: base.gaugeSigma * L.sigmaMul, reaction: Math.max(0.07, base.reaction + L.reactAdd),
       stealRate: base.stealRate * L.stealMul, blockRate: Math.min(1, base.blockRate * L.blockMul), bite: Math.max(0.03, Math.min(1, base.bite + L.miss)),
-      superUse: L.superUse, thinkAdd: L.think, smart: !!L.smart, dashUse: Math.min(0.9, base.dashUse * (L.dashMul || 1)),
+      superUse: L.superUse, thinkAdd: L.think, smart: !!L.smart, rim: Math.min(0.9, (L.rim || 0) * (0.55 + base.blockRate * 0.75)), counter: !!L.counter, dashUse: Math.min(0.9, base.dashUse * (L.dashMul || 1)),
     });
     const ai = { team, st, seed: seed | 0 || 777, mem: { plan: null, planT: 0, releaseAt: 0, react: -1, lastTick: 0, hold: 0, last: 0 } };
     if (L.learn) {
@@ -244,8 +246,25 @@ window.BB = window.BB || {};
     }
     return false;
   }
+  // ── 되풀이 읽기(어려움부터) [사용자 요청 2026-12-23] "같은 공격이 3번쯤 반복되면 막는 방법을 바꾸게" ──
+  //  상대의 최근 공격 5번 중 같은 것이 3번이면 그 공격을 읽은 것(m.read). 다른 공격을 섞으면 풀린다
+  function watch(ai, s) {
+    const m = ai.mem, o = 1 - ai.team, h = m.hist || (m.hist = []);
+    for (const e of s.events) {
+      if (e.who !== o) continue;
+      if (e.type === 'jump' && e.dunk) h.push('dunk');
+      else if (e.type === 'oopToss') h[h.length - 1] = 'oop';
+      else if (e.type === 'shot') { const k = e.touch || (e.fade ? 'fade' : e.value === 3 ? 'three' : 'mid'); if (k === 'clutch' && h[h.length - 1] === 'dunk') h[h.length - 1] = k; else h.push(k); }
+      else if (e.type === 'reach' || e.type === 'steal' || e.type === 'ankle') (m.reach || (m.reach = [])).push(s.tick);
+      else continue;
+      while (h.length > 5) h.shift();
+      m.read = ''; for (const k of h) if (h.filter((q) => q === k).length >= 3) m.read = k;
+    }
+    if (m.reach) { while (m.reach.length && s.tick - m.reach[0] > 15 / C.dt) m.reach.shift(); m.handy = m.reach.length >= 3; } // 15초 안에 3번 넘게 손을 뻗는 상대
+  }
   function think(ai, s) {
     const me = s.players[ai.team];
+    if (ai.st.counter) watch(ai, s);
     if (ai.prof) observe(ai, s);
     let out = thinkRaw(ai, s);
     if (wantItem(ai, s)) out |= BTN.ITEM;
@@ -295,6 +314,10 @@ window.BB = window.BB || {};
         if (want && rnd(ai) < 0.05 * st.superUse) return BTN.SUP;
       }
       if (dist <= C.dunkRange * 0.95 && me.onGround) return BTN.UP; // 덩크
+      // 헛손질한 상대는 바로 뚫는다. 손이 잦은 상대(어려움부터 알아챔)는 닿기 전에 대시로 피한다
+      const D = toRim > 0 ? BTN.R : BTN.L;
+      if (op.act === 'whiff' && me.onGround && st.rim > 0.2) { m.plan = 'drive'; m.planT = 0.3; return me.dashCD === 0 && dist > 2 ? BTN.DASH | D : D; }
+      if (m.handy && opBetween && gap < 1.25 && op.stealCD === 0 && me.dashCD === 0 && me.onGround && rnd(ai) < 0.3) return BTN.DASH | D;
       // 유로 스텝: 골대 쪽으로 대시하는데 앞을 수비가 막고 있으면 ↓ (한 대시에 한 번만 정함)
       if (me.dashT > 0 && me.onGround && me.facing === toRim && opBetween && gap < C.euroRange && op.onGround) {
         const id = s.tick - (Math.round(C.dashTime / C.dt) - me.dashT);
@@ -343,6 +366,7 @@ window.BB = window.BB || {};
       }
     }
 
+    if (b.holder !== 1 - i) m.holdBy = -1;
     // ── 수비: 상대가 공을 가짐 ──
     if (b.holder === 1 - i) {
       const drx = BB.Sim.rimX(defHoop);
@@ -359,7 +383,20 @@ window.BB = window.BB || {};
       if (!press) gx = drx - toDef * (C.threeDist + 1.6);
       // 빅맨: 원 밖 멀리 있는 상대는 원 안쪽에서 기다린다(멀리서 쏘는 슛에 약함). 그래도 끝에서 버티면 나감
       else if (st.rimProtect && opDist > C.threeDist + 0.8 && opDist <= C.courtW * 0.55) gx = drx - toDef * (C.threeDist - 0.4);
+      // 되풀이하는 공격에 맞춰 자리를 바꾼다: 돌진은 골밑에서 기다리고, 외곽·플로터는 바짝 붙는다
+      const rd = m.read || '';
+      if ((rd === 'dunk' || rd === 'oop') && opDist < C.oopMax + 1) gx = drx - toDef * 0.55;
+      else if (rd === 'three' || rd === 'mid' || rd === 'fade') gx = op.x + toDef * 0.5;
+      else if (rd === 'floater' && opDist < C.floaterMax + 1.5) gx = op.x + toDef * 0.45;
+      // 공을 들고 5초 넘게 버티면 다가가서 압박한다(멀찍이 서서 연장전이 안 끝나던 문제)
+      if (m.holdBy !== 1 - i) { m.holdBy = 1 - i; m.holdT = 0; }
+      m.holdT += dt; if (m.holdT > 5) gx = op.x + toDef * 0.4;
       move(gx - me.x);
+      // 골밑 돌진 읽기: 한 번 파고들 때마다 한 번만 정한다. 늦게 뛰면 못 막으므로 상대가 뜨는 순간에 맞춰 같이 뛴다
+      const driveIn = op.onGround && opDist < 2.6 && op.vx * toDef > C.runSpeed * 0.4;
+      if (!driveIn && op.onGround) m.rimSet = false;
+      else if (driveIn && !m.rimSet) { m.rimSet = true; m.rimGo = rnd(ai) < (rd === 'dunk' || rd === 'oop' ? Math.max(0.9, st.rim) : rd ? st.rim * 0.5 : st.rim); }
+      if (m.rimGo && m.rimSet && me.onGround && opDist < C.dunkRange + 0.12 && Math.abs(op.x - me.x) < 1.4) { m.rimGo = false; m.react = 1e9; return BTN.UP; }
       // 공이 없을 때 쓰는 특수기: 자석 손은 상대가 골밑에 오거나 슛을 준비할 때, 불꽃 손은 미리
       if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
       if (me.superM >= 1 && me.onGround && me.superKind === 'fire' && rnd(ai) < 0.02 * st.superUse) return BTN.SUP;
@@ -368,8 +405,9 @@ window.BB = window.BB || {};
           (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25 * st.superUse) return BTN.SUP;
       // 상대 점프슛·덩크 → 반응 후 블록 점프 (학습형은 상대가 자주 하는 공격이면 더 빨리 반응)
       if ((op.charging || op.dunk) && !op.onGround) {
-        if (m.react < 0) m.react = s.tick + Math.round(((st.anticipate && op.dunk ? 0.05 : st.reaction) + rnd(ai) * 0.1) / dt);
-        if (s.tick >= m.react && me.onGround && Math.abs(op.x - me.x) < 1.5 && rnd(ai) < st.blockRate) { m.react = 1e9; return BTN.UP; }
+        const outer = rd === 'three' || rd === 'mid' || rd === 'fade'; // 읽은 외곽 슛은 뜨자마자 따라 뛴다
+        if (m.react < 0) m.react = s.tick + Math.round(((st.anticipate && op.dunk ? 0.05 : outer ? 0.04 : st.reaction) + rnd(ai) * 0.1) / dt);
+        if (s.tick >= m.react && me.onGround && Math.abs(op.x - me.x) < 1.5 && rnd(ai) < (outer ? 0.95 : st.blockRate)) { m.react = 1e9; return BTN.UP; }
       } else if (op.act === 'fake') {
         if (m.react < 0) { m.react = s.tick; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
       } else m.react = -1;
@@ -377,10 +415,13 @@ window.BB = window.BB || {};
       if (b.holder === 1 - i && me.onGround) {
         const ahead = (me.x - op.x) * toDef;
         if (s.tick % 30 === 0) m.handsGo = rnd(ai) < 0.25 + st.blockRate * 0.6;
-        if (m.handsGo && ahead > 0 && ahead < C.guardRange - 0.1 && opDist < C.threeDist + 1.8) btn |= BTN.DOWN;
+        if ((m.handsGo || rd === 'three' || rd === 'mid') && ahead > 0 && ahead < C.guardRange - 0.1 && opDist < C.threeDist + 1.8) btn |= BTN.DOWN;
       }
       // 스틸
-      if (Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
+      //  읽힌 뒤에는 공이 드러날 때만 노린다(헛손질하면 크게 뚫리므로)
+      const bare = op.act === 'fake' || op.charging === 2 || op.stillT > 30;
+      const wise = !C.stealMode || bare || (C.stealMode !== 2 && !me.readN) || rnd(ai) < Math.max(0, st.thinkAdd || 0) * 2; // 낮은 난이도는 가끔 무리한다
+      if (wise && Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
       return btn;
     }
 
@@ -388,7 +429,7 @@ window.BB = window.BB || {};
     m.react = -1;
     if (b.state === 'flight' && b.shooter === 1 - i) {
       // 플로터·더블 클러치(레이업 계열): 올라가는 공이 가까우면 타이밍 맞춰 블록 점프
-      if (b.floater && b.vy > 0 && me.onGround && Math.abs(b.x - me.x) < 1.0 && b.y > C.playerH && rnd(ai) < st.blockRate * 0.35) return BTN.UP;
+      if (b.floater && b.vy > 0 && me.onGround && Math.abs(b.x - me.x) < 1.0 && b.y > C.playerH && rnd(ai) < (m.read === 'floater' ? 0.8 : st.blockRate * 0.35)) return BTN.UP;
       // 리바운드 자리로
       const drx = BB.Sim.rimX(defHoop);
       move(drx + (drx < C.courtW / 2 ? 1 : -1) * 0.9 - me.x);

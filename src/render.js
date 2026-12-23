@@ -1675,7 +1675,7 @@ window.BB = window.BB || {};
             fx.cheer = Math.max(fx.cheer, 0.6); A.stealT = 0;
             break;
           }
-          case 'reach': A.stealT = 0; break;
+          case 'reach': A.stealT = 0; if (e.beat) pop(p.x, 2.15, e.read ? '읽혔어요! 뚫렸다!' : '뚫렸다!', '#ffb84a'); break;
           case 'shot': {
             if (e.touch) { pop(p.x, p.y + 2.25, e.touch === 'clutch' ? '반대 손!' : '플로터!', '#7dd3ff'); fx.perfectBall = false; A.relT = 0; break; }
             if (e.bankAim) pop(p.x, p.y + 2.65, '백보드 조준', '#9dffb0');
