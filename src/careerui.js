@@ -342,9 +342,43 @@ window.BB = window.BB || {};
       ${cell('득점', s.points)}${cell('실점', s.allowed)}${cell('퍼펙트', s.perfect)}${cell('덩크', s.dunks)}
       ${cell('3점', s.threes)}${cell('블록', s.blocks)}${cell('스틸', s.steals)}${cell('특수기 득점', s.superScore)}
       ${cell('아이템 사용', s.items)}${cell('역전승', s.comebacks)}${cell('선수', d.chars.length + '/' + R.ROSTER.length)}${cell('출석', s.attendDays + '일')}</div>
-      <div class="row" style="margin-top:12px"><button class="mini" id="btnCReset">커리어 처음부터</button></div>
-      <div class="dim">진행 상황은 이 브라우저에 자동 저장돼요(다른 브라우저·기기와는 공유되지 않음).</div>`;
+      <div class="bkbox"><b>💾 다른 기기로 옮기기 · 백업</b>
+        <div class="dim">진행 상황은 이 브라우저에만 저장돼요. 코드나 파일로 내보내 두면 다른 기기에서 이어 하거나, 브라우저 기록이 지워져도 되살릴 수 있어요. 이름과 친구 목록은 들어가지 않아요.</div>
+        <div class="row"><button class="mini primary" id="bkCopy">코드 복사</button><button class="mini" id="bkSave">파일로 저장</button><button class="mini alt" id="bkOpen">불러오기</button>${BB.Backup.canUndo() ? '<button class="mini" id="bkUndo">불러오기 전으로 되돌리기</button>' : ''}</div>
+        <div id="bkIn" class="hidden"><textarea id="bkText" rows="3" placeholder="내보낸 코드를 여기에 붙여 넣으세요" spellcheck="false"></textarea>
+          <div class="row"><button class="mini" id="bkRead">코드 확인</button><label class="mini filebtn">파일 고르기<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></div></div>
+        <div id="bkMsg"></div></div>
+      <div class="row" style="margin-top:12px"><button class="mini" id="btnCReset">커리어 처음부터</button></div>`;
+    backupUI(d);
     $('btnCReset').addEventListener('click', () => { if (confirm('커리어를 처음부터 다시 시작할까요? 레벨·코인·토큰·해금·별·랭크가 모두 지워져요.')) { BB.Career.reset(); cv.sel = null; cv.scroll = null; rerender(); } });
+  }
+
+  // 내보내기·불러오기(backup.js). 불러오기는 두 기록을 나란히 보여 주고, 덮어쓴다는 것을 알린 다음에만 한다
+  function backupUI() {
+    const K = BB.Backup, msg = (h, bad) => { $('bkMsg').innerHTML = h ? `<div class="bkmsg${bad ? ' bad' : ''}">${h}</div>` : ''; };
+    const line = (b) => `Lv ${b.level} · ⭐ ${b.stars} · ${b.coins}코인 · 🎟 ${b.tokens} · ${b.games}경기`;
+    async function check(text) {
+      msg('');
+      try {
+        const x = await K.read(text);
+        msg(`<b>⚠️ 지금 기록을 덮어써요</b><div class="bkcmp"><div><small>지금 기록 (사라져요)</small>${line(K.brief(BB.Career.load()))}</div><div><small>불러올 기록${x.at ? ' · ' + esc(x.at) + '에 내보냄' : ''}</small>${line(K.brief(x.career))}</div></div>
+          <div class="row"><button class="mini primary" id="bkGo">덮어쓰고 불러오기</button><button class="mini" id="bkNo">그만두기</button></div>`);
+        $('bkNo').addEventListener('click', () => msg(''));
+        $('bkGo').addEventListener('click', () => { try { K.apply(x); } catch (e) { msg('저장하지 못했어요. 지금 기록은 그대로예요', true); return; } cv.sel = null; cv.scroll = null; rerender(); $('bkMsg').innerHTML = '<div class="bkmsg">불러왔어요! 잘못 불러왔다면 \'불러오기 전으로 되돌리기\'를 누르세요</div>'; });
+      } catch (e) { msg(esc(e.message), true); }
+    }
+    $('bkCopy').addEventListener('click', async () => {
+      const c = await K.code();
+      try { await navigator.clipboard.writeText(c); msg(`코드를 복사했어요(${c.length}자). 메모장이나 나에게 보내는 메시지에 붙여 넣어 두세요`); }
+      catch (e) { $('bkIn').classList.remove('hidden'); $('bkText').value = c; $('bkText').select(); msg('아래 칸의 코드를 직접 복사해 주세요'); }
+    });
+    $('bkSave').addEventListener('click', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([K.pack()], { type: 'application/json' })); a.download = `hoop-duel-career-${K.day()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); msg('파일로 저장했어요');
+    });
+    $('bkOpen').addEventListener('click', () => { $('bkIn').classList.toggle('hidden'); msg(''); });
+    $('bkRead').addEventListener('click', () => check($('bkText').value));
+    $('bkFile').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 200000) { msg('너무 큰 파일이에요. 후프 듀얼에서 저장한 파일이 맞는지 확인해 주세요', true); return; } check(await f.text()); e.target.value = ''; });
+    if ($('bkUndo')) $('bkUndo').addEventListener('click', () => { if (confirm('불러오기 전의 기록으로 되돌릴까요? 불러온 뒤에 한 경기는 사라져요.') && K.undo()) { cv.sel = null; cv.scroll = null; rerender(); } });
   }
 
   // ── 커리어 경기 결과 ──────────────────────────────

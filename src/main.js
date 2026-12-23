@@ -8,6 +8,7 @@ window.BB = window.BB || {};
   const R = BB.Render.makeRenderer(canvas);
   const $ = (id) => document.getElementById(id);
   const CR = BB.Career;
+  const NET_V = 6; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
   BB.Screens.init(R);
 
   const app = {
@@ -15,6 +16,8 @@ window.BB = window.BB || {};
     debug: false, paused: false, acc: 0, last: 0, view: null, mstats: null, report: null,
     style: 'slasher', level: 'easy', online: { phase: 'idle', peer: null, mineAgain: false, peerAgain: false, me: 0, stallT: 0 },
   };
+  // 처음 온 사람인가: 이 게임이 남긴 기록이 하나도 없으면 처음(잠금 화면 기록은 빼고 본다). 같은 창에서 새로고침해도 처음으로 친다
+  const NEWCOMER = (() => { try { if (/[?&]first=1/.test(location.search)) return true; if (sessionStorage.getItem('hd_newcomer')) return true; const first = !Object.keys(localStorage).some((k) => /^hd_/.test(k) && !/^hd_lock/.test(k)); if (first) sessionStorage.setItem('hd_newcomer', '1'); localStorage.setItem('hd_visit', '1'); return first; } catch (e) { return false; } })();
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; };
   app.level = store('hd_level') || 'easy';
   app.oChar = store('hd_ochar') || 'jun';
@@ -36,12 +39,12 @@ window.BB = window.BB || {};
   function preload3d() {
     if (!BB.R3D || !BB.R3D.state) return;
     let mine = null; try { mine = BB.Career.load().char; } catch (e) { /* 커리어 기록 없음 */ }
-    const q = [...new Set([store('hd_char') || 'jun', mine, app.oChar].filter(Boolean).concat(navigator.connection && navigator.connection.saveData ? [] : Object.keys(R.CHARS)))]; let cur = null;
+    const q = [...new Set([store('hd_char') || 'jun', mine, app.oChar].filter(Boolean).slice(0, BB.lite ? 1 : 3).concat(BB.lite || NEWCOMER || (navigator.connection && navigator.connection.saveData) ? [] : Object.keys(R.CHARS)))]; let cur = null; // 휴대폰·첫 방문은 고른 선수 것만, 상대는 경기를 시작할 때 받음
     const id = setInterval(() => { if (cur && BB.R3D.state(cur) === 'wait') return; if (!app.use3d || app.screen === 'match' || app.screen === 'demo' || app.screen === 'ceremony') return; cur = q.shift(); if (!cur) { clearInterval(id); return; } BB.R3D.state(cur); }, 250);
   }
   // 경기에 나올 3D 선수를 아직 받는 중인가(최대 10초까지만 기다림)
   function hold3d(dt) {
-    const V = app.view; if (!V || !V.use3d || app.loadT > 10) return false;
+    const V = app.view; if (!V || !V.use3d || app.loadT > (app.mode === 'intro' ? 3 : 10)) return false;
     const w = BB.R3D ? V.looks.some((k) => BB.R3D.state && BB.R3D.state(k) === 'wait') : !BB.r3dFail; if (w) app.loadT = (app.loadT || 0) + dt; return w;
   }
   BB.use3d = app.use3d;
@@ -65,12 +68,13 @@ window.BB = window.BB || {};
     if (cfg.mode === 'career' || cfg.mode === 'online' || cfg.mode === 'watch') resetTuning();
     app.mode = cfg.mode; app.cfg = cfg; if (BB.Patch.isOpen()) BB.Patch.hide();
     const seed = cfg.seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-    const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []], items: cfg.items || [null, null], superStart: cfg.superStart || null };
+    const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []], items: cfg.items || [null, null], superStart: cfg.superStart || null, stats: cfg.stats || null };
     R.setArena(cfg.arena || ARENA_KEYS[seed % ARENA_KEYS.length]); // 커리어는 도장 테마, 친선전은 시드로 고른 경기장
     app.rec = { setup: JSON.parse(JSON.stringify(setup)), inputs: [], conf: Object.assign({}, C) }; app.hl = null; // 하이라이트용 입력 기록(그때의 조작감 값도)
     if (cfg.mode === 'online') { app.net = BB.Netcode.createSession({ me: cfg.me, setup, delay: cfg.delay || 3 }); app.state = null; }
     else { app.net = null; app.state = BB.Sim.createMatch(setup); }
     app.ai = (cfg.mode === 'solo' || cfg.mode === 'career') ? BB.AI.createAI(1, cfg.style, seed + 99, cfg.level) : null;
+    app.intro = cfg.mode === 'intro' ? BB.Intro.begin(app.state) : null; $('introSkip').classList.toggle('hidden', !app.intro);
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
     app.demo = null; app.cele = null; app.celeNo = false; app.loadT = 0; app.overT = 0; app.warm = false; app.hlGen = null; app.hlRes = null; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
     app.trainShown = '';
@@ -81,7 +85,7 @@ window.BB = window.BB || {};
       debug: app.debug, names: cfg.names, looks: cfg.looks, kits: fixKits(cfg.kits),
       superKeys: cfg.mode === 'local2' ? ['V', 'K'] : cfg.mode === 'online' ? (me === 0 ? ['Z', ''] : ['', 'Z']) : ['Z', ''],
       ring: cfg.mode === 'local2' ? [R.TEAMS[0].glow, R.TEAMS[1].glow] : me === 0 ? ['#7dff8a', null] : [null, '#7dff8a'],
-      keys: soloLike && cfg.mode !== 'train' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크·손 들기']]] : null,
+      keys: soloLike && cfg.mode !== 'train' && cfg.mode !== 'intro' ? [[['↑', '슛'], ['X', '스틸'], ['Z', '특수기']].concat(setup.items[me] ? [['C', '아이템']] : []), [['←→', '이동·크로스오버'], ['←←', '대시'], ['↓', '페이크·손 들기']]] : null,
       itemKeys: cfg.mode === 'local2' ? ['C', 'J'] : cfg.mode === 'online' ? (me === 0 ? ['C', ''] : ['', 'C']) : ['C', ''],
       paused: false, net: null, use3d: app.use3d,
       cdIdx: cfg.mode === 'local2' ? null : me, // 쿨타임 표시할 선수
@@ -90,8 +94,8 @@ window.BB = window.BB || {};
     R.reset(); BB.Input.clear();
     app.screen = 'match'; app.paused = false; app.wAcc = 0; app.acc = 0; app.report = null;
     showOnly(null);
-    $('trainHud').classList.toggle('hidden', cfg.mode !== 'train');
-    $('hint').textContent = cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
+    $('trainHud').classList.toggle('hidden', cfg.mode !== 'train' && cfg.mode !== 'intro');
+    $('hint').textContent = cfg.mode === 'intro' ? '머리 위 말풍선의 키를 눌러 보세요 · Enter 건너뛰고 경기 시작' : cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'watch' ? '👀 관전 중 · Esc 모임방으로 · M 소리'
       : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 다른 탭으로 가도 경기는 계속 흘러요 · Esc 나가기'
@@ -143,6 +147,19 @@ window.BB = window.BB || {};
       names: [myName(), '연습 상대'] });
     if (!noDemo) startDemo();
   }
+  // ── 바로 한 판: 30초 체험 → 이어서 입문 상대와 진짜 경기 ──
+  function introStart() {
+    const d = CR.load(), mine = d.chars.indexOf(store('hd_char')) >= 0 ? store('hd_char') : d.char;
+    startMatch({ mode: 'intro', seed: 777, supers: [d.superKind, 'meteor'], stats: BB.Intro.STATS, looks: [mine, mine === 'dre' ? 'jun' : 'dre'], kits: [quickKit(), null], arena: 'street', names: [myName(), '연습 상대'] });
+  }
+  function introHud() {
+    const T = app.intro, S = BB.Intro.STEPS, key = T.step + T.msg + T.end; if (key === app.trainShown) return; app.trainShown = key;
+    const st = S[Math.min(T.step, S.length - 1)];
+    $('thName').textContent = T.end ? '준비 끝!' : `${T.step + 1}. ${st.name}`; $('thHow').textContent = T.end ? '이제 진짜 경기예요. 60초 동안 더 많이 넣으면 이겨요!' : st.how;
+    $('thProg').textContent = S.map((x, k) => (k < T.step ? (T.ok[k] ? '🟢' : '⚪') : k === T.step ? '🟠' : '⚪') + ' ' + x.name).join('   ');
+    const m = $('thMsg'); m.textContent = T.end ? '' : T.msg; m.classList.toggle('ok', !!T.good && T.wait > 0);
+  }
+  function firstMatch() { store('hd_intro', '1'); $('menu').classList.remove('first'); const lv = app.level; app.level = 'rookie'; quickStart('slasher'); app.level = lv; }
   // ── 시범 영상: 모범 조작을 1번은 보통 속도, 2번째는 단계마다 멈춰 설명 카드를 보여 주며 슬로모션으로 → 연습 시작 ──
   function startDemo() {
     const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
@@ -216,7 +233,7 @@ window.BB = window.BB || {};
     $('trainInfo').textContent = `${n}/${L.length} 완료 · 처음 완료하면 커리어 코인 +${BB.Train.REWARD} · 연습 중에는 시간이 흐르지 않아요`;
     $('trainTabs').innerHTML = CATS.map((c) => { const ls = BB.Train.LESSONS.filter((l) => l.cat === c.id), d = ls.filter((l) => done[l.id]).length; return `<button class="${c.id === cat ? 'on' : ''}" data-tcat="${c.id}"><b>${c.icon} ${esc(c.name)} <span class="dim">${d}/${ls.length}</span></b><small>${esc(c.desc)}</small></button>`; }).join('');
     document.querySelectorAll('[data-tcat]').forEach((b) => b.addEventListener('click', () => { app.trainCat = b.dataset.tcat; renderTrain(); }));
-    $('lessonList').innerHTML = L.map((l, k) => `<button class="lesson${done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="st">${done[l.id] ? '✓ 완료' : '+' + BB.Train.REWARD + '코인'}</span><b>${k + 1}. ${l.icon} ${esc(l.name)}</b><small>${esc(l.how)}</small></button>`).join('');
+    $('lessonList').innerHTML = L.map((l, k) => `<button class="lesson${done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="st">${done[l.id] ? '✓ 완료' : '+' + BB.Train.REWARD + '코인'}</span><b>${k + 1}. ${l.icon} ${esc(l.name)}</b><small>${esc(BB.keyText(l.how))}</small></button>`).join('');
     document.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => trainStart(b.dataset.lesson)));
   }
   function trainHud() {
@@ -224,8 +241,8 @@ window.BB = window.BB || {};
     const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0) + (app.demo ? 'demo' : '');
     if (key === app.trainShown) return; app.trainShown = key;
     $('thName').textContent = T.L.icon + ' ' + T.L.name;
-    $('thHow').textContent = T.L.how;
-    if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
+    $('thHow').textContent = BB.keyText(T.L.how);
+    if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = BB.touch ? '화면을 누르면 다음으로 넘어가요' : 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
     const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0);
@@ -235,7 +252,7 @@ window.BB = window.BB || {};
     const T = app.train, L = BB.Train.LESSONS.filter((l) => l.cat === T.L.cat), k = L.indexOf(T.L);
     app.screen = 'trainEnd'; $('trainHud').classList.add('hidden');
     $('trainEndTitle').textContent = T.L.icon + ' ' + T.L.name + ' 완료!';
-    $('trainEndDetail').innerHTML = (T.reward ? `<div class="lvup">처음 완료 보상: 커리어 코인 +${T.reward}</div>` : '') + `<div class="dim" style="margin-top:6px">${esc(T.L.tip)}</div>`;
+    $('trainEndDetail').innerHTML = (T.reward ? `<div class="lvup">처음 완료 보상: 커리어 코인 +${T.reward}</div>` : '') + `<div class="dim" style="margin-top:6px">${esc(BB.keyText(T.L.tip))}</div>`;
     const nx = L[k + 1];
     $('btnTrainNext').classList.toggle('hidden', !nx);
     if (nx) $('btnTrainNext').textContent = `다음: ${nx.name} (Enter)`;
@@ -250,6 +267,7 @@ window.BB = window.BB || {};
   function inputs() {
     const s = app.state;
     if (app.mode === 'solo' || app.mode === 'career') return [BB.Input.solo(), BB.AI.think(app.ai, s)];
+    if (app.mode === 'intro') return [BB.Input.solo(), BB.Intro.bot(app.intro, s)];
     if (app.mode === 'train') return [BB.Input.solo(), BB.Train.bot(app.train, s)];
     return [BB.Input.p1(), BB.Input.p2()];
   }
@@ -263,7 +281,16 @@ window.BB = window.BB || {};
     else if (!need && bg) { bg.terminate(); bg = null; }
   }
   document.addEventListener('visibilitychange', () => { BB.Input.clear(); bgSync(); }); setInterval(bgSync, 500);
-  function frame(now) { requestAnimationFrame(frame); step(now); }
+  function frame(now) { requestAnimationFrame(frame); touchSync(); step(now); }
+  // 터치 단추: 경기 중에만 보이고, 세로로 들면 가로로 돌리라고 알린다(혼자 하는 경기는 멈춰 둠)
+  function touchSync() {
+    if (!BB.touch) return;
+    const up = BB.Touch.portrait, cl = document.body.classList; if (cl.contains('upright') !== up) cl.toggle('upright', up);
+    if (up && app.screen === 'match' && !app.paused && app.mode !== 'online' && app.mode !== 'watch') togglePause();
+    const on = app.screen === 'match' && !app.paused && !up && app.mode !== 'watch' && app.mode !== 'local2';
+    BB.Touch.show(on, on ? curState() : null, app.mode === 'online' && app.cfg ? app.cfg.me : 0);
+    const dm = app.screen === 'demo'; if (cl.contains('demo') !== dm) cl.toggle('demo', dm);
+  }
   function step(now) {
     const dtReal = Math.min(0.1, (now - (app.last || now)) / 1000);
     app.last = now;
@@ -287,6 +314,7 @@ window.BB = window.BB || {};
           BB.Audio.onEvents(app.state.events);
           if (app.mstats) CR.countEvents(app.mstats, app.state.events, 0);
           if (app.train) BB.Train.update(app.train, app.state);
+          if (app.intro) BB.Intro.update(app.intro, app.state);
         }
         app.acc -= C.dt; n++;
       }
@@ -309,6 +337,7 @@ window.BB = window.BB || {};
         for (const g of gl) { if (g.state === 'done' && !app.goalSeen[g.key]) app.goalSeen[g.key] = now; g.flash = g.state === 'done' ? Math.max(0, 1 - (now - app.goalSeen[g.key]) / 1600) : 0; }
         app.view.goals = gl;
       }
+      if (app.intro) { app.view.coach = BB.Intro.coach(app.intro, app.state); introHud(); if (app.intro.end && app.intro.at > 1.3) firstMatch(); }
       if (app.train) { app.view.coach = BB.Train.coach(app.train, app.state); trainHud(); if (app.train.done && app.state.tick - app.train.finishedAt > 80) trainEnd(); }
     }
     const s = curState();
@@ -335,7 +364,7 @@ window.BB = window.BB || {};
     if (id === 'career') renderCareer();
     if (id === 'online') renderOnline();
     if (id === 'train') renderTrain();
-    $('trainHud').classList.add('hidden'); app.train = null;
+    $('trainHud').classList.add('hidden'); app.train = null; app.intro = null; $('introSkip').classList.add('hidden');
     showOnly(id);
   }
   function refreshHome() {
@@ -425,6 +454,7 @@ window.BB = window.BB || {};
     if (app.mode !== 'train' && s.fg) { const sb = detail.querySelector('.serbox'); if (sb) sb.insertAdjacentHTML('afterend', fgHTML(s)); else detail.insertAdjacentHTML('afterbegin', fgHTML(s)); } // 점수 바로 아래. (innerHTML +=는 앞서 그린 상대 얼굴 캔버스를 지워서 쓰지 않음)
     if (learned) detail.insertAdjacentHTML('beforeend', `<div class="learnbox"><b>🧠 학습형 AI가 지금까지 파악한 내 플레이</b>${learned.length ? learned.map((t) => `<div>· ${esc(t)}</div>`).join('') : '<div class="dim">아직 더 지켜보는 중이에요</div>'}</div>`);
     app.hl = app.hlRes || buildHighlights(); app.hlRes = null; app.hlGen = null;
+    $('btnLink').classList.toggle('hidden', app.mode !== 'online');
     $('btnHL').classList.toggle('hidden', !app.hl.sets.best.length);
     $('btnHL').textContent = `명장면 ${app.hl.sets.best.length} (H)`;
     $('btnHLFull').classList.toggle('hidden', !app.hl.sets.full.length);
@@ -458,7 +488,7 @@ window.BB = window.BB || {};
     BB.Input.clear();
   }
   function quitMatch() {
-    if (app.mode === 'career') go('career'); else if (app.mode === 'solo') go('quick'); else if (app.mode === 'train') go('train'); else go('menu');
+    if (app.mode === 'intro') go('menu'); else if (app.mode === 'career') go('career'); else if (app.mode === 'solo') go('quick'); else if (app.mode === 'train') go('train'); else go('menu');
   }
 
   // ── 이름 ──────────────────────────────────────────
@@ -472,6 +502,13 @@ window.BB = window.BB || {};
 
   // ── 버튼 ──────────────────────────────────────────
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+  $('menu').classList.toggle('first', NEWCOMER && !store('hd_intro'));
+  $('goNow').addEventListener('click', introStart);
+  $('introSkip').addEventListener('click', (e) => { e.currentTarget.blur(); if (app.intro) firstMatch(); });
+  $('demoGo').addEventListener('click', () => { if (app.screen === 'demo') endDemo(); });
+  const fullScreen = () => { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f) return; Promise.resolve(f.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* 아이폰은 직접 돌려야 함 */ }); };
+  $('btnFull').addEventListener('click', fullScreen); $('btnTurn').addEventListener('click', fullScreen);
+  if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { $('btnFull').classList.add('hidden'); $('btnTurn').classList.add('hidden'); }
   $('goCareer').addEventListener('click', () => go('career'));
   $('goQuick').addEventListener('click', () => go('quick'));
   $('goOnline').addEventListener('click', () => go('online'));
@@ -482,7 +519,8 @@ window.BB = window.BB || {};
   $('btnPatch').addEventListener('click', () => { BB.Patch.show(); $('pnNew').textContent = ''; });
   $('pnClose').addEventListener('click', () => BB.Patch.hide());
   $('pnShot').addEventListener('click', () => { BB.Patch.hide(); app.trainCat = 'shot'; go('train'); });
-  if (BB.Patch.unseen()) { $('pnNew').textContent = 'NEW'; setTimeout(() => { if (app.screen === 'menu') { BB.Patch.show(true); $('pnNew').textContent = ''; } }, 2000); }
+  if (BB.Patch.unseen() && !NEWCOMER) { // 처음 온 사람에게는 소식을 띄우지 않는다(다음에 다시 왔을 때부터)
+    $('pnNew').textContent = 'NEW'; setTimeout(() => { if (app.screen === 'menu') { BB.Patch.show(true); $('pnNew').textContent = ''; } }, 2000); }
   $('btnTrainNext').addEventListener('click', trainNext);
   $('btnTrainAgain').addEventListener('click', () => trainStart(app.lesson, true));
   $('btnTrainList').addEventListener('click', () => go('train'));
@@ -618,7 +656,7 @@ window.BB = window.BB || {};
   // 화면을 클릭하면 다음(왼쪽 1/4은 이전), 왼쪽·오른쪽으로 밀면 다음·이전
   let hlDown = null;
   canvas.addEventListener('pointerdown', (e) => { hlDown = app.screen === 'replay' ? e.clientX : null; });
-  canvas.addEventListener('click', () => { if (app.screen === 'ceremony') skipCeremony(); });
+  canvas.addEventListener('click', () => { if (app.screen === 'ceremony') skipCeremony(); else if (app.screen === 'demo') demoSkip(); });
   window.addEventListener('pointerup', (e) => {
     if (hlDown === null || app.screen !== 'replay') { hlDown = null; return; }
     const dx = e.clientX - hlDown, r = canvas.getBoundingClientRect(); hlDown = null;
@@ -627,7 +665,7 @@ window.BB = window.BB || {};
   for (const [id, fn] of [['hlPrev', prevClip], ['hlNext', nextClip], ['hlClose', endHighlights]]) $(id).addEventListener('click', () => { $(id).blur(); if (app.screen === 'replay') fn(); });
 
   window.addEventListener('keydown', (e) => {
-    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
     if (BB.Screens.seasonPopOpen()) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { BB.Screens.seasonPopHide(); e.preventDefault(); } return; }
     if (app.screen === 'story') { BB.Story.key(e); return; }
     if (app.screen === 'ceremony') { if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCeremony(); e.preventDefault(); } return; }
@@ -637,6 +675,7 @@ window.BB = window.BB || {};
       else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { if (!e.repeat) nextClip(); e.preventDefault(); }
       return;
     }
+    if (e.code === 'Enter' && app.screen === 'match' && app.intro && !app.paused && !e.repeat) { firstMatch(); e.preventDefault(); return; }
     if (e.code === 'KeyH' && app.screen === 'result' && app.hl) { playHighlights('best'); return; }
     if (e.code === 'KeyF' && app.screen === 'result' && app.hl) { playHighlights('full'); return; }
     // 결과 화면 Esc = 나가기(커리어는 커리어 화면으로)
@@ -711,13 +750,31 @@ window.BB = window.BB || {};
     BB.Party.render();
   }
   // 연결이 끊겨도 경기 상태는 두 컴퓨터에 그대로 있다 → 다시 붙으면 서로 못 받은 입력만 채워 받고 그 순간부터 이어 한다
+  // 경기마다 연결 상태를 재 둔다: 결과 화면의 '연결 기록 복사'(핑·끊긴 횟수·되감은 정도). 이름·방 코드·주소는 담지 않는다
+  const freshLink = () => ({ ping: [], lost: 0, lostMs: 0, lostAt: 0, path: '' });
+  function linkReport() {
+    const L = O.link || freshLink(), S = app.net && app.net.S, p = L.ping.slice().sort((a, b) => a - b), q = (k) => (p.length ? Math.round(p[Math.min(p.length - 1, Math.floor(p.length * k))]) + 'ms' : '-');
+    const sec = S ? S.frame / 60 : 0, pc = (v) => (S && S.ticks ? (v / S.ticks * 100).toFixed(1) : '0') + '%', ver = (document.querySelector('script[src*="main.js"]') || { src: '' }).src.split('v=')[1] || '?';
+    const net = navigator.connection && navigator.connection.type ? { wifi: '와이파이', cellular: '휴대폰 데이터', ethernet: '유선' }[navigator.connection.type] : '';
+    return ['[후프 듀얼 연결 기록]', `버전 v${ver} · 온라인 규칙 ${NET_V} · ${BB.lite ? '휴대폰' : BB.touch ? '태블릿' : '컴퓨터'}${net ? ' · ' + net : ''}`, `경기 ${Math.floor(sec / 60)}분 ${Math.round(sec % 60)}초 · 연결 방식: ${L.path || '모름'}`,
+      `핑: 보통 ${q(0.5)} · 가장 짧음 ${q(0)} · 느릴 때 ${q(0.95)} · 가장 김 ${q(1)} (${p.length}번 잼)`,
+      `끊김: ${L.lost}번${L.lost ? ` · 다시 잇는 데 모두 ${((L.lostMs + (L.lostAt ? performance.now() - L.lostAt : 0)) / 1000).toFixed(1)}초` : ''}`,
+      S ? `되감기: ${S.rollbacks}번 · 한 번에 평균 ${(S.rolled / Math.max(1, S.rollbacks)).toFixed(1)}프레임 · 최대 ${S.maxRollback}프레임 · 입력 지연 ${S.delay}프레임` : '', S ? `기다리느라 멈춤: ${pc(S.stalls)} · 두 화면 일치: ${S.desync == null ? '예' : '아니요(프레임 ' + S.desync + ')'}` : ''].filter(Boolean).join('\n');
+  }
+  $('btnLink').addEventListener('click', async () => {
+    const t = linkReport(), b = $('btnLink'); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* 아래에서 직접 보여 줌 */ }
+    if (ok) { b.textContent = '✓ 복사했어요'; setTimeout(() => { b.textContent = '📋 연결 기록 복사'; }, 2000); return; }
+    let x = $('linkText'); if (!x) { x = document.createElement('textarea'); x.id = 'linkText'; x.readOnly = true; x.rows = 6; x.style.cssText = 'width:100%;font-size:12px;margin-top:6px;user-select:text;-webkit-user-select:text'; $('resultDetail').appendChild(x); } x.value = t; x.select();
+  });
   const askMissing = (r) => { if (app.net && app.cfg) BB.Online.send({ t: 'rs', s: app.cfg.seed >>> 0, f: app.net.S.remConfirmed + 1, r }); };
   const callbacks = {
     onStatus: netStatus,
+    onFail: (kind, title, fix, more) => { netStatus('', 'err'); $('netStatus').innerHTML = `<b>${esc(title)}</b>${more ? ` <small>(${esc(more)})</small>` : ''}<div class="netfix">👉 ${esc(fix)}</div>`; $('netStatus').dataset.fail = kind; if (O.ser) BB.Party.toast({ kind: 'info', once: 'fail', text: title + ' ' + fix }); },
+    onPing: (ms) => { if (O.link && app.screen === 'match') { O.link.ping.push(ms); if (!O.link.path) { O.link.path = '…'; BB.Online.path().then((p) => { O.link.path = p; }); } } },
     canResume: () => app.mode === 'online' && !!app.net && O.phase === 'match' && !(O.ser && O.ser.done) && ['match', 'ceremony', 'result', 'replay'].includes(app.screen),
-    onLost: () => { O.lost = true; if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
+    onLost: () => { O.lost = true; if (O.link) { O.link.lost++; O.link.lostAt = performance.now(); } if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
     onReopen: () => askMissing(0),
-    onResumed: () => { O.lost = false; askMissing(0); if (O.mineAgain) BB.Online.send({ t: 'again' }); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
+    onResumed: () => { O.lost = false; if (O.link && O.link.lostAt) { O.link.lostMs += performance.now() - O.link.lostAt; O.link.lostAt = 0; } askMissing(0); if (O.mineAgain) BB.Online.send({ t: 'again' }); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
     onCode: (code) => { $('roomBox').classList.remove('hidden'); $('roomCode').textContent = code; netStatus('친구를 기다리는 중 · 코드나 링크를 보내세요', 'wait'); },
     onOpen: (role) => { O.phase = 'lobby'; O.me = role === 'host' ? 0 : 1; netStatus(role === 'host' ? '친구가 들어왔어요!' : '방에 들어왔어요!', 'ok'); sendHello(); },
     onMsg: onNetMsg,
@@ -736,12 +793,12 @@ window.BB = window.BB || {};
     },
   };
   // v3: 특수기·선수가 늘어남(v2와는 같이 못 함 — 모르는 특수기를 다르게 계산해 어긋남)
-  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: 6, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
+  function sendHello() { if (BB.Online.connected) BB.Online.send({ t: 'hello', v: NET_V, char: app.oChar, super: app.oSuper, kit: app.oKit, item: app.oItem, name: app.name }); }
   // v6: 속도 맞춤 방식이 바뀜(옛 버전과 섞이면 한쪽만 느려짐)
   function onNetMsg(m) {
     if (m.t === 'full') { netStatus('그 방은 이미 두 명이 있어요', 'err'); BB.Online.leave(); return; }
     if (m.t === 'hello') {
-      if (m.v !== 6) { netStatus('상대 게임 버전이 달라요. 둘 다 새로고침(Ctrl+F5) 해 주세요', 'err'); return; }
+      if (m.v !== NET_V) { BB.Online.fail('version', +m.v > NET_V ? '내 게임이 옛 버전이에요' : '상대 게임이 옛 버전이에요'); return; }
       O.peer = { char: R.CHARS[m.char] ? m.char : 'jun', super: BB.SUPERS[m.super] ? m.super : 'meteor', kit: R.KITS[m.kit] ? m.kit : 'classic', item: BB.ITEMS[m.item] ? m.item : 'none', name: cleanName(m.name) || '친구' };
       renderOnline();
       if (BB.Online.role === 'host' && O.phase === 'lobby') { O.phase = 'starting'; setTimeout(hostStart, 1500); } // 잠깐 기다려 지연(RTT) 측정
@@ -768,7 +825,7 @@ window.BB = window.BB || {};
   }
   function beginOnline(m) {
     if (O.phase === 'match' && app.mode === 'online' && app.net && app.cfg && app.cfg.seed === m.seed >>> 0) return; // 다시 받은 같은 시작 신호
-    O.mineAgain = false; O.peerAgain = false; O.phase = 'match'; O.stallT = 0;
+    O.mineAgain = false; O.peerAgain = false; O.phase = 'match'; O.stallT = 0; O.link = freshLink();
     startMatch({ mode: 'online', me: O.me, seed: m.seed >>> 0, delay: Math.max(2, Math.min(8, Math.round(m.delay) || 3)), supers: m.supers, looks: m.looks, kits: m.kits, arena: BB.ARENAS[m.arena] ? m.arena : 'dusk',
       items: Array.isArray(m.items) ? m.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null],
       names: O.me === 0 ? [myName(), O.peer.name] : [O.peer.name, myName()] });

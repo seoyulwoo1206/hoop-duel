@@ -23,7 +23,7 @@ window.BB = window.BB || {};
       remConfirmed: -1,       // 상대 입력이 빠짐없이 도착한 마지막 프레임
       remLatest: -1,          // 받은 상대 입력 중 가장 늦은 프레임
       rollbackFrom: Infinity,
-      rollbacks: 0, maxRollback: 0, stalls: 0, ticks: 0,
+      rollbacks: 0, maxRollback: 0, rolled: 0, stalls: 0, // rolled = 되감아 다시 계산한 프레임 합 ticks: 0,
       hashesMine: {}, hashesPeer: {}, desync: null, hashedUpTo: -1,
       sendBuf: [], lead: 0,   // lead = 내가 상대보다 실제로 앞선 프레임 수(부드럽게 평균)
     };
@@ -48,7 +48,7 @@ window.BB = window.BB || {};
       if (!S.snaps[from]) return;
       S.state = clone(S.snaps[from]);
       for (let f = from; f < S.frame; f++) simOne(f, null);
-      S.rollbacks++; S.maxRollback = Math.max(S.maxRollback, S.frame - from);
+      S.rollbacks++; S.rolled += S.frame - from; S.maxRollback = Math.max(S.maxRollback, S.frame - from);
     }
     function checkHashes() {
       // 확정된 프레임(양쪽 입력이 모두 확정되고 이미 계산함)의 해시를 60프레임마다 기록·전송

@@ -144,7 +144,7 @@ window.BB = window.BB || {};
       if (med > 21 && RQ > 0.75) { if (++rqBad >= 2) { RQ = 0.75; rqBad = 0; } } else rqBad = 0;
     }
     function fit() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1) * RQ;
+      const dpr = Math.min(BB.lite ? 1.5 : 2, window.devicePixelRatio || 1) * RQ; // 휴대폰은 1.5배까지만
       const cw = Math.max(640, Math.round((canvas.clientWidth || W) * dpr / 16) * 16);
       if (canvas.width !== cw) { canvas.width = cw; canvas.height = Math.round(cw * H / W); bg = null; }
       K = canvas.width / W;
@@ -987,7 +987,7 @@ window.BB = window.BB || {};
       const p = s.players[0];
       const keys = c.k || [], now = !!c.now;
       const bob = now ? Math.abs(Math.sin(time * 9)) * 6 : 0;
-      const kw = (k) => (k.length > 1 ? 74 : 50);
+      const nm = BB.keyName || ((k) => k), kw = (k) => (nm(k).length > 1 ? 74 : 50);
       g.font = `bold 15px ${FONT_UI}`;
       const tw = g.measureText(c.t || '').width;
       const keysW = keys.reduce((a, k) => a + kw(k) + 8, 0) - (keys.length ? 8 : 0);
@@ -1003,7 +1003,7 @@ window.BB = window.BB || {};
         const w2 = kw(k), ky = top + 10;
         g.fillStyle = '#0a0c22'; rr(kx, ky + 5, w2, 42, 9); g.fill();
         g.fillStyle = now ? '#7dff8a' : '#e8ecff'; rr(kx, ky, w2, 42, 9); g.fill();
-        g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${k.length > 1 ? 18 : 28}px ${FONT}`; g.fillText(k, kx + w2 / 2, ky + 22);
+        g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${nm(k).length > 1 ? 20 : 28}px ${FONT}`; g.fillText(nm(k), kx + w2 / 2, ky + 22);
         kx += w2 + 8;
       }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 15px ${FONT_UI}`; g.fillStyle = now ? '#b9ffc2' : '#ffffff';
@@ -2002,7 +2002,7 @@ window.BB = window.BB || {};
         const str = String(s.score[i]).padStart(2, ' ');
         seg(str, bx + 14, top + 22, 42, '#ffc93c');
         emblem(cx + side * 210, top + 44, i, s.players[i].superM, s.players[i].superM >= 1, view.looks[i]);
-        if (s.players[i].item) itemBadge(cx + side * 290, top + 36, s.players[i], view.itemKeys && view.itemKeys[i]);
+        if (s.players[i].item) itemBadge(cx + side * 290, top + 36, s.players[i], view.itemKeys && (BB.keyName ? BB.keyName(view.itemKeys[i]) : view.itemKeys[i]));
       }
       // 시계
       g.fillStyle = '#05060f'; rr(cx - 50, top + 14, 100, 40, 8); g.fill();
@@ -2033,11 +2033,11 @@ window.BB = window.BB || {};
           const side = i === 0 ? -1 : 1, x = cx + side * 210;
           const k = 1 + Math.sin(time * 10) * 0.06;
           const nm = (SUPER_FX[s.players[i].superKind] || SUPER_FX.meteor).name;
-          comicText(`${nm}! ${view.superKeys[i]}`, x, top + 100, 17 * k, '#ffffff', '#ff5df2', 0, 1, 1, 17);
+          comicText(`${nm}! ${BB.keyName ? BB.keyName(view.superKeys[i]) : view.superKeys[i]}`, x, top + 100, 17 * k, '#ffffff', '#ff5df2', 0, 1, 1, 17);
         }
       }
       // 조작 안내(왼쪽 위)
-      if (view.keys) { // 간단한 키 칩: [키] 동작
+      if (view.keys && !BB.touch) { // 간단한 키 칩: [키] 동작
         let x = 14, y = 14;
         for (const row of view.keys) {
           x = 14;
@@ -2323,6 +2323,7 @@ window.BB = window.BB || {};
       if (line) out.push(line); return out;
     }
     function drawDemoCard(h, s) {
+      if (BB.touch) h = Object.assign({}, h, { text: BB.keyText(h.text), why: BB.keyText(h.why) });
       const p = s.players[h.who === 1 ? 1 : 0], px = sx(p.x), py = sy(p.y) - 85;
       g.save(); // 스포트라이트
       const sp = g.createRadialGradient(px, py, 105, px, py, 210); sp.addColorStop(0, 'rgba(5,3,20,0)'); sp.addColorStop(1, 'rgba(5,3,20,0.55)');
@@ -2343,6 +2344,7 @@ window.BB = window.BB || {};
       g.restore();
     }
     function drawDemoBars(dm) {
+      if (BB.touch) dm = Object.assign({}, dm, { caption: BB.keyText(dm.caption) });
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
       g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
       g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
@@ -2524,7 +2526,9 @@ window.BB = window.BB || {};
       if (BB.use3d) { // 3D: 사람 모델 얼굴 사진(3D 파일·모델이 아직 준비 안 됐으면 2D로 그리고 잠시 뒤 다시)
         // [사용자 피드백] "캐릭터 화면도 예쁘게, 3D가 적용이 안 됨" → 팀 색 조명 무대 위에 사람 모델 얼굴 사진
         const T3 = kitColors(team, kit), big = Math.max(cv.width, cv.height) > 200;
-        const ph = BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(look, T3, big ? 512 : 320) : null;
+        // 휴대폰: 얼굴을 보여 주려고 모델을 새로 받지는 않는다(이미 받은 선수만 3D 얼굴)
+        const skip = BB.lite && BB.R3D && BB.R3D.has && !BB.R3D.has(look);
+        const ph = !skip && BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(look, T3, big ? 512 : 320) : null;
         if (ph) {
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height, sz = Math.max(h * 1.5, w * 0.58);
           c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
@@ -2548,7 +2552,7 @@ window.BB = window.BB || {};
           const fl = c2.createLinearGradient(0, h * 0.72, 0, h); fl.addColorStop(0, 'rgba(10,8,30,0)'); fl.addColorStop(1, 'rgba(10,8,30,0.55)'); c2.fillStyle = fl; c2.fillRect(0, h * 0.72, w, h * 0.28); // 아래쪽 그늘(이름표와 이어지게)
           return;
         }
-        if (wait3d(look)) { // 받는 중: 2D 얼굴 대신 팀 색 조명 + 실루엣, 다 받으면 바로 3D 얼굴로
+        if (!skip && wait3d(look)) { // 받는 중: 2D 얼굴 대신 팀 색 조명 + 실루엣, 다 받으면 바로 3D 얼굴로
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
           if (!stage) { const sp = c2.createRadialGradient(w / 2, h, 4, w / 2, h * 0.9, Math.max(w, h) * 0.75); sp.addColorStop(0, hexA(T3.light, 0.6)); sp.addColorStop(0.5, hexA(T3.main, 0.3)); sp.addColorStop(1, hexA(T3.dark, 0)); c2.fillStyle = sp; c2.fillRect(0, 0, w, h); }
           c2.globalAlpha = 0.55; silhouette(c2, w / 2, h * 0.56, h * 0.56, T3); c2.globalAlpha = 1;

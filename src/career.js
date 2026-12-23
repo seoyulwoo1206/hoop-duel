@@ -283,6 +283,7 @@ window.BB = window.BB || {};
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
   function reset() { D = fresh(); repair(D); save(); return D; }
+  function reload() { D = null; load(); save(); return D; } // 불러오기(backup.js) 뒤: 저장소에서 다시 읽고 고칠 것을 고침
 
   // 예전(v1) 커리어 → v2: 모은 것(선수·특수기·카드·유니폼·기록)은 그대로, 레벨은 같은 총 경험치로 새 곡선에 맞춰 다시 계산,
   // 깨 둔 리그만큼 지도 지역을 별 1개로 열어 둠(별은 다시 모을 수 있음). 코인은 최대 1500까지만 옮김.
@@ -787,7 +788,7 @@ window.BB = window.BB || {};
   function setSuper(k) { const d = load(); if (d.supers.indexOf(k) < 0) return false; d.superKind = k; save(); return true; }
   function setKit(k) { const d = load(); if (d.kits.indexOf(k) < 0) return false; d.kit = k; save(); return true; }
 
-  BB.Career = {
+  BB.Career = { reload,
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,

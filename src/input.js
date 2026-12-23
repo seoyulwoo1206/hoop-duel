@@ -27,10 +27,10 @@ window.BB = window.BB || {};
   function read(map) { let v = 0; for (const code of down) if (map[code]) v |= map[code]; return v; }
 
   BB.Input = {
-    solo: () => read(SOLO),
+    solo: () => read(SOLO) | (BB.Touch ? BB.Touch.bits() : 0), // 화면 단추(touch.js)도 같은 비트로 들어온다
     p1: () => read(P1),
     p2: () => read(P2),
     isDown: (code) => down.has(code),
-    clear: () => down.clear(),
+    clear: () => { down.clear(); if (BB.Touch) BB.Touch.clear(); },
   };
 })();

@@ -12,10 +12,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { unpack } from './hdm.js';
 import { decorateHead, athleteBody, paintKit, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
-const KMAX = 1.5, BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
+const LITE = !!window.BB.lite, KMAX = LITE ? 1.1 : 1.5, BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
 let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, fill = null, cvs = null, curK = 0;
 const figs = {}; // 모양 키 → 3D 선수
 const UP = new Vector3(0, 1, 0), tmpV = new Vector3(), tmpQ = new Quaternion(), tmpM = new Matrix4();
@@ -244,8 +246,8 @@ const GREEN = { hue: [85, 170], s0: 0.3, s1: 0.5, v0: 0.12, base: 0.72, sFull: 0
 const TRIPO = { tjun: { hue: [4, 36], s0: 0.62, s1: 0.76, v0: 0.3, base: 0.9, sFull: 0.9, edgeV: 0.86 }, tmax: GREEN, tdre: GREEN, tkofi: GREEN, tleo: GREEN, ttae: GREEN, tray: GREEN, tyuna: GREEN, tsol: GREEN, tzion: GREEN, tmina: GREEN, tkai: GREEN, tcoach: GREEN };
 function tripoMap(name, map, T) {
   const K = TRIPO[name], key = name + '|' + map.uuid + '|' + T.main; if (TEXC[key]) return TEXC[key];
-  const img = map.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const D = x.getImageData(0, 0, w, h), p = D.data;
+  const img = map.image, q0 = LITE ? 0.5 : 1, w = img.width * q0 | 0, h = img.height * q0 | 0, c = document.createElement('canvas'); c.width = w; c.height = h; // 휴대폰은 그림을 반으로 줄여 메모리를 아낀다
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); const D = x.getImageData(0, 0, w, h), p = D.data;
   const m = [1, 3, 5].map((i) => parseInt(T.main.slice(i, i + 2), 16));
   // 1) 유니폼 픽셀(진한 원래 색) 찾기 → 2) 둘레 4칸 안의 밝은 픽셀은 흰 테두리와 섞인 가장자리이므로 섞인 만큼만 바꿈(원래 색이 테두리에 남지 않게)
   const near = new Uint8Array(w * h), sat = (i) => {
@@ -311,12 +313,13 @@ function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다
   if (LOAD[n]) return; LOAD[n] = true;
   if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
   const id = (seedOf('file:' + n) >>> 0).toString(36);
-  fetch('assets/models/' + id + '.hdm?v=3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
-    const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM1') throw new Error('bad');
-    loader.parse(unmix(u.subarray(4), n), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
+  fetch('assets/models/' + id + '.hdm?v=4').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
+    const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM2') throw new Error('bad');
+    loader.parse(unpack(inflateSync(new Uint8Array(unmix(u.subarray(4), n)))), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
   }).catch(() => { BASE[n] = null; });
 }
 // 모델 준비 상태: ok(그릴 수 있음) / wait(받는 중, 안 받았으면 지금 시작) / fail(파일이 없거나 실패)
+function has(look) { return !!LOAD[modelName(look)]; } // 이미 받았거나 받는 중(새로 받기 시작하지 않음)
 function state(look) { const n = modelName(look); loadModel(n); return BASE[n] ? 'ok' : BASE[n] === null ? 'fail' : 'wait'; }
 const boneKey = (n) => n.replace(/^mixamorig\d*:?/, '');
 function hexMul(hex, k) { const c = new Color(hex); c.multiplyScalar(k); return c; }
@@ -690,11 +693,11 @@ function hero(J, T, S) {
 }
 // 큰 그림 전용 렌더러: [사용자 피드백 2026-12-22] "승리 세리머니 좀 끊김" → 작은 렌더러로 8조각을 이어 붙이면 조각마다 GPU를 기다려 끊겼다.
 //  세리머니와 큰 얼굴 사진(전에는 렌더러 크기를 바꾸느라 0.3초 멈춤)을 여기서 한 번에 그린다
-const BIG_W = 1600, BIG_H = 900; let BIGR = null, heroLast = 0, heroGap = 16, heroK = 1;
+const BIG_W = LITE ? 960 : 1600, BIG_H = LITE ? 540 : 900; let BIGR = null, heroLast = 0, heroGap = 16, heroK = 1;
 function bigRenderer() {
   if (BIGR !== null) return BIGR || null;
   try { BIGR = new WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: true }); } catch (e) { BIGR = false; return null; }
   BIGR.setPixelRatio(1); BIGR.setSize(BIG_W, BIG_H, false); BIGR.toneMapping = NeutralToneMapping; BIGR.toneMappingExposure = 1.0; BIGR.outputColorSpace = SRGBColorSpace; BIGR.shadowMap.enabled = false;
   return BIGR;
 }
-BB.R3D = { ready: true, state, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };
+BB.R3D = { ready: true, state, has, hero, renderPlayer, renderBall, portrait, dbg: LOOKDBG };

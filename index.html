@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="lock.js?v=5"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>후프 듀얼 (Hoop Duel)</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-64.png">
@@ -282,7 +282,7 @@
   /* 온라인 */
   .joinrow { display:flex; gap:8px; justify-content:center; margin:10px 0; } .joinrow input { width:180px; font-size:20px; text-transform:uppercase; text-align:center; border-radius:12px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:8px; letter-spacing:4px; }
   .roombox { margin:8px 0; } .roomcode { font-family:"Black Han Sans",sans-serif; font-size:56px; letter-spacing:10px; color:var(--gold); text-shadow:0 4px 0 var(--ink); }
-  .netstatus { margin:8px 0; padding:8px; border-radius:10px; background:#14173c; } .netstatus.ok { color:#7dff8a; } .netstatus.err { color:#ff8a8a; } .netstatus.wait { color:#ffd23f; }
+  .netfix { color:#ffe9a8; font-size:13.5px; font-weight:400; margin-top:4px; line-height:1.45; } .netstatus { margin:8px 0; padding:8px; border-radius:10px; background:#14173c; } .netstatus.ok { color:#7dff8a; } .netstatus.err { color:#ff8a8a; } .netstatus.wait { color:#ffd23f; }
   .peerbox { margin:6px 0; font-size:14px; }
   .otabs { display:flex; gap:6px; justify-content:center; margin:2px 0 10px; border-bottom:2px solid #343a85; } .otabs .tab { padding:8px 14px; font-size:14px; }
   .netbox button.mini, .fnote button { padding:6px 11px; font-size:12px; border-radius:10px; } button.mini.yes, .fnote button.yes { background:linear-gradient(#2fa06a,#1d6e48); } button.mini.x { background:#3a2148; padding:6px 9px; } .netbox button:disabled { opacity:0.35; cursor:default; }
@@ -338,12 +338,64 @@
   .schap { padding:12px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); } .schap.lock { opacity:.45; }
   .schap h4 { margin:0 0 4px; font-size:16px; } .schap .row { margin-top:8px; gap:6px; justify-content:flex-start; }
   .storyhead { margin:0 0 10px; padding:10px 14px; border-radius:12px; background:linear-gradient(90deg, rgba(255,122,26,0.18), rgba(23,179,163,0.12)); border:1px solid rgba(255,255,255,0.15); line-height:1.5; }
+
+  /* 커리어 내보내기·불러오기 */
+  .bkbox { margin-top:12px; padding:10px 14px; border:2px solid #343a85; border-radius:14px; background:rgba(10,12,40,0.55); text-align:left; } .bkbox .row { margin-top:8px; justify-content:flex-start; } .bkbox textarea { width:100%; margin-top:8px; border-radius:10px; border:2px solid #3e4390; background:#0b0d24; color:#fff; padding:8px; font:12px Consolas,monospace; resize:vertical; -webkit-user-select:text; user-select:text; }
+  .filebtn { cursor:pointer; display:inline-block; font-weight:900; border-radius:14px; background:#2b3566; padding:5px 10px; font-size:12px; } .filebtn input { display:none; }
+  .bkmsg { margin-top:9px; padding:8px 11px; border-radius:10px; background:rgba(60,160,90,0.22); border:1px solid #7dff8a; font-size:13px; } .bkmsg.bad { background:rgba(190,60,60,0.25); border-color:#ff8a8a; } .bkcmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; } .bkcmp small { display:block; color:var(--gold); }
+
+  /* ── 처음 온 사람의 첫 화면: '바로 한 판'이 가장 크게 ── */
+  #goNow { display:none; width:100%; margin:12px 0 4px; padding:18px 20px 16px; background:linear-gradient(#ffb03c,#e2500a); box-shadow:0 7px 0 #8a3500, 0 0 34px rgba(255,150,50,0.45); border-radius:20px; animation:nowPulse 1.8s ease-in-out infinite; }
+  #goNow b { display:block; font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:clamp(30px,4.4vw,46px); line-height:1.1; } #goNow small { display:block; font-size:15px; font-weight:700; margin-top:5px; }
+  @keyframes nowPulse { 50% { filter:brightness(1.12); } }
+  #menu.first #goNow { display:block; } #menu.first .keys, #menu.first .namerow, #menu.first .pnbtn { display:none; }
+  #menu.first .homebtns { grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 4px; } #menu.first .homebtns .hb { padding:8px 10px; } #menu.first .homebtns .hb b { font-size:17px; } #menu.first .homebtns .hb small { display:none; }
+  #introSkip { position:absolute; left:14px; top:14px; z-index:6; font-size:14px; padding:9px 14px; background:rgba(20,22,60,0.85); border:2px solid #c9cff5; }
+
+  /* ── 터치 조작 ── 단추는 경기장 양옆 빈자리(--gut)에만 놓아 선수·점수판을 가리지 않는다 */
+  #touch, #rotate, #demoGo, .touchonly { display:none; } body:not(.touch) .touchbr { display:none; }
+  body.touch { --gut:max(84px, env(safe-area-inset-left), env(safe-area-inset-right)); display:flex; align-items:center; justify-content:center; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  body.touch #wrap { width:min(calc(100vw - 2 * var(--gut)), calc(100vh * 16 / 9)); width:min(calc(100vw - 2 * var(--gut)), calc(100dvh * 16 / 9)); margin:0; flex:none; border-radius:0; }
+  body.touch #hint, body.touch .keys, body.touch #btnLocal2, body.touch #btn3d { display:none; }
+  body.touch .overlay, body.touch #patchNote, body.touch #splash { position:fixed; } body.touch .overlay .card { touch-action:pan-y; }
+  body.touch .touchonly { display:block; }
+  body.touch.playing #touch { display:block; }
+  body.touch .topbtns { position:fixed; left:calc((var(--gut) - 42px) / 2); right:auto; top:8px; flex-direction:column; gap:6px; } body.touch .topbtns button { width:42px; height:38px; font-size:15px; }
+  #tArea { position:fixed; left:0; top:100px; bottom:0; width:46vw; z-index:7; touch-action:none; }
+  #tPad { position:fixed; left:calc((var(--gut) - 78px) / 2); bottom:22px; width:78px; height:150px; z-index:6; border-radius:39px; border:2px solid rgba(201,207,245,0.55); background:rgba(20,24,70,0.55); pointer-events:none; }
+  #tPad.on { border-color:var(--gold); } #tPad::before { content:'◀  ▶'; white-space:pre; position:absolute; left:0; right:0; top:29px; text-align:center; font-size:15px; opacity:0.75; } #tPad::after { content:'▼'; position:absolute; left:0; right:0; bottom:12px; text-align:center; font-size:15px; opacity:0.75; } #tPad.dn::after { color:var(--gold); opacity:1; }
+  #tKnob { position:absolute; left:17px; top:18px; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.32); border:2px solid rgba(255,255,255,0.7); box-sizing:border-box; }
+  #tBtns { position:fixed; right:0; bottom:10px; width:var(--gut); display:flex; flex-direction:column; align-items:center; gap:7px; z-index:7; }
+  #tBtns button { position:relative; padding:0; width:62px; height:62px; border-radius:50%; font-size:16px; line-height:1; border:3px solid rgba(255,255,255,0.75); box-shadow:none; touch-action:none; transition:none; overflow:hidden; } #tBtns button:hover { transform:none; filter:none; }
+  #tBtns button.on { transform:scale(0.92); filter:brightness(1.35); } #tBtns button span { position:relative; z-index:1; pointer-events:none; }
+  #tBtns [data-btn="UP"] { width:78px; height:78px; font-size:21px; background:linear-gradient(#ff9a3c,#d2560a); } #tBtns [data-btn="ACT"] { background:linear-gradient(#2fd1c0,#0f8f83); font-size:15px; } #tBtns [data-btn="ACT"].cd { opacity:0.45; }
+  #tBtns [data-btn="SUP"], #tBtns [data-btn="ITEM"] { width:54px; height:54px; font-size:14px; background:linear-gradient(to top, rgba(214,72,214,0.95) var(--p,0%), rgba(40,30,80,0.9) var(--p,0%)); border-color:rgba(255,255,255,0.4); } #tBtns [data-btn="ITEM"] { background:linear-gradient(to top, rgba(60,170,90,0.95) var(--p,0%), rgba(26,50,50,0.9) var(--p,0%)); font-size:20px; }
+  #tBtns .ready { border-color:var(--gold) !important; box-shadow:0 0 14px rgba(255,210,63,0.8) !important; }
+  body.touch #introSkip { position:fixed; left:auto; right:6px; top:8px; width:calc(var(--gut) - 12px); padding:8px 2px; font-size:13px; line-height:1.3; white-space:normal; }
+  body.touch #trainHud { top:19%; padding:4px 14px 5px; width:auto; min-width:0; max-width:92%; } body.touch #trainHud .th-name { display:inline; font-size:15px; margin-right:8px; } body.touch #trainHud .th-how { display:inline; font-size:13px; } body.touch #trainHud .th-prog { font-size:12px; margin:2px 0 0; letter-spacing:0; } body.touch #trainHud .th-msg { font-size:12px; min-height:0; margin:0; }
+  @media (max-height:360px) { #tBtns { gap:4px; } #tBtns [data-btn="UP"] { width:68px; height:68px; } #tBtns button { width:54px; height:54px; } #tBtns [data-btn="SUP"], #tBtns [data-btn="ITEM"] { width:46px; height:46px; } }
+  body.touch.demo #demoGo { display:block; position:fixed; right:6px; bottom:16px; width:calc(var(--gut) - 12px); padding:14px 4px; font-size:14px; z-index:8; } body.touch.demo #touch { display:none; }
+  body.touch.upright #rotate { display:flex; position:fixed; inset:0; z-index:60; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; background:radial-gradient(ellipse at 50% 45%, #2a2f6e 0%, #0b0d24 75%); }
+  #rotate .ph { width:64px; height:108px; border:5px solid #fff3c4; border-radius:14px; animation:turn 2.2s ease-in-out infinite; } @keyframes turn { 0%,25% { transform:none; } 60%,100% { transform:rotate(-90deg); } }
+  #rotate b { font-family:"Black Han Sans","Malgun Gothic",sans-serif; font-weight:400; font-size:28px; color:var(--gold); margin-top:14px; }
+  /* 낮은 화면(가로로 든 휴대폰): 메뉴를 촘촘하게 */
+  body.touch .card { max-width:calc(100vw - 16px); max-height:calc(100vh - 10px); max-height:calc(100dvh - 10px); border-radius:16px; }
+  @media (max-height:500px) {
+    body.touch .logoimg { height:74px; } body.touch .card.home { width:min(700px, 96vw); padding:6px 16px 8px; } body.touch .sub { display:none; } body.touch .namerow { margin-top:4px; }
+    body.touch .homebtns { gap:7px; margin:8px 0 5px; } body.touch .homebtns .hb { padding:7px 10px !important; } body.touch .homebtns .hb b { font-size:18px !important; } body.touch .homebtns .hb small { font-size:11px; }
+    body.touch #menu.first .homebtns { grid-template-columns:repeat(5,1fr); } body.touch #menu.first .homebtns .hb b { font-size:15px !important; white-space:nowrap; } body.touch #goNow { padding:12px 16px; margin-top:6px; }
+    body.touch .card.wide { zoom:0.8; width:calc((100vw - 16px) / 0.8); max-width:none; max-height:calc((100vh - 10px) / 0.8); max-height:calc((100dvh - 10px) / 0.8); padding:6px 14px 8px; }
+    body.touch #menu:not(.first) .homebtns { grid-template-columns:repeat(3,1fr); } body.touch .namerow input { padding:3px 10px; font-size:16px; } body.touch .touchonly .mini { padding:4px 10px; font-size:12px; } body.touch #patchNote .card { padding:8px 14px; } body.touch .pn-title { font-size:22px; }
+    body.touch .big { font-size:36px; margin:0; } body.touch #resultScore { font-size:30px; } body.touch #result .card { padding:6px 14px 8px; } body.touch #result button { padding:8px 12px; font-size:14px; }
+    body.touch .lessons { grid-template-columns:repeat(2,1fr); }
+  }
 </style>
 </head>
 <body>
 <div id="wrap">
   <div id="splash"><img src="assets/logo-512.webp" alt="후프 듀얼 (Hoop Duel)"><div class="sptag">후프 듀얼 · 1대1 길거리 농구</div></div>
   <canvas id="game" width="1280" height="720"></canvas>
+  <button id="introSkip" class="hidden">건너뛰고 <br class="touchbr">경기 시작 ▶</button>
   <div class="topbtns">
     <button id="btnPause" title="일시정지 (Esc)">❚❚</button>
     <button id="btnSound" title="소리 (M)">♪</button>
@@ -356,6 +408,7 @@
       <img class="logoimg" src="assets/logo-512.webp" alt="후프 듀얼 (Hoop Duel)" width="512" height="493">
       <div class="sub"><b>후프 듀얼</b> · 1대1 길거리 농구</div>
       <div class="namerow"><label for="myName">내 이름</label><input id="myName" maxlength="10" placeholder="이름을 입력하세요" autocomplete="off"><span class="dim" id="nameSaved"></span></div>
+      <button id="goNow"><b>🏀 바로 한 판</b><small>30초 동안 이동 · 슛 · 스틸을 해 보고 바로 경기해요</small></button>
       <div class="homebtns">
         <button id="goCareer" class="hb primary"><b>커리어</b><small id="careerSub">동네 코트부터 챔피언십까지</small></button>
         <button id="goQuick" class="hb"><b>빠른 경기</b><small>상대·난이도 골라 한 판</small></button>
@@ -373,6 +426,7 @@
         <tr><td>골대로 대시 중 ↓</td><td>유로 스텝</td><td>골대로 달리며 X</td><td>플로터 <span class="dim">(1.4~3.4m)</span></td></tr>
         <tr><td>골대 반대 방향키 + ↑</td><td>페이더웨이</td><td>슛 뗄 때 ↓ 누르고</td><td>뱅크슛 조준</td></tr>
       </table>
+      <div class="touchonly dim small">왼쪽을 밀어 이동(두 번 = 대시), 아래로 당기면 페이크·손 들기 · 오른쪽 단추로 슛·스틸 <button id="btnFull" class="mini">⛶ 전체 화면</button></div>
       <button id="btnPatch" class="pnbtn">📰 업데이트 소식<span class="new" id="pnNew"></span></button>
     </div>
   </div>
@@ -544,6 +598,7 @@
         <button id="btnAgain" class="primary">다시 하기 (Enter)</button>
         <button id="btnHL" class="alt hidden">명장면</button>
         <button id="btnHLFull" class="alt hidden">풀 하이라이트</button>
+        <button id="btnLink" class="hidden">📋 연결 기록 복사</button>
         <button id="btnMenu2">나가기 (Esc)</button>
       </div>
     </div>
@@ -559,6 +614,11 @@
 </div>
 <div id="hint"></div>
 
+<!-- 터치 조작: 경기장 양옆 빈자리 -->
+<div id="touch"><div id="tArea"></div><div id="tPad"><div id="tKnob"></div></div>
+  <div id="tBtns"><button data-btn="ITEM"><span>템</span></button><button data-btn="SUP"><span>특수</span></button><button data-btn="ACT"><span>스틸</span></button><button data-btn="UP"><span>슛</span></button></div></div>
+<button id="demoGo" class="primary">바로<br>연습 ▶</button>
+<div id="rotate"><div class="ph"></div><b>휴대폰을 가로로 돌려 주세요</b><div>경기장이 옆으로 길어서 가로로 봐야 편해요</div><button id="btnTurn" class="primary">전체 화면으로 돌리기</button><div class="dim small">화면이 안 돌아가면 휴대폰의 '세로 고정'을 꺼 주세요</div></div>
 <script src="src/config.js?v=68"></script>
 <script src="src/sim.js?v=68"></script>
 <script src="src/ai.js?v=68"></script>
@@ -568,12 +628,15 @@
 <script src="src/cup.js?v=68"></script>
 <script src="src/friends.js?v=68"></script>
 <script src="src/input.js?v=68"></script>
+<script src="src/touch.js?v=68"></script>
 <script src="src/audio.js?v=68"></script>
 <script src="src/render.js?v=68"></script>
 <script src="src/ceremony.js?v=68"></script>
 <script src="src/train.js?v=68"></script>
+<script src="src/intro.js?v=68"></script>
 <script src="src/patchnotes.js?v=68"></script>
 <script src="src/screens.js?v=68"></script>
+<script src="src/backup.js?v=68"></script>
 <script src="src/careerui.js?v=68"></script>
 <script src="src/story.js?v=68"></script>
 <script src="src/dev.js?v=68"></script>
