@@ -31,8 +31,9 @@ window.BB = window.BB || {};
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
   const elastic = (t) => { t = clamp(t, 0, 1); return t === 1 ? 1 : 1 - Math.pow(2, -10 * t) * Math.cos(t * 10.5); };
-  const FONT = '"Black Han Sans","Malgun Gothic","Segoe UI",sans-serif';
+  const FONT = '"Noto Sans KR","Malgun Gothic","Segoe UI",sans-serif'; // 굵기 800과 함께 쓴다
   const FONT_UI = '"Segoe UI","Malgun Gothic",sans-serif';
+  const glow = (v) => (BB.lite ? 0 : v); // 빛 번짐: 휴대폰에서는 끈다(갤럭시 S21에서 초당 51장 → 60장 차이)
 
   function rng(seed) {
     let s = seed >>> 0;
@@ -235,7 +236,7 @@ window.BB = window.BB || {};
         b.fillStyle = TEAMS[t].dark; b.beginPath(); b.moveTo(x - 18, 112); b.lineTo(x + 18, 112); b.lineTo(x + 18, 186); b.lineTo(x, 198); b.lineTo(x - 18, 186); b.closePath(); b.fill();
         b.strokeStyle = TEAMS[t].light; b.lineWidth = 2; b.stroke();
         b.fillStyle = '#ffe58a'; starPath(x, 138, 10, 5, 0.45); b.fill();
-        b.fillStyle = '#fff'; b.font = `10px ${FONT}`; b.textAlign = 'center'; b.fillText(TEAMS[t].tag, x, 170);
+        b.fillStyle = '#fff'; b.font = `800 10px ${FONT}`; b.textAlign = 'center'; b.fillText(TEAMS[t].tag, x, 170);
       }
       // 관중석 벽 + 좌석 줄
       gr = b.createLinearGradient(0, 300, 0, 500);
@@ -307,7 +308,7 @@ window.BB = window.BB || {};
           b.strokeStyle = '#ffffff'; b.lineWidth = 3.5; b.stroke();
           // 바닥 글씨 "3"(라인 바로 바깥)
           b.save(); b.translate(fpx(rx + inward * (C.threeDist - 0.2), 0.24), fpy(0.24)); b.scale(1, 0.45);
-          b.font = `44px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
+          b.font = `800 44px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
           b.fillStyle = hexA(T.light, 0.55); b.fillText('3', 0, 0); b.restore();
         });
       }
@@ -323,7 +324,7 @@ window.BB = window.BB || {};
       b.strokeStyle = 'rgba(28,18,48,0.85)'; b.lineWidth = 5; b.stroke();
       b.lineWidth = 3.5; b.beginPath(); b.moveTo(-62, 0); b.lineTo(62, 0); b.moveTo(0, -62); b.lineTo(0, 62); b.stroke();
       b.beginPath(); b.arc(-80, 0, 58, -0.8, 0.8); b.stroke(); b.beginPath(); b.arc(80, 0, 58, Math.PI - 0.8, Math.PI + 0.8); b.stroke();
-      b.fillStyle = '#fff3df'; b.font = `30px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
+      b.fillStyle = '#fff3df'; b.font = `800 30px ${FONT}`; b.textAlign = 'center'; b.textBaseline = 'middle';
       b.lineWidth = 7; b.strokeStyle = 'rgba(28,18,48,0.9)'; b.strokeText('HOOP DUEL', 0, 4); b.fillText('HOOP DUEL', 0, 4);
       b.restore();
       for (const f3 of threeLines) f3();
@@ -339,10 +340,19 @@ window.BB = window.BB || {};
     // ── 관중 ────────────────────────────────────────────
     // 한 사람의 몸·머리를 음영(빛은 왼쪽 위)으로 미리 그려 둔다: 로컬 단위(s=1), 원점 = 몸 위쪽 가운데
     const FAN_BOX = { x: -16, y: -27, w: 32, h: 45 };
-    function fanSprite(f) {
-      const k = K * f.sc * 1.0, c = document.createElement('canvas');
-      c.width = Math.ceil(FAN_BOX.w * k); c.height = Math.ceil(FAN_BOX.h * k);
-      const x = c.getContext('2d'); x.scale(k, k); x.translate(-FAN_BOX.x, -FAN_BOX.y);
+    // [2026-12-24 갤럭시 S21 실측] 관중마다 캔버스를 따로 두면(170여 장) 그래픽 칩이 한 장면에 그림을 190번 갈아 끼워 초당 9장까지 떨어졌다.
+    //  → 모두 큰 그림 한 장(crowdCv)에 모아 두고 잘라 쓴다. 모습은 그대로
+    let crowdCv = null;
+    function buildFans() {
+      const PAD = 2, cell = (f) => [Math.ceil(FAN_BOX.w * K * f.sc), Math.ceil(FAN_BOX.h * K * f.sc)], MAXW = 2048;
+      let x = PAD, y = PAD, rowH = 0, wide = 0;
+      for (const f of crowd) { const [w, h] = cell(f); if (x + w + PAD > MAXW) { x = PAD; y += rowH + PAD; rowH = 0; } f.spr = [x, y, w, h]; x += w + PAD; wide = Math.max(wide, x); rowH = Math.max(rowH, h); }
+      crowdCv = document.createElement('canvas'); crowdCv.width = wide; crowdCv.height = y + rowH + PAD;
+      const c = crowdCv.getContext('2d');
+      for (const f of crowd) { c.save(); c.beginPath(); c.rect(f.spr[0], f.spr[1], f.spr[2], f.spr[3]); c.clip(); c.translate(f.spr[0], f.spr[1]); paintFan(c, f); c.restore(); }
+    }
+    function paintFan(x, f) {
+      const k = K * f.sc; x.scale(k, k); x.translate(-FAN_BOX.x, -FAN_BOX.y);
       const sk = f.skin, shd = shadeHex(sk, 0.72), hl = mixHex(sk, '#ffffff', 0.28), sh = f.shirt, shD = shadeHex(sh, 0.58), shL = mixHex(sh, '#ffffff', 0.25);
       // 몸(어깨가 둥근 상체)
       const body = () => { x.beginPath(); x.moveTo(-10, 17); x.lineTo(-10.5, 4); x.quadraticCurveTo(-10.5, -2, -4, -2.5); x.lineTo(4, -2.5); x.quadraticCurveTo(10.5, -2, 10.5, 4); x.lineTo(10, 17); x.closePath(); };
@@ -373,7 +383,6 @@ window.BB = window.BB || {};
       else { x.ellipse(0, -13.6, 6.4, 4.6, 0, Math.PI, TAU); } // 까까머리
       x.fill();
       x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 1; x.beginPath(); x.arc(-1.6, -12.5, 5, Math.PI * 1.15, Math.PI * 1.45); x.stroke(); // 머리 윤기
-      return c;
     }
     // 팔은 줄(행)마다 모아서 한꺼번에 그린다(같은 색끼리 한 번에 칠해 빠르게)
     const AB = { out: [], skin: new Map(), sleeve: new Map(), hand: new Map() };
@@ -396,7 +405,7 @@ window.BB = window.BB || {};
     }
     function drawCrowd() {
       const ch = Math.min(1, fx.cheer), dt0 = fx.dtCrowd || 0;
-      if (crowdK !== K) { crowdK = K; for (const f of crowd) f.spr = null; }
+      if (crowdK !== K) { crowdK = K; buildFans(); }
       // 파도타기: 조용할 때 가끔 관중석을 따라 한 바퀴 지나간다
       waveT -= dt0; if (waveT < -4) waveT = 18 + Math.random() * 10;
       const waveX = waveT < 0 ? (-waveT / 4) * (W + 200) - 100 : -999;
@@ -407,7 +416,6 @@ window.BB = window.BB || {};
         // 1) 상태 정하기 + 뒤쪽 팔(들어 올린 팔)
         for (const f of crowd) {
           if (f.row !== row) continue;
-          if (!f.spr) f.spr = fanSprite(f);
           let mood = 'sit', lift = 0;
           const wv = Math.abs(f.x - waveX) < 70 ? 1 - Math.abs(f.x - waveX) / 70 : 0;
           if (tm >= 0 && f.team === 1 - tm && ch > 0.3) mood = 'sad';
@@ -446,7 +454,7 @@ window.BB = window.BB || {};
             g.fillStyle = 'rgba(15,10,30,0.6)'; rr(px - 15 * s, py - 8 * s, 30 * s, 16 * s, 2 * s); g.fill();
             const sg2 = g.createLinearGradient(px, py - 8 * s, px, py + 8 * s); sg2.addColorStop(0, tc.light); sg2.addColorStop(1, tc.main);
             g.fillStyle = sg2; rr(px - 14 * s, py - 7 * s, 28 * s, 14 * s, 2 * s); g.fill();
-            g.fillStyle = '#ffffff'; g.font = `${Math.round(7 * s)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tc.tag, px, py + 0.5);
+            g.fillStyle = '#ffffff'; g.font = `800 ${Math.round(7 * s)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tc.tag, px, py + 0.5);
           } else if (kind === 'towel') {
             const sw = Math.sin(time * 14 + it.f.ph); g.fillStyle = tc.main; g.beginPath(); g.moveTo(px, py);
             g.quadraticCurveTo(px + 10 * s, py - 10 * s * sw, px + 16 * s, py - 2 * s + 6 * s * sw); g.lineTo(px + 14 * s, py + 5 * s + 6 * s * sw); g.quadraticCurveTo(px + 8 * s, py + 2 * s, px, py + 4 * s); g.closePath(); g.fill();
@@ -457,7 +465,7 @@ window.BB = window.BB || {};
           }
         }
         // 3) 몸·머리(미리 그린 그림)
-        for (const it of list) g.drawImage(it.f.spr, it.x + FAN_BOX.x * s, it.y + FAN_BOX.y * s, FAN_BOX.w * s, FAN_BOX.h * s);
+        for (const it of list) g.drawImage(crowdCv, it.f.spr[0], it.f.spr[1], it.f.spr[2], it.f.spr[3], it.x + FAN_BOX.x * s, it.y + FAN_BOX.y * s, FAN_BOX.w * s, FAN_BOX.h * s);
         // 4) 눈(공 쪽을 본다)·입: 같은 색끼리 한 번에
         g.fillStyle = '#1b1020'; g.beginPath();
         for (const it of list) { if (it.mood === 'cheer' && it.ex > 0.8) continue; const lk = clamp((ballX - it.x) / 400, -1, 1) * 1.2 * s; g.rect(it.x - 3.5 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); g.rect(it.x + 2 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); }
@@ -507,10 +515,10 @@ window.BB = window.BB || {};
       g.fillStyle = '#081026'; g.fillRect(0, 500, W, 40);
       let text = AR.led, col = '#ffb020', speed = 60;
       if (fx.led && fx.led.t < 2.4) { text = fx.led.text; col = fx.led.color; speed = 220; }
-      g.font = `26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.font = `800 26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
       const tw = g.measureText(text).width + 40;
       const off = -((time * speed) % tw);
-      g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 10;
+      g.fillStyle = col; g.shadowColor = col; g.shadowBlur = glow(10);
       for (let x = off; x < W; x += tw) g.fillText(text, x, 521);
       g.shadowBlur = 0;
       // LED 도트 질감
@@ -976,7 +984,7 @@ window.BB = window.BB || {};
         g.fillStyle = '#7dff8a'; g.strokeStyle = OUT; g.lineWidth = 3;
         g.beginPath(); g.moveTo(x, y - 16); g.lineTo(x + 13, y); g.lineTo(x + 5, y); g.lineTo(x + 5, y + 12); g.lineTo(x - 5, y + 12); g.lineTo(x - 5, y); g.lineTo(x - 13, y); g.closePath();
         g.fill(); g.stroke();
-        g.font = `20px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5;
+        g.font = `800 20px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5;
         g.strokeText('지금 블록!', x, y + 28); g.fillText('지금 블록!', x, y + 28);
         g.restore();
       }
@@ -1003,7 +1011,7 @@ window.BB = window.BB || {};
         const w2 = kw(k), ky = top + 10;
         g.fillStyle = '#0a0c22'; rr(kx, ky + 5, w2, 42, 9); g.fill();
         g.fillStyle = now ? '#7dff8a' : '#e8ecff'; rr(kx, ky, w2, 42, 9); g.fill();
-        g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${nm(k).length > 1 ? 20 : 28}px ${FONT}`; g.fillText(nm(k), kx + w2 / 2, ky + 22);
+        g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${nm(k).length > 1 ? 20 : 28}px ${FONT}`; g.fillText(nm(k), kx + w2 / 2, ky + 22);
         kx += w2 + 8;
       }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 15px ${FONT_UI}`; g.fillStyle = now ? '#b9ffc2' : '#ffffff';
@@ -1175,7 +1183,7 @@ window.BB = window.BB || {};
         g.beginPath(); g.moveTo(-6 * WK, wst - 6); g.quadraticCurveTo(0, wst - 3, 7 * WK, wst - 7); g.stroke();
         // 등번호: 좌우 반전된 상태에서도 글자는 바로 보이게
         g.save(); g.translate(2 * WK, (top + wst) / 2 + 3); g.scale(f * (o.turnX < 0 ? -1 : 1), 1);
-        g.fillStyle = T.trim; g.strokeStyle = OUT; g.lineWidth = 2; g.font = `14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = T.trim; g.strokeStyle = OUT; g.lineWidth = 2; g.font = `800 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
         const num = ch.num || (idx === 0 ? '7' : '23');
         g.strokeText(num, 0, 0); g.fillText(num, 0, 0);
         g.restore();
@@ -1255,14 +1263,14 @@ window.BB = window.BB || {};
     }
     // 지그재그 전기 테두리
     function electric(cx, cy, rx, ry, col) {
-      g.strokeStyle = col; g.lineWidth = 2.5; g.shadowColor = col; g.shadowBlur = 12;
+      g.strokeStyle = col; g.lineWidth = 2.5; g.shadowColor = col; g.shadowBlur = glow(12);
       g.beginPath();
       for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU, j = (Math.random() - 0.5) * 14; g.lineTo(cx + Math.cos(a) * (rx + j), cy + Math.sin(a) * (ry + j)); }
       g.stroke(); g.shadowBlur = 0;
     }
     function bolt(x0, y0, x1, y1, col, w) {
       const n = 9;
-      g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'miter'; g.shadowColor = col; g.shadowBlur = 18;
+      g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'miter'; g.shadowColor = col; g.shadowBlur = glow(18);
       g.beginPath(); g.moveTo(x0, y0);
       for (let k = 1; k < n; k++) { const t = k / n; g.lineTo(lerp(x0, x1, t) + (Math.random() - 0.5) * 40, lerp(y0, y1, t) + (Math.random() - 0.5) * 12); }
       g.lineTo(x1, y1); g.stroke();
@@ -1859,12 +1867,12 @@ window.BB = window.BB || {};
     function comicSprite(text, bs, c1, c2) {
       const m = text.match(EMOJI), emo = m ? m[1] : '', body = m ? text.slice(m[0].length) : text;
       const dep = Math.max(3, Math.round(bs * 0.1)), c2h = c2.length === 7 ? c2 : '#ffb020';
-      const mc = document.createElement('canvas').getContext('2d'); mc.font = `${bs}px ${FONT}`;
+      const mc = document.createElement('canvas').getContext('2d'); mc.font = `800 ${bs}px ${FONT}`;
       const ew = emo ? mc.measureText(emo + ' ').width : 0, tw = mc.measureText(body).width, w = ew + tw + bs * 0.8 + dep, h = bs * 1.9 + dep;
       const c = document.createElement('canvas'), k = Math.min(bs > 120 ? 1.6 : 3, Math.max(1, K)); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
       const x = c.getContext('2d'); x.scale(k, k); x.translate(bs * 0.4 + ew / 2 + tw / 2 - ew / 2 + ew / 2, h / 2 - dep / 2);
       const cx = ew / 2; // 글자 몸통 가운데(그림문자 폭의 절반만큼 오른쪽)
-      x.font = `${bs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      x.font = `800 ${bs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       if (body) {
         x.fillStyle = 'rgba(10,5,25,0.45)'; x.fillText(body, cx + dep * 0.6 + 4, dep + 6);
         x.lineWidth = bs * 0.3;
@@ -1886,7 +1894,7 @@ window.BB = window.BB || {};
     //  → 화면에 뜨는 글자를 시작할 때 미리 받고, 조각이 새로 도착하면 글자 그림을 버리고 다시 만든다
     if (document.fonts && document.fonts.load) {
       const names = () => [...new Set(([BB.SUPERS, BB.ITEMS, BB.Ceremony && BB.Ceremony.MOVES, CHARS].map((o) => Object.values(o || {}).map((v) => (v && v.name) || '').join('')).join('') + (BB.Ceremony ? String(BB.Ceremony.choose) : '')).match(/[가-힣]/g) || [])].join(''); // choose의 코드 글자에서 세리머니 문구를 통째로 뽑음
-      const pre = () => document.fonts.load('40px "Black Han Sans"', '크로스오버레그루비하인드백보우점무지개슛썬더덩메테슬램특수기블클러치공중에서손을바꿔이업플터록위사뿐히페웨물며쏙앨리웁셀프쾅뱅맞고먼거를린골틸반대조준불꽃빨라요늦어찌릿날아감자석강탈있때만막음미끌허든앞가초좁짐너멀안유텝풋꽁빗나휘청발목브커시작연장전저넣으면승경종료템상다는제직접해세패배엔꼭긴선수입장중' + names()).then(() => CT.clear()).catch(() => {});
+      const pre = () => document.fonts.load('800 40px "Noto Sans KR"', '크로스오버레그루비하인드백보우점무지개슛썬더덩메테슬램특수기블클러치공중에서손을바꿔이업플터록위사뿐히페웨물며쏙앨리웁셀프쾅뱅맞고먼거를린골틸반대조준불꽃빨라요늦어찌릿날아감자석강탈있때만막음미끌허든앞가초좁짐너멀안유텝풋꽁빗나휘청발목브커시작연장전저넣으면승경종료템상다는제직접해세패배엔꼭긴선수입장중' + names()).then(() => CT.clear()).catch(() => {});
       pre(); window.addEventListener('load', pre); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => CT.clear());
     }
     const CT_SIZES = [16, 24, 36, 52, 76, 108, 160, 216];
@@ -1941,7 +1949,7 @@ window.BB = window.BB || {};
         for (let k = 0; k < 7; k++) {
           const on = m & (1 << k);
           g.strokeStyle = on ? col : 'rgba(255,255,255,0.06)'; g.lineWidth = t;
-          if (on) { g.shadowColor = col; g.shadowBlur = 10; }
+          if (on) { g.shadowColor = col; g.shadowBlur = glow(10); }
           g.beginPath(); g.moveTo(L[k][0], L[k][1]); g.lineTo(L[k][2], L[k][3]); g.stroke(); g.shadowBlur = 0;
         }
         cx += w + t * 2.2;
@@ -1958,7 +1966,7 @@ window.BB = window.BB || {};
       g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 7; circle(x, y, 33); g.stroke();
       if (superM > 0) {
         g.strokeStyle = ready ? (Math.sin(time * 12) > 0 ? '#ff5df2' : '#ffd23f') : '#b07cff';
-        if (ready) { g.shadowColor = '#ff5df2'; g.shadowBlur = 16; }
+        if (ready) { g.shadowColor = '#ff5df2'; g.shadowBlur = glow(16); }
         g.beginPath(); g.arc(x, y, 33, -Math.PI / 2, -Math.PI / 2 + TAU * superM); g.stroke(); g.shadowBlur = 0;
       }
       g.fillStyle = OUT; circle(x, y, 28); g.fill();
@@ -1980,7 +1988,7 @@ window.BB = window.BB || {};
       g.fillStyle = 'rgba(8,6,24,0.8)'; circle(x, y, 19); g.fill();
       g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 4; circle(x, y, 19); g.stroke();
       g.strokeStyle = ready ? (Math.sin(time * 10) > 0 ? '#7dff8a' : '#ffffff') : '#5fd3ff';
-      if (ready) { g.shadowColor = '#7dff8a'; g.shadowBlur = 12; }
+      if (ready) { g.shadowColor = '#7dff8a'; g.shadowBlur = glow(12); }
       g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p.itemM)); g.stroke(); g.shadowBlur = 0;
       g.globalAlpha = ready ? 1 : 0.55; g.font = `19px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(IT.icon, x, y + 1); g.globalAlpha = 1;
       if (key && ready) { keycap(x - 11, y + 20, key); }
@@ -2007,18 +2015,18 @@ window.BB = window.BB || {};
       // 시계
       g.fillStyle = '#05060f'; rr(cx - 50, top + 14, 100, 40, 8); g.fill();
       const clockCol = s.overtime ? '#ff7a1a' : s.clock < 10 ? '#ff5a4a' : '#7dff8a';
-      if (s.overtime) { g.fillStyle = clockCol; g.font = `24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('연장', cx, top + 35); }
+      if (s.overtime) { g.fillStyle = clockCol; g.font = `800 24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('연장', cx, top + 35); }
       else {
         const t = s.clock >= 10 ? String(Math.ceil(s.clock - 0.0001)).padStart(2, ' ') : s.clock.toFixed(1);
         seg(t, cx - (t.length > 2 ? 32 : 26), top + 22, 24, clockCol);
       }
       // 이름표
-      g.font = `14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `800 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1, x = cx + side * 102;
         g.fillStyle = TEAMS[i].main; rr(x - 54, top + 78, 108, 22, 8); g.fill(); g.strokeStyle = OUT; g.lineWidth = 2; g.stroke();
-        let fs2 = 14; g.font = `${fs2}px ${FONT}`;
-        while (fs2 > 9 && g.measureText(view.names[i]).width > 98) { fs2--; g.font = `${fs2}px ${FONT}`; }
+        let fs2 = 14; g.font = `800 ${fs2}px ${FONT}`;
+        while (fs2 > 9 && g.measureText(view.names[i]).width > 98) { fs2--; g.font = `800 ${fs2}px ${FONT}`; }
         g.fillStyle = '#fff'; g.fillText(view.names[i], x, top + 89.5);
       }
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `12px ${FONT_UI}`; g.fillText(s.overtime ? 'GOLDEN GOAL' : 'TIME', cx, top + 66);
@@ -2287,11 +2295,11 @@ window.BB = window.BB || {};
     function drawReplayBars(rp) {
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 56, W, 56);
       g.fillStyle = Math.sin(time * 6) > 0 ? '#ff3b3b' : '#8a1f1f'; circle(24, 15, 7); g.fill();
-      g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+      g.font = `800 16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
       g.fillText(`REPLAY · ${rp.kind || '명장면'}  ${rp.idx + 1} / ${rp.n}`, 40, 16);
       if (rp.slow) { g.fillStyle = '#ffd23f'; g.fillText('슬로모션', 300, 16); }
       g.textAlign = 'center';
-      g.font = `30px ${FONT}`; const lw = g.measureText(rp.label).width;
+      g.font = `800 30px ${FONT}`; const lw = g.measureText(rp.label).width;
       comicText(rp.label, W / 2, H - 30, lw > W - 80 ? Math.max(14, 30 * (W - 80) / lw) : 30, '#ffffff', '#ffd23f', 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
       g.fillStyle = '#ffd23f'; g.fillRect(0, H - 4, W * clamp(rp.prog, 0, 1), 4);
@@ -2302,7 +2310,7 @@ window.BB = window.BB || {};
     // 누른 순서대로 키캡을 늘어놓음: 지금 누르고 있는 키는 밝게(눌린 모양), 뗀 키는 점점 흐려짐. 같은 키를 두 번 누르면 두 개가 따로 보임
     function drawKeyStrip(x, y, presses) {
       let kx = x;
-      if (!presses.length) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('—', kx + 4, y + 17); return; }
+      if (!presses.length) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = `800 16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('—', kx + 4, y + 17); return; }
       for (const p of presses) {
         const K = KEYNAME.find((k) => k[0] === p.bit); if (!K) continue;
         const w = K[1].length > 1 ? 58 : 40, down = p.held ? 3 : 0;
@@ -2311,7 +2319,7 @@ window.BB = window.BB || {};
         g.fillStyle = p.held ? '#ffd23f' : '#c9b98a'; rr(kx, y + down, w, 34 - down, 7); g.fill();
         if (p.held) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; rr(kx, y + down, w, 34 - down, 7); g.stroke(); }
         g.fillStyle = '#1c1230'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = `${K[1].length > 1 ? 15 : 20}px ${FONT}`; g.fillText(K[1], kx + w / 2, y + 13 + down);
+        g.font = `800 ${K[1].length > 1 ? 15 : 20}px ${FONT}`; g.fillText(K[1], kx + w / 2, y + 13 + down);
         if (K[2]) { g.font = `bold 9px ${FONT_UI}`; g.fillStyle = 'rgba(28,18,48,0.7)'; g.fillText('또는 ' + K[2], kx + w / 2, y + 27 + down * 0.5); }
         g.globalAlpha = 1; kx += w + 6;
       }
@@ -2335,8 +2343,8 @@ window.BB = window.BB || {};
       g.textAlign = 'left'; g.textBaseline = 'middle';
       g.fillStyle = col; g.font = `bold 14px ${FONT_UI}`;
       g.fillText(`${h.no} / ${h.of} · ${h.no === 1 ? '언제 써요?' : h.k.length ? '이렇게 눌러요' : '이렇게 돼요'}`, x + 22, y + 24);
-      g.fillStyle = '#ffffff'; g.font = `27px ${FONT}`; const tw = g.measureText(h.text).width;
-      if (tw > w - 44) g.font = `${Math.floor(27 * (w - 44) / tw)}px ${FONT}`;
+      g.fillStyle = '#ffffff'; g.font = `800 27px ${FONT}`; const tw = g.measureText(h.text).width;
+      if (tw > w - 44) g.font = `800 ${Math.floor(27 * (w - 44) / tw)}px ${FONT}`;
       g.fillText(h.text, x + 22, y + 58);
       g.fillStyle = '#dfe4ff'; g.font = `bold 19px ${FONT_UI}`; lines.forEach((l, i) => g.fillText(l, x + 22, y + 100 + i * 28));
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 22, y + hh - 9, w - 44, 3); // 다음으로 넘어갈 때까지 남은 시간
@@ -2347,11 +2355,11 @@ window.BB = window.BB || {};
       if (BB.touch) dm = Object.assign({}, dm, { caption: BB.keyText(dm.caption) });
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
       g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
-      g.font = `16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+      g.font = `800 16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
       g.fillText(dm.pass === 1 ? '시범 영상 1/2' : '슬로모션 설명 2/2', 40, 16);
       if (dm.hold || dm.slow) { g.fillStyle = '#ffd23f'; g.fillText(dm.hold ? '⏸ 설명' : '🐢 슬로모션', 230, 16); }
       // 자막
-      g.font = `28px ${FONT}`; const lw = g.measureText(dm.caption).width, room = W - 120;
+      g.font = `800 28px ${FONT}`; const lw = g.measureText(dm.caption).width, room = W - 120;
       comicText(dm.caption, W / 2, H - 35, lw > room ? Math.max(14, 28 * room / lw) : 28, '#ffffff', dm.slow ? '#ffd23f' : '#7dd3ff', 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, H - 4, W, 4);
       g.fillStyle = dm.pass === 1 ? '#7dff8a' : '#ffd23f'; g.fillRect(0, H - 4, W * clamp(dm.prog, 0, 1), 4);
@@ -2364,7 +2372,7 @@ window.BB = window.BB || {};
       g.fillStyle = 'rgba(8,8,28,0.74)'; rr(x, y, w, h, 12); g.fill();
       g.strokeStyle = 'rgba(201,207,245,0.45)'; g.lineWidth = 1.5; rr(x, y, w, h, 12); g.stroke();
       g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillStyle = '#ffd23f'; g.font = `15px ${FONT}`; g.fillText('⭐ 별 목표', x + 12, y + 16);
+      g.fillStyle = '#ffd23f'; g.font = `800 15px ${FONT}`; g.fillText('⭐ 별 목표', x + 12, y + 16);
       g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `bold 11px ${FONT_UI}`; g.textAlign = 'right';
       g.fillText(`이기고 2개 ★★ · 3개 ★★★   (${goals.filter((q) => q.state === 'done').length}/${goals.length})`, x + w - 10, y + 16);
       goals.forEach((q, i) => {
@@ -2483,13 +2491,13 @@ window.BB = window.BB || {};
       if (after) {
         const label = lost ? c.lostTag || '다음엔 꼭 이긴다!' : M.name, TC = lost ? '#46538a' : T.main;
         const k = elastic(clamp((hit - (lost ? 1.1 : 0.12)) / 0.5, 0, 1)), y = H - 46;
-        g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `40px ${FONT}`; const tw = Math.min(520, g.measureText(label).width + 90);
+        g.save(); g.translate(cx, y); g.scale(Math.max(0.01, k), 1); g.font = `800 40px ${FONT}`; const tw = Math.min(520, g.measureText(label).width + 90);
         g.fillStyle = OUT; g.beginPath(); g.moveTo(-tw / 2 - 6, 34); g.lineTo(-tw / 2 + 18, -34); g.lineTo(tw / 2 + 6, -34); g.lineTo(tw / 2 - 18, 34); g.closePath(); g.fill();
         g.fillStyle = TC; g.beginPath(); g.moveTo(-tw / 2 + 2, 28); g.lineTo(-tw / 2 + 22, -28); g.lineTo(tw / 2 - 2, -28); g.lineTo(tw / 2 - 22, 28); g.closePath(); g.fill(); g.restore();
         comicText(label, cx, y + 1, 38 * Math.max(0.01, k), '#ffffff', lost ? LC1 : '#fff3c4', 0, 1, 1, 38);
         comicText(c.name + (!lost && c.tag ? ' · ' + c.tag : ''), cx, y - 54, 26, '#ffffff', lost ? LC1 : T.light, 0, clamp((hit - (lost ? 1.3 : 0.3)) * 4, 0, 1));
       }
-      if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('Space · 클릭: 넘기기', W - 20, H - 20); }
+      if (!slide && c.t > 0.4) { g.font = `bold 14px ${FONT_UI}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText(BB.touch ? '화면을 누르면 넘어가요' : 'Space · 클릭: 넘기기', W - 20, H - 20); }
       if (hit >= 0 && hit < 0.22) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - hit / 0.22)})`; g.fillRect(0, 0, W, H); }
       if (c.t < 0.22) { g.fillStyle = `rgba(0,0,0,${1 - c.t / 0.22})`; g.fillRect(0, 0, W, H); }
       return true;

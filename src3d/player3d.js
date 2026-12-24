@@ -87,7 +87,7 @@ function span(m, a, b, r) {
 // 등번호 텍스처
 function numberTex(num, trim, dark) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
-  x.font = '900 84px "Black Han Sans","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '900 84px "Noto Sans KR","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 10; x.strokeStyle = dark; x.strokeText(num, 64, 70); x.fillStyle = trim; x.fillText(num, 64, 70);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }

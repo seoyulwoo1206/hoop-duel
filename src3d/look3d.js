@@ -593,7 +593,7 @@ export function athleteBody(G, B, look, ch) {
 const KITTEX = {};
 function glyphCanvas(text, fill, edge, font) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
-  x.font = font || '900 200px "Black Han Sans","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = font || '900 200px "Noto Sans KR","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const w = x.measureText(text).width; if (w > 240) { x.save(); x.translate(128, 0); x.scale(240 / w, 1); x.translate(-128, 0); }
   x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = edge; x.strokeText(text, 128, 140); x.fillStyle = fill; x.fillText(text, 128, 140);
   if (w > 240) x.restore();
@@ -609,7 +609,7 @@ export function paintKit(name, look, G, B, ch, T, isTop, isBottom, mergedClothes
   const legs = ['Left', 'Right'].map((s) => [wp(s + 'UpLeg'), wp(s + 'Leg'), wp(s + 'Foot')]);
   const cMain = rgb255(T.main), cDark = rgb255(T.dark), cTrim = rgb255(T.trim || '#ffffff'), cLight = rgb255(T.light || T.main);
   const num = String(ch.num || '0');
-  const front = glyphCanvas(num, T.trim || '#ffffff', T.dark), back = front, tag = T.tag ? glyphCanvas(T.tag, T.trim || '#ffffff', T.dark, '900 120px "Black Han Sans","Malgun Gothic",sans-serif') : null;
+  const front = glyphCanvas(num, T.trim || '#ffffff', T.dark), back = front, tag = T.tag ? glyphCanvas(T.tag, T.trim || '#ffffff', T.dark, '900 120px "Noto Sans KR","Malgun Gothic",sans-serif') : null;
   const sample = (D, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const i = ((v * 256) | 0) * 1024 + ((u * 256) | 0) * 4; return D[i + 3] > 20 ? [D[i], D[i + 1], D[i + 2], D[i + 3] / 255] : null; };
   const v = new Vector3();
   G.traverse((o) => {

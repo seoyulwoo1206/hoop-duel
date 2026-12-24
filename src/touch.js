@@ -1,6 +1,8 @@
 // 터치 조작: 화면 단추를 키보드와 똑같은 버튼 비트(BB.BTN)로 바꾼다 → 시뮬레이션·온라인·하이라이트는 키보드와 구별하지 못한다.
 // [사용자 요청 2026-12-23] "왼쪽은 이동(두 번 밀면 대시), 오른쪽은 슛·액션·특수기·아이템. 점프슛은 누르고 있다가 놓는 방식 그대로"
 //  - 왼쪽 패드: 엄지를 댄 곳이 가운데가 된다. 옆으로 밀면 이동, 아래로 당기면 ↓(페이크·손 들기·유로 스텝·더블 클러치), 비스듬히 당기면 둘 다
+//  - 위로 밀면 ↑(슛·점프): 오른쪽 슛 단추와 똑같이 밀고 있다가 놓으면 슛. [사용자 요청 2026-12-24] "위로 방향키도 있어야 할 거 같기도"
+//    옆으로만 밀 때 실수로 슛이 나가지 않게 켜질 때는 32px, 꺼질 때는 18px(경계에서 떨려 슛이 일찍 나가는 것도 막음)
 //  - 두 번 밀기: 손을 떼거나 가운데로 돌아왔다가 같은 쪽으로 다시 밀면 대시(키보드보다 조금 넉넉하게 0.35초)
 //  - 단추는 경기장 양옆 빈자리에 놓아 선수·점수판을 가리지 않는다(index.html의 body.touch 규칙)
 window.BB = window.BB || {};
@@ -16,29 +18,38 @@ window.BB = window.BB || {};
   BB.keyText = (t) => (!BB.touch ? t : String(t).replace(/→ →/g, '▶▶').replace(/← ←/g, '◀◀').replace(/[←→↑↓]/g, (k) => ({ '↑': '[슛]', '↓': '[▼]', '←': '◀', '→': '▶' })[k]).replace(/(^|[^A-Za-z])([XZC])(?![A-Za-z])/g, (_, a, k) => a + '[' + NAME[k] + ']').replace(/Shift를 누른 채 방향키를 눌러도 똑같아요\.?/, '').replace(/방향키/g, '방향'));
   BB.keyName = (k) => (BB.touch && NAME[k]) || k;
 
-  let pad = 0, latch = 0, dashT = 0, padId = null, ox = 0, oy = 0, side = 0, last = { d: 0, t: -9999 };
+  let pad = 0, latch = 0, dashT = 0, padId = null, ox = 0, oy = 0, oy0 = 0, side = 0, last = { d: 0, t: -9999 };
   const held = new Map(); // 손가락 → 비트
   const DEAD = 14, DASH_MS = 350, root = document.getElementById('touch'), zone = document.getElementById('tPad'), knob = document.getElementById('tKnob');
   const now = () => performance.now();
 
   function setPad(dx, dy) {
-    let v = 0; const down = dy > 24 && dy > Math.abs(dx) * 0.45, sd = Math.abs(dx) > DEAD && !(down && Math.abs(dx) < dy * 0.45) ? Math.sign(dx) : 0;
+    let v = 0; const down = dy > 24 && dy > Math.abs(dx) * 0.45, up = pad & B.UP ? dy < -18 : dy < -32 && -dy > Math.abs(dx) * 0.7, sd = Math.abs(dx) > DEAD && !((down || up) && Math.abs(dx) < Math.abs(dy) * 0.45) ? Math.sign(dx) : 0;
     if (sd) v |= sd > 0 ? B.R : B.L;
     if (down) v |= B.DOWN;
+    if (up) v |= B.UP;
     if (sd && sd !== side) { // 새로 민 순간
       const t = now(); if (last.d === sd && t - last.t < DASH_MS) { dashT = 4; last.t = -9999; } else last = { d: sd, t };
     }
     side = sd; latch |= v & ~pad; pad = v;
-    const m = 20, l = Math.hypot(dx, dy) || 1, k = Math.min(1, m / l); knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    zone.classList.toggle('dn', down);
+    const m = 34, l = Math.hypot(dx, dy) || 1, k = Math.min(1, m / l); knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    zone.classList.toggle('dn', down); zone.classList.toggle('up', up);
   }
-  function endPad() { padId = null; pad = 0; side = 0; knob.style.transform = ''; zone.classList.remove('dn', 'on'); }
+  // 조이스틱 그림을 엄지를 댄 곳으로 옮긴다(화면 밖으로 나가지 않게)
+  function placePad() {
+    zone.style.transform = ''; const r = zone.getBoundingClientRect(), h = r.width / 2;
+    const cx = Math.max(h + 4, Math.min(innerWidth / 2, ox)), cy = Math.max(h + 4, Math.min(innerHeight - h - 4, oy));
+    zone.style.transform = `translate(${cx - r.left - h}px, ${cy - r.top - h}px)`;
+  }
+  function endPad() { padId = null; pad = 0; side = 0; knob.style.transform = ''; zone.style.transform = ''; zone.classList.remove('dn', 'up', 'on'); }
   const area = document.getElementById('tArea');
-  area.addEventListener('pointerdown', (e) => { if (padId !== null) return; e.preventDefault(); padId = e.pointerId; ox = e.clientX; oy = e.clientY; try { area.setPointerCapture(e.pointerId); } catch (x) { /* 없어도 됨 */ } zone.classList.add('on'); setPad(0, 0); });
+  area.addEventListener('pointerdown', (e) => { if (padId !== null) return; e.preventDefault(); padId = e.pointerId; ox = e.clientX; oy = oy0 = e.clientY; try { area.setPointerCapture(e.pointerId); } catch (x) { /* 없어도 됨 */ } zone.classList.add('on'); placePad(); setPad(0, 0); });
   area.addEventListener('pointermove', (e) => {
     if (e.pointerId !== padId) return; e.preventDefault();
     const dx = e.clientX - ox; // 멀리 밀었으면 가운데가 따라온다 → 반대로 꺾을 때 바로 반응
     if (Math.abs(dx) > 44) ox = e.clientX - Math.sign(dx) * 44;
+    // 위로 멀리 밀었을 때도 가운데가 따라와서 조금만 내려도 바로 슛이 나간다. 내려올 때는 처음 자리까지만 되돌아와 ↓로 잘못 읽히지 않는다
+    if (e.clientY - oy < -44) oy = e.clientY + 44; else if (oy < oy0 && e.clientY > oy) oy = Math.min(oy0, e.clientY);
     setPad(e.clientX - ox, e.clientY - oy);
   });
   for (const t of ['pointerup', 'pointercancel']) area.addEventListener(t, (e) => { if (e.pointerId === padId) endPad(); });
@@ -76,7 +87,23 @@ window.BB = window.BB || {};
   }
   function apply() { document.body.classList.toggle('touch', BB.touch); document.body.classList.toggle('lite', BB.lite); }
   apply();
+  // 화면 글에 남은 키보드 말도 터치에 맞게: 단추의 "(Enter)" 빼기, 제목의 Z·C → 단추 이름
+  function words(root) {
+    if (!BB.touch || !root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const e = n.parentElement, t = n.data; if (!e || !/[A-Za-z↑↓←→]/.test(t)) continue;
+      let v = t;
+      if (e.closest('button')) v = t.replace(/ \((Enter|Esc)\)/g, '');
+      else if (e.closest('.st-foot')) v = t.replace('클릭 · Enter ▶', '눌러서 다음 ▶');
+      else if (e.tagName === 'KBD') v = NAME[t] || t;
+      else if (e.closest('h3')) v = BB.keyText(t.replace(/C 키/, 'C'));
+      if (v !== t) n.data = v;
+    }
+  }
+  words(document.body);
+  new MutationObserver((ms) => { if (BB.touch) for (const m of ms) words(m.target.nodeType === 3 ? m.target.parentElement : m.target); }).observe(document.body, { childList: true, characterData: true, subtree: true });
   // 마우스가 기본인 노트북이라도 화면을 손으로 만지면 그때부터 단추를 보여 준다
-  window.addEventListener('touchstart', () => { if (!BB.touch && !q.has('touch')) { BB.touch = true; apply(); shown = '?'; window.dispatchEvent(new Event('resize')); } }, { passive: true, once: true });
+  window.addEventListener('touchstart', () => { if (!BB.touch && !q.has('touch')) { BB.touch = true; apply(); words(document.body); shown = '?'; window.dispatchEvent(new Event('resize')); } }, { passive: true, once: true });
   BB.Touch = { bits, clear, show, get portrait() { return BB.touch && innerHeight > innerWidth && Math.min(innerWidth, innerHeight) < 600; } };
 })();

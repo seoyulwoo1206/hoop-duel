@@ -30,7 +30,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=69';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=70';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -63,7 +63,9 @@ window.BB = window.BB || {};
 
   // ── 경기 시작 ─────────────────────────────────────
   // cfg: { mode, seed, supers, perks, looks, names, style, level, me(온라인), delay(온라인) }
+  let autoFull = () => {}; // 휴대폰 전체 화면(아래에서 채움)
   function startMatch(cfg) {
+    autoFull();
     // [버그 수정] F3 조작감 조절 값은 연습용: 커리어·온라인 경기는 항상 기본값으로(보상·동기화가 어긋나지 않게)
     if (cfg.mode === 'career' || cfg.mode === 'online' || cfg.mode === 'watch') resetTuning();
     app.mode = cfg.mode; app.cfg = cfg; if (BB.Patch.isOpen()) BB.Patch.hide();
@@ -507,6 +509,11 @@ window.BB = window.BB || {};
   $('introSkip').addEventListener('click', (e) => { e.currentTarget.blur(); if (app.intro) firstMatch(); });
   $('demoGo').addEventListener('click', () => { if (app.screen === 'demo') endDemo(); });
   const fullScreen = () => { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f) return; Promise.resolve(f.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* 아이폰은 직접 돌려야 함 */ }); };
+  // [2026-12-24 갤럭시 S21 실측] 주소창·단추줄이 있으면 게임 자리가 725×224로 줄어든다 → 휴대폰은 메뉴를 누르거나 경기를 시작할 때 전체 화면으로. 직접 빠져나왔으면 다시 켜지 않는다
+  let fsLeft = false, fsWas = false;
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; if (fsWas && !on && !document.hidden) fsLeft = true; if (on) fsLeft = false; fsWas = on; });
+  autoFull = () => { if (!BB.lite || fsLeft || document.fullscreenElement || !document.fullscreenEnabled || !(navigator.userActivation && navigator.userActivation.isActive)) return; fullScreen(); };
+  $('menu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'btnFull') autoFull(); });
   $('btnFull').addEventListener('click', fullScreen); $('btnTurn').addEventListener('click', fullScreen);
   if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { $('btnFull').classList.add('hidden'); $('btnTurn').classList.add('hidden'); }
   $('goCareer').addEventListener('click', () => go('career'));

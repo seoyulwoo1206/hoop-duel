@@ -7,6 +7,23 @@ window.BB = window.BB || {};
   const pc = (v) => Math.round(v * 100) + '%';
   const NEWS = [
     {
+      id: '2026-12-24b', date: '12월 24일', tag: '패치', title: '휴대폰이 훨씬 부드러워지고, 화면이 깔끔해졌어요',
+      sub: '끊김 해결 · 자동 전체 화면 · 새 글꼴과 단추',
+      sections: [
+        { h: '휴대폰', items: [
+          ['끊김 해결', '관중을 그리는 방법을 바꿨어요. 갤럭시 S21에서 1초에 13장이던 화면이 50장 넘게 나와요'],
+          ['자동 전체 화면', '메뉴를 누르면 전체 화면으로 바뀌어요. 직접 빠져나오면 그대로 둬요'],
+          ['큰 조이스틱', '조이스틱을 훨씬 크게 만들고, 엄지를 댄 곳으로 따라오게 했어요. 오른쪽 단추도 조금 커졌어요'],
+          ['위로 밀기', '조이스틱을 위로 밀어도 슛과 점프가 돼요. 밀고 있다가 초록에서 놓으면 돼요'],
+          ['낮은 화면', '주소창이 보일 때도 단추가 잘리거나 겹치지 않아요'],
+        ] },
+        { h: '모양', items: [
+          ['글꼴', '읽기 쉬운 고딕 하나로 통일했어요. 한 단어 안에 굵은 글자와 얇은 글자가 섞이던 문제도 없어졌어요'],
+          ['단추', '두꺼운 테두리와 그림자를 빼고, 가장 중요한 단추만 주황색으로 했어요'],
+        ] },
+      ],
+    },
+    {
       id: '2026-12-24a', date: '12월 24일', tag: '큰 패치', title: '휴대폰으로도! 스틸과 AI 수비도 새로워졌어요',
       sub: '터치 조작 · 스틸 밸런스 · 커리어 옮기기 · 연결 안내',
       sections: [
@@ -345,7 +362,7 @@ window.BB = window.BB || {};
   }
   function render() {
     const seen = lastSeen();
-    document.getElementById('pnBody').innerHTML = `<div class="pn-head"><div class="pn-title">📰 업데이트 소식</div><div class="pn-sub">후프 듀얼의 새 기능과 밸런스 변경을 알려 드려요</div></div>` +
+    document.getElementById('pnBody').innerHTML = `<div class="pn-head"><div class="pn-title">업데이트 소식</div><div class="pn-sub">후프 듀얼의 새 기능과 밸런스 변경을 알려 드려요</div></div>` +
       NEWS.map((n, k) => {
         const on = n.id === openId, isNew = seen !== null && NEWS.findIndex((q) => q.id === seen) > k || seen === null && k === 0;
         return `<div class="pn-card${on ? ' on' : ''}" data-news="${n.id}"><div class="pn-row"><span class="pn-date">${esc(n.date)}</span><span class="pn-tag">${esc(n.tag)}</span>${isNew ? '<span class="pn-new">NEW</span>' : ''}<b>${esc(n.title)}</b><span class="pn-more">${on ? '▲' : '▼'}</span></div><div class="pn-s">${esc(n.sub)}</div>${on ? `<div class="pn-art">${article(n)}</div>` : ''}</div>`;
