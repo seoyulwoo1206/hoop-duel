@@ -4,7 +4,7 @@ window.BB = window.BB || {};
 (function () {
   const $ = (id) => document.getElementById(id);
   const S = BB.Screens, esc = S.esc;
-  const cv = { tab: 'map', sel: null, msg: '', scroll: null };
+  const cv = { tab: 'map', sel: null, msg: '', scroll: null, hard: false };
   let H = null; // { startStage(stage), startRank() }
 
   // 지역 지도 배치(지역 하나 = 가로 720px 칸, 도장 7곳)
@@ -72,25 +72,26 @@ window.BB = window.BB || {};
   function renderMap(B, d, R) {
     const CR = BB.Career;
     if (!cv.sel || !CR.stageById(cv.sel)) { const nx = CR.nextStage() || CR.ALL_STAGES.find((s) => CR.stageStatus(s) === 'needStars') || CR.ALL_STAGES[0]; cv.sel = nx.id; }
-    let html = `<div class="mapwrap"><div class="cmap" id="cmap"><div class="mapin" style="width:${CR.CHAPTERS.length * RW}px;height:${RH}px">`;
+    const any = Object.keys(d.wins).length > 0, hd = cv.hard && any, max = CR.ALL_STAGES.length * 3;
+    let html = `<div class="mapwrap ${hd ? 'hot' : ''}"><div class="hmode"><button class="tab ${hd ? '' : 'on'}" data-hard="0">보통 <span>★ ${d.stats.starsTotal}/${max}</span></button><button class="tab hot ${hd ? 'on' : ''}" data-hard="1" title="이긴 도장에 더 센 상대로 다시 도전해요. 별은 따로 모아요" ${any ? '' : 'disabled'}>${any ? `🔥 하드 <span>★ ${d.stats.hstarsTotal}/${max}</span>` : '🔒 하드 · 한 번 이기면 열려요'}</button></div><div class="cmap" id="cmap"><div class="mapin" style="width:${CR.CHAPTERS.length * RW}px;height:${RH}px">`;
     CR.CHAPTERS.forEach((ch, ci) => {
-      const A = BB.ARENAS[ch.arena] || BB.ARENAS.dusk, open = CR.chapterOpen(ci), done = !!d.chapterDone[ch.id];
+      const A = BB.ARENAS[ch.arena] || BB.ARENAS.dusk, open = CR.chapterOpen(ci), done = hd ? CR.hardStatus(ch.stages[ch.stages.length - 1]) === 'cleared' : !!d.chapterDone[ch.id];
       const stars = CR.chapterStars(ci);
       html += `<div class="region ${open ? '' : 'rlock'}" style="left:${ci * RW}px;width:${RW}px;height:${RH}px;background:linear-gradient(180deg,${A.sky[0]} 0%,${A.sky[1]} 38%,${A.sky[2]} 55%,${A.floor[0]} 56%,${A.floor[1]} 100%)">`;
       for (const [e, x, y, sz] of DECOR[ch.id] || []) html += `<span class="deco" style="left:${Math.round(x * DX)}px;top:${y}px;font-size:${sz}px">${e}</span>`;
-      html += `<div class="rhead"><b>${ci + 1}장 ${ch.icon} ${esc(ch.name)}</b><span>${done ? '✔ 관장 격파' : `별 ${stars}/${CR.BOSS_STARS} → 관장`}</span></div>`;
+      html += `<div class="rhead"><b>${ci + 1}장 ${ch.icon} ${esc(ch.name)}</b><span>${hd ? `🔥 하드 별 ${CR.hardStars(ci)}/${ch.stages.length * 3}${done ? ' · ✔ 관장 격파' : ''}` : done ? '✔ 관장 격파' : `별 ${stars}/${CR.BOSS_STARS} → 관장`}</span></div>`;
       // 길
       const pts = NODES.map(([x, y]) => [x, y]);
       let dpath = `M ${pts[0][0]} ${pts[0][1]}`;
       for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; dpath += ` Q ${(x0 + x1) / 2} ${y0 < y1 ? y1 + 40 : y0 + 40} ${x1} ${y1}`; }
-      const reached = ch.stages.filter((s) => d.wins[s.id]).length;
+      const WN = hd ? d.hwins : d.wins, left = ch.stages.findIndex((s) => !WN[s.id]), reached = left < 0 ? ch.stages.length : left; // 길은 앞에서부터 이어서 이긴 곳까지만 칠함
       html += `<svg class="rpath" width="${RW}" height="${RH}"><path d="${dpath}" class="road"/><path d="${dpath}" class="roadline"/>`;
       if (reached) { let dp = `M ${pts[0][0]} ${pts[0][1]}`; for (let k = 1; k < Math.min(pts.length, reached + 1); k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; dp += ` Q ${(x0 + x1) / 2} ${y0 < y1 ? y1 + 40 : y0 + 40} ${x1} ${y1}`; } html += `<path d="${dp}" class="roaddone"/>`; }
       const last = pts[pts.length - 1];
       if (ci < CR.CHAPTERS.length - 1) html += `<path d="M ${last[0]} ${last[1]} Q ${RW - 20} ${last[1] + 60} ${RW + 62} ${NODES[0][1]}" class="roadline" />`;
       html += `</svg>`;
       ch.stages.forEach((st, si) => {
-        const stt = CR.stageStatus(st), [x, y] = NODES[si], n = d.stars[st.id] | 0;
+        const stt = hd ? CR.hardStatus(st) : CR.stageStatus(st), [x, y] = NODES[si], n = (hd ? d.hstars : d.stars)[st.id] | 0;
         const inner = stt === 'locked' ? '<span class="nlock">🔒</span>' : `<canvas width="120" height="120" data-look="${st.char}" data-team="1"></canvas>`;
         html += `<button class="node ${st.boss ? 'boss' : ''} n-${stt} ${st.id === cv.sel ? 'sel' : ''}" data-stage="${st.id}" style="left:${x}px;top:${y}px">
           ${st.boss ? '<span class="crown">👑</span>' : ''}${inner}<span class="nnum">${st.boss ? '관장' : si + 1}</span>
@@ -101,33 +102,37 @@ window.BB = window.BB || {};
     });
     html += `</div></div><div class="mapside" id="cside"></div></div>`;
     B.insertAdjacentHTML('beforeend', html);
+    B.querySelectorAll('[data-hard]').forEach((b) => b.addEventListener('click', () => {
+      cv.hard = b.dataset.hard === '1'; rerender();
+    }));
     B.querySelectorAll('[data-stage]').forEach((b) => b.addEventListener('click', () => { cv.sel = b.dataset.stage; rerender(); }));
     renderSide($('cside'), d, R);
   }
   function renderSide(P, d, R) {
-    const CR = BB.Career, st = CR.stageById(cv.sel), ch = CR.CHAPTERS[st.ci], stt = CR.stageStatus(st);
-    const n = d.stars[st.id] | 0;
-    let h = `<div class="sidehead">${st.ci + 1}장 ${ch.icon} ${esc(ch.name)} · ${st.boss ? '👑 관장' : `도장 ${st.si + 1}`}</div>`;
+    const CR = BB.Career, base = CR.stageById(cv.sel), hd = cv.hard && Object.keys(d.wins).length > 0, st = hd ? CR.hardOf(base) : base, ch = CR.CHAPTERS[st.ci], stt = hd ? CR.hardStatus(base) : CR.stageStatus(st);
+    const n = (hd ? d.hstars : d.stars)[st.id] | 0, won = (hd ? d.hwins : d.wins)[st.id];
+    let h = `<div class="sidehead">${hd ? '🔥 하드 · ' : ''}${st.ci + 1}장 ${ch.icon} ${esc(ch.name)} · ${st.boss ? '👑 관장' : `도장 ${st.si + 1}`}</div>`;
     h += `<canvas class="sideport" width="320" height="150" data-look="${stt === 'locked' ? 'jun' : st.char}" data-team="1"></canvas>`;
     if (stt === 'locked') {
-      h += `<div class="sidetitle">??? </div><div class="dim">${CR.chapterOpen(st.ci) ? '앞 도장을 먼저 이겨야 해요' : `${esc(CR.CHAPTERS[st.ci - 1].name)} 관장을 이기면 열려요`}</div>`;
+      h += `<div class="sidetitle">??? </div><div class="dim">${hd ? '보통에서 먼저 이겨야 하드로 도전할 수 있어요' : CR.chapterOpen(st.ci) ? '앞 도장을 먼저 이겨야 해요' : `${esc(CR.CHAPTERS[st.ci - 1].name)} 관장을 이기면 열려요`}</div>`;
       P.innerHTML = h; return;
     }
     const lv = S.LEVEL_NAME[st.level];
     h += `<div class="sidetitle">${esc(st.title)} <span class="dim">${esc(R.CHARS[st.char].name)}</span></div>
-      <div class="meta">${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
+      <div class="meta">${st.head ? tag(`${st.head}점 뒤진 채 시작`, 'hottag') : ''}${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
       <div class="hint">${esc(S.STYLE_HINT[st.style])}</div>
       <div class="starrules">${starsHTML(n, 20)}<div><div class="${n >= 1 ? 'ok' : ''}">★ 이기기</div><div class="${n >= 2 ? 'ok' : ''}">★★ ${CR.STAR_LEAD[1]}점 차 이상으로 이기기</div><div class="${n >= 3 ? 'ok' : ''}">★★★ ${CR.STAR_LEAD[2]}점 차 이상으로 이기기</div></div></div>`;
+    if (hd && st.boss && !won) h += `<div class="bossrw">하드 관장 보상: ${rewardText(ch.reward)}${st.ci === CR.CHAPTERS.length - 1 ? ` · 유니폼 '${esc(BB.KITS.blaze.name)}'` : ''}</div>`;
     if (stt === 'needStars') h += `<div class="warn">관장에게 도전하려면 이 지역에서 별 ${CR.BOSS_STARS}개가 필요해요 (지금 ${CR.chapterStars(st.ci)}개). 앞 도장에서 별을 더 모으세요.</div>`;
     else {
-      if (st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
+      if (!hd && st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
     }
     const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
     const eq = d.equipped.slice(0, CR.slots(d.level));
     h += `<div class="loadout"><b>내 준비</b> 선수 ${esc(R.CHARS[d.char].name)} · 특수기 ${esc(BB.SUPERS[d.superKind].name)} · 아이템 ${myItem} · 카드 ${eq.length ? eq.map((k) => esc(BB.PERKS[k].name)).join(', ') : '<span class="dim">없음</span>'}
       ${d.cons.drink ? `<div class="dim">🥤 특수기 드링크를 이번 경기에 써요(남은 ${d.cons.drink})</div>` : ''}${d.cons.xpBoost ? `<div class="dim">📘 XP 부스터 ${d.cons.xpBoost}경기 남음</div>` : ''}${d.cons.coinBoost ? `<div class="dim">💰 코인 부스터 ${d.cons.coinBoost}경기 남음</div>` : ''}</div>`;
-    if (d.wins[st.id]) h += `<div class="dim">${n >= 3 ? '별을 다 모은 도장: 기본 보상 ×0.4' : '이미 이긴 도장: 기본 보상 ×0.7 (새 별은 따로 보상)'}</div>`;
-    h += `<div class="msg">${esc(cv.msg)}</div><button class="primary big" id="btnCStart" ${stt === 'needStars' ? 'disabled' : ''}>${st.boss ? '👑 관장 도전' : '도장 도전'}</button>`;
+    if (won) h += `<div class="dim">${n >= 3 ? '별을 다 모은 도장: 기본 보상 ×0.4' : '이미 이긴 도장: 기본 보상 ×0.7 (새 별은 따로 보상)'}</div>`;
+    h += `<div class="msg">${esc(cv.msg)}</div><button class="primary big" id="btnCStart" ${stt === 'needStars' ? 'disabled' : ''}>${hd ? '🔥 하드 ' : ''}${st.boss ? (hd ? '관장 도전' : '👑 관장 도전') : '도장 도전'}</button>`;
     P.innerHTML = h;
     const bs = $('btnCStart'); if (bs) bs.addEventListener('click', () => H.startStage(st));
   }
@@ -338,7 +343,7 @@ window.BB = window.BB || {};
     const totalStars = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
     const cell = (t, v) => `<div><b>${v}</b>${t}</div>`;
     B.innerHTML = `<div class="stats">${cell('경기', s.games)}${cell('승', s.wins)}${cell('패', s.losses)}${cell('최다 연승', s.bestStreak)}
-      ${cell('도장 별', `${totalStars}/${CR.ALL_STAGES.length * 3}`)}${cell('격파한 관장', `${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length}`)}${cell('랭크', esc(RI.label))}${cell('랭크 승', s.rankWins)}
+      ${cell('도장 별', `${totalStars}/${CR.ALL_STAGES.length * 3}`)}${cell('하드 별', `${s.hstarsTotal}/${CR.ALL_STAGES.length * 3}`)}${cell('격파한 관장', `${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length}`)}${cell('랭크', esc(RI.label))}${cell('랭크 승', s.rankWins)}
       ${cell('득점', s.points)}${cell('실점', s.allowed)}${cell('퍼펙트', s.perfect)}${cell('덩크', s.dunks)}
       ${cell('3점', s.threes)}${cell('블록', s.blocks)}${cell('스틸', s.steals)}${cell('특수기 득점', s.superScore)}
       ${cell('아이템 사용', s.items)}${cell('역전승', s.comebacks)}${cell('선수', d.chars.length + '/' + R.ROSTER.length)}${cell('출석', s.attendDays + '일')}</div>
@@ -386,8 +391,8 @@ window.BB = window.BB || {};
     let h = '';
     if (rep.stars) {
       const best = Math.max(rep.stars.got, rep.stars.prev), S = rep.stars.sum;
-      h += `<div class="rstars">${starsHTML(rep.stars.got, 38)}<div class="rs-line">이번 경기 별 <b>${rep.stars.got}개</b>${rep.stars.got > rep.stars.prev ? ' <span class="newstar">새 별 +' + (rep.stars.got - rep.stars.prev) + '!</span>' : best > rep.stars.got ? ` <span class="dim">(이 도장 최고 ${best}개)</span>` : ''}</div>` +
-        (S ? `<div class="rs-sum"><span>${S.icon} ${esc(S.name)} <b>⭐ ${S.got}/${S.max}</b>${S.bossDone ? ' · 관장 격파' : S.got >= S.need ? ' · 관장 도전 가능!' : ` · 관장까지 ${S.need - S.got}개 더`}</span><span>전체 <b>⭐ ${S.total}/${S.totalMax}</b></span></div>` : '') + '</div>';
+      h += `<div class="rstars">${starsHTML(rep.stars.got, 38)}<div class="rs-line">이번 경기 ${rep.hard ? '🔥 하드 ' : ''}별 <b>${rep.stars.got}개</b>${rep.stars.got > rep.stars.prev ? ' <span class="newstar">새 별 +' + (rep.stars.got - rep.stars.prev) + '!</span>' : best > rep.stars.got ? ` <span class="dim">(이 도장 최고 ${best}개)</span>` : ''}</div>` +
+        (S ? `<div class="rs-sum"><span>${S.icon} ${esc(S.name)} <b>⭐ ${S.got}/${S.max}</b>${S.hard ? '' : S.bossDone ? ' · 관장 격파' : S.got >= S.need ? ' · 관장 도전 가능!' : ` · 관장까지 ${S.need - S.got}개 더`}</span><span>${S.hard ? '하드 ' : ''}전체 <b>⭐ ${S.total}/${S.totalMax}</b></span></div>` : '') + '</div>';
     }
     if (rep.rank) { const K = rep.rank; h += `<div class="rrank"><b>${esc(K.before)}</b> <span class="${K.gain ? 'up' : 'down'}">${K.shielded ? '방패로 무효' : `승점 +${K.gain}`}</span>${K.msg ? `<div class="lvup">${esc(K.msg)}</div>` : `<div class="dim">${esc(seasonGoal(K.info))}</div>`}${seasonHTML(K.info)}</div>`; }
     if (rep.goals.length) h += `<h3 style="margin:4px 0">별 기준</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');

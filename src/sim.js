@@ -107,6 +107,7 @@ window.BB = window.BB || {};
     };
     placeTipoff(s);
     for (let t = 0; t < 2; t++) if (opts.superStart && opts.superStart[t] > 0) s.players[t].superM = Math.min(0.5, +opts.superStart[t] || 0); // (커리어 소모품: 특수기 게이지를 조금 채우고 시작)
+    for (let t = 0; t < 2; t++) if (opts.head && opts.head[t] > 0) s.score[t] = Math.min(9, Math.floor(opts.head[t])); // (커리어 하드 모드: 상대가 몇 점 앞선 채로 시작)
     return s;
   }
 

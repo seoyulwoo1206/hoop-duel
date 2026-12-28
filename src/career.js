@@ -109,6 +109,17 @@ window.BB = window.BB || {};
   CHAPTERS.forEach((ch, ci) => ch.stages.forEach((st, si) => Object.assign(st, { id: `${ch.id}-${st.n}`, ci, si, perks: st.perks || [] })));
   const ALL_STAGES = [].concat(...CHAPTERS.map((c) => c.stages));
   const stageById = (id) => ALL_STAGES.find((s) => s.id === id);
+  // ── 하드 모드 ─────────────────────────────────────
+  // [사용자 피드백 2026-12-28] "퀘스트 깨기 은근 쉽네, 하드 모드도 있으면 좋을 듯" → 한 번 이긴 도장을 더 센 상대로 다시 도전. 별은 보통과 따로 모은다
+  //  상대의 능력치는 올리지 않는다(사람과 같은 규칙): 판단 난이도 두 단계 위, 3장부터 카드 한 장 더 + 아이템 Lv3, 5장부터 관장은 학습형 + 앞선 채로 시작
+  //  [재 봄] tools/hard-test.js: 잘하는 봇의 승률이 보통 1장 97% → 8장 51%, 하드 85% → 28%. 5장부터는 난이도만 올려서는 차이가 없어 점수 차를 줬다
+  const HARD_HEAD = [0, 0, 0, 0, 2, 2, 3, 3], HARD_PERKS = ['tough', 'quickstep', 'rebound', 'battery'];
+  function hardOf(st) {
+    const L = BB.AI_LEVEL_ORDER, late = st.ci >= 2;
+    const level = st.boss && st.ci >= 4 ? 'genius' : L[Math.min(L.indexOf('legend'), L.indexOf(st.level) + 2)];
+    const extra = late ? HARD_PERKS.filter((k) => st.perks.indexOf(k) < 0).slice(0, 1) : [];
+    return Object.assign({}, st, { hard: true, level, perks: st.perks.concat(extra), item: st.item || (late ? 'battery' : null), itemLv: 3, head: HARD_HEAD[st.ci] });
+  }
   const ITEM_LV_OPP = (lv) => ({ rookie: 1, easy: 1, normal: 1, hard: 2, pro: 2, legend: 3, genius: 3 }[lv] || 1);
 
   // ── 레벨(천천히) ─────────────────────────────────────
@@ -122,7 +133,7 @@ window.BB = window.BB || {};
   const START_CHARS = ['jun', 'yuna', 'tae'];
   const CHAR_PRICE = 300;
   const PERK_PRICE = { battery: 150, quickstep: 200, dunker: 200, wall: 200, pickpocket: 200, rebound: 150, fake: 250, ankle: 300, clutch: 300, putback: 250, stepback: 250, tough: 200 };
-  const KIT_PRICE = { classic: 0, night: 150, mint: 150, lava: 200, royal: 200, street: 250, gold: null };
+  const KIT_PRICE = { classic: 0, night: 150, mint: 150, lava: 200, royal: 200, street: 250, gold: null, blaze: null };
   // 아이템: 토큰으로 사고(Lv1), 토큰으로 레벨 올림(충전 시간만 짧아짐)
   const ITEM_PRICE = { shoes: 0, scope: 14, glove: 12, pad: 14, spring: 12, battery: 16, wax: 16, megaphone: 10 };
   const ITEM_UP = [0, 15, 25]; // Lv2로 15, Lv3으로 25 토큰
@@ -216,6 +227,7 @@ window.BB = window.BB || {};
     { id: 'superScore', t: '특수기 득점', icon: '☄️', stat: 'superScore', tiers: [3, 15, 50] },
     { id: 'items', t: '아이템 사용', icon: '🎒', stat: 'items', tiers: [10, 50, 150] },
     { id: 'stars', t: '도장 별', icon: '⭐', stat: 'starsTotal', tiers: [10, 30, 60, 100, 168] },
+    { id: 'hstars', t: '하드 별', icon: '🔥', stat: 'hstarsTotal', tiers: [3, 15, 40, 90, 168] },
     { id: 'rankWins', t: '랭크전 승리', icon: '🏅', stat: 'rankWins', tiers: [5, 25, 80, 200] },
     { id: 'comebacks', t: '역전승(5점 차)', icon: '🔥', stat: 'comebacks', tiers: [1, 5, 20] },
     { id: 'attend', t: '출석', icon: '📅', stat: 'attendDays', tiers: [7, 30, 60] },
@@ -232,6 +244,7 @@ window.BB = window.BB || {};
   function fresh() {
     return {
       v: 2, xp: 0, level: 1, coins: 0, tokens: 0, matchNo: 0,
+      hstars: {}, hwins: {},                                   // 하드 모드: 별, 이긴 횟수
       stars: {}, wins: {}, chapterDone: {},                    // 도장: 별(0~3), 이긴 횟수, 관장 깬 지역
       chars: START_CHARS.slice(), supers: ['meteor'], perks: [], equipped: [], kits: ['classic'], kit: 'classic',
       items: { shoes: 1 }, item: 'shoes', cons: { xpBoost: 0, coinBoost: 0, drink: 0, shield: 0 },
@@ -241,7 +254,7 @@ window.BB = window.BB || {};
       missions: {},                                            // 미션 id → 받은 단계 수
       attend: { last: '', days: 0 },
       weekly: { week: '', pts: 0, games: 0, wins: 0, last: null }, // 주간 리그(가상): 이번 주 포인트, 지난주 결과(보상)
-      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0, items: 0, rankWins: 0, starsTotal: 0, attendDays: 0 },
+      stats: { games: 0, wins: 0, losses: 0, points: 0, allowed: 0, perfect: 0, dunks: 0, threes: 0, blocks: 0, steals: 0, superScore: 0, goals: 0, streak: 0, bestStreak: 0, comebacks: 0, items: 0, rankWins: 0, starsTotal: 0, hstarsTotal: 0, attendDays: 0 },
       goalSeed: 0,
       story: { seen: {} }, opened: {},                          // 본 이야기 장면, (예전 저장) 이미 열려 있던 지역
     };
@@ -292,7 +305,7 @@ window.BB = window.BB || {};
     d.stats = Object.assign(f.stats, d.stats && typeof d.stats === 'object' ? d.stats : {});
     for (const k of Object.keys(d.stats)) if (!Number.isFinite(d.stats[k]) || d.stats[k] < 0) d.stats[k] = 0;
     for (const k of ['chars', 'supers', 'perks', 'equipped', 'kits']) if (!Array.isArray(d[k])) d[k] = f[k].slice();
-    for (const k of ['stars', 'wins', 'chapterDone', 'missions', 'items', 'cons']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = f[k];
+    for (const k of ['stars', 'wins', 'hstars', 'hwins', 'chapterDone', 'missions', 'items', 'cons']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = f[k];
     if (!(d.cv >= 3)) { // 콘텐츠 버전 3(지역 8곳) 전에 만든 저장
       for (let i = 1; i < OLD_ORDER.length; i++) if (d.chapterDone[OLD_ORDER[i - 1]]) d.opened[OLD_ORDER[i]] = true;
       d.cv = 3;
@@ -333,6 +346,7 @@ window.BB = window.BB || {};
     CHAPTERS.forEach((ch) => { if (d.chapterDone[ch.id] && ch.reward.super && d.supers.indexOf(ch.reward.super) < 0) d.supers.push(ch.reward.super); });
     for (const [k, lv] of Object.entries(SUPER_UNLOCK_LEVEL)) if (d.level >= lv && d.supers.indexOf(k) < 0) d.supers.push(k);
     d.stats.starsTotal = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
+    d.stats.hstarsTotal = Object.values(d.hstars).reduce((a, b) => a + (b | 0), 0);
   }
 
   const slots = (lv) => SLOT_LEVELS.filter((l) => lv >= l).length;
@@ -349,7 +363,7 @@ window.BB = window.BB || {};
   function dailyPossible(k, d) {
     if (DAILY[k].old) return false;
     if (k === 'rank1') return d.level >= RANK_LEVEL;
-    if (k === 'star2') return (d.stats.starsTotal | 0) <= ALL_STAGES.length * 3 - 2;
+    if (k === 'star2') return (d.stats.starsTotal | 0) + (d.stats.hstarsTotal | 0) <= ALL_STAGES.length * 6 - 2;
     return true;
   }
   function dailyState() {
@@ -381,17 +395,25 @@ window.BB = window.BB || {};
     for (let k = 0; k < st.si; k++) if (!d.wins[ch.stages[k].id]) return 'locked';
     return 'open';
   }
+  // 하드: 보통에서 이긴 도장만 열린다(관장도 같음). locked / open / cleared
+  function hardStatus(st) { const d = load(); return d.hwins[st.id] ? 'cleared' : d.wins[st.id] ? 'open' : 'locked'; }
+  const hardStars = (ci) => { const d = load(); return CHAPTERS[ci].stages.reduce((a, s) => a + (d.hstars[s.id] | 0), 0); };
   function nextStage() { return ALL_STAGES.find((s) => stageStatus(s) === 'open') || null; }
   // [사용자 피드백] 결과 화면에서 별을 얼마나 모았는지 + 다음 도장으로 바로
-  function starSummary(ci) {
+  function starSummary(ci, hard) {
     const d = load(), ch = CHAPTERS[ci], normal = ch.stages.filter((s) => !s.boss);
+    if (hard) return { hard, name: ch.name, icon: ch.icon, got: hardStars(ci), max: ch.stages.length * 3, total: d.stats.hstarsTotal, totalMax: ALL_STAGES.length * 3 };
     const total = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
     return { name: ch.name, icon: ch.icon, got: chapterStars(ci), max: normal.length * 3, need: BOSS_STARS, bossDone: !!d.wins[ch.stages[ch.stages.length - 1].id],
       total, totalMax: ALL_STAGES.length * 3 };
   }
   // 방금 한 도장 다음에 할 곳: 새로 열린 도장 → (관장에 별이 모자라면) 별 3개를 못 받은 도장 다시 하기
-  function nextPlay(curId) {
+  function nextPlay(curId, hard) {
     const cur = stageById(curId); if (!cur) return null;
+    if (hard) { // 이겼을 때만, 이 도장 뒤에서 아직 하드로 못 이긴 곳
+      const i = ALL_STAGES.indexOf(cur), n = hardStatus(cur) === 'cleared' && ALL_STAGES.slice(i + 1).concat(ALL_STAGES.slice(0, i)).find((s) => hardStatus(s) === 'open');
+      return n ? { stage: hardOf(n), why: '하드 ' + (n.boss ? '관장' : '도장') } : null;
+    }
     const open = nextStage();
     if (open && open.id !== curId) return { stage: open, why: open.boss ? '관장 도전' : open.ci !== cur.ci ? '새 지역' : '다음 도장' };
     if (open && open.id === curId) return null; // 아직 못 이긴 도장: '다시 도전'으로
@@ -438,7 +460,7 @@ window.BB = window.BB || {};
       kits: [d.kit, o.kit && o.kit !== d.kit ? o.kit : null],
       level: o.level, style: o.style, goals: isRank ? [] : goalsFor(),
       arena: isRank ? o.arena : CHAPTERS[o.ci].arena,
-      superStart: !isRank && d.cons.drink > 0 ? [0.5, 0] : null,
+      superStart: !isRank && d.cons.drink > 0 ? [0.5, 0] : null, head: o.head ? [0, o.head] : null,
     };
   }
 
@@ -483,16 +505,17 @@ window.BB = window.BB || {};
   // o = 도장(stage) 또는 rankOpp(), m = 경기 기록, goalKeys = 목표
   function finish(o, m, goalKeys) {
     const d = load();
-    const isRank = o.kind === 'rank';
-    const rep = { kind: isRank ? 'rank' : 'stage', lines: [], goals: [], xp: 0, coins: 0, tokens: 0, levelUps: [], unlocks: [], stars: null, rank: null, daily: [], promoted: null, firstWin: false };
+    const isRank = o.kind === 'rank', hard = !!o.hard, SR = hard ? d.hstars : d.stars, WN = hard ? d.hwins : d.wins;
+    const rep = { hard, kind: isRank ? 'rank' : 'stage', lines: [], goals: [], xp: 0, coins: 0, tokens: 0, levelUps: [], unlocks: [], stars: null, rank: null, daily: [], promoted: null, firstWin: false };
     const won = m.won;
     let xp = 0, coins = 0, tokens = 0;
     const add = (label, x, c, t) => { xp += x; coins += c; tokens += t || 0; rep.lines.push({ label, xp: x, coins: c, tokens: t || 0 }); };
     // 기본 보상(도장: 별을 다 모은 곳은 반복 보상이 크게 줆)
-    const prevStars = isRank ? 0 : d.stars[o.id] | 0;
-    const repeatK = isRank ? 1 : prevStars >= 3 ? 0.4 : d.wins[o.id] ? 0.7 : 1;
+    const prevStars = isRank ? 0 : SR[o.id] | 0;
+    const repeatK = isRank ? 1 : prevStars >= 3 ? 0.4 : WN[o.id] ? 0.7 : 1;
     add('경기 완료', Math.round(25 * repeatK), Math.round(8 * repeatK));
     if (won) add('승리', Math.round(25 * repeatK), Math.round(12 * repeatK));
+    if (won && hard) add('🔥 하드 승리', Math.round(25 * repeatK), Math.round(15 * repeatK));
     const play = Math.min(25, m.perfect * 2 + m.dunks * 2 + m.threes * 3 + m.blocks * 3 + m.steals * 2);
     if (play > 0) add('좋은 플레이', Math.round(play * repeatK), 0);
     let goalsOk = 0;
@@ -509,11 +532,23 @@ window.BB = window.BB || {};
       rep.stars = { got, prev: prevStars, ci: o.ci };
       if (got > prevStars) {
         const newStars = got - prevStars;
-        d.stars[o.id] = got; d.stats.starsTotal += newStars;
-        add(`새 별 ${'★'.repeat(newStars)}`, 15 * newStars, 15 * newStars, got === 3 ? 1 : 0);
+        SR[o.id] = got; d.stats[hard ? 'hstarsTotal' : 'starsTotal'] += newStars;
+        const each = hard ? 25 : 15;
+        add(`새 ${hard ? '하드 ' : ''}별 ${'★'.repeat(newStars)}`, each * newStars, each * newStars, got === 3 ? (hard ? 2 : 1) : 0);
         dailyAdd(d, 'stars', newStars);
       }
-      if (won) {
+      if (won && hard) {
+        if (!d.hwins[o.id]) {
+          rep.firstWin = true; add('하드 첫 승리 보너스', 40, 50);
+          const ch = CHAPTERS[o.ci];
+          if (o.boss) {
+            add(`🔥 하드 ${ch.name} 관장 격파!`, 100, ch.reward.coins, ch.reward.tokens);
+            rep.promoted = `하드 ${ch.name} 관장 격파!`;
+            if (o.ci === CHAPTERS.length - 1 && d.kits.indexOf('blaze') < 0) { d.kits.push('blaze'); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS.blaze.name : 'blaze'}`); }
+          }
+        }
+        d.hwins[o.id] = (d.hwins[o.id] | 0) + 1;
+      } else if (won) {
         if (!d.wins[o.id]) { rep.firstWin = true; add('첫 승리 보너스', 30, 40); if (d.chars.indexOf(o.char) < 0) { d.chars.push(o.char); rep.unlocks.push(`선수 해금: ${BB.CHAR_NAMES ? BB.CHAR_NAMES[o.char] : o.char}`); } }
         d.wins[o.id] = (d.wins[o.id] | 0) + 1;
         const ch = CHAPTERS[o.ci];
@@ -593,7 +628,7 @@ window.BB = window.BB || {};
 
     d.coins += coins; d.tokens += tokens; rep.xp = xp; rep.coins = coins; rep.tokens = tokens;
     addXp(d, rep, xp);
-    if (rep.stars) rep.stars.sum = starSummary(rep.stars.ci); // 별 요약(지역·전체)
+    if (rep.stars) rep.stars.sum = starSummary(rep.stars.ci, hard); // 별 요약(지역·전체)
     save();
     return rep;
   }
@@ -760,7 +795,7 @@ window.BB = window.BB || {};
     CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, STAR_LEAD, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
-    load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
+    load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, hardOf, hardStatus, hardStars, HARD_HEAD, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
     newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용

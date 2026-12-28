@@ -30,7 +30,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=75';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=76';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -70,7 +70,7 @@ window.BB = window.BB || {};
     if (cfg.mode === 'career' || cfg.mode === 'online' || cfg.mode === 'watch') resetTuning();
     app.mode = cfg.mode; app.cfg = cfg; if (BB.Patch.isOpen()) BB.Patch.hide();
     const seed = cfg.seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-    const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []], items: cfg.items || [null, null], superStart: cfg.superStart || null, stats: cfg.stats || null };
+    const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []], items: cfg.items || [null, null], superStart: cfg.superStart || null, head: cfg.head || null, stats: cfg.stats || null };
     R.setArena(cfg.arena || ARENA_KEYS[seed % ARENA_KEYS.length]); // 커리어는 도장 테마, 친선전은 시드로 고른 경기장
     app.rec = { setup: JSON.parse(JSON.stringify(setup)), inputs: [], conf: Object.assign({}, C) }; app.hl = null; // 하이라이트용 입력 기록(그때의 조작감 값도)
     if (cfg.mode === 'online') { app.net = BB.Netcode.createSession({ me: cfg.me, setup, delay: cfg.delay || 3 }); app.state = null; }
@@ -80,7 +80,7 @@ window.BB = window.BB || {};
     app.train = cfg.mode === 'train' ? (app.trainInit = JSON.stringify(app.state), BB.Train.begin(cfg.lesson, app.state)) : null;
     app.demo = null; app.cele = null; app.celeNo = false; app.loadT = 0; app.overT = 0; app.warm = false; app.hlGen = null; app.hlRes = null; $('hlNav').classList.add('hidden'); app.myKeys = newKeyLog();
     app.trainShown = '';
-    app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null;
+    app.mstats = cfg.mode === 'career' ? CR.newMatchStats() : null; if (app.mstats && cfg.head) app.mstats.opp = cfg.head[1]; // 하드: 뒤진 채로 시작한 점수도 역전 기록에 넣음
     const soloLike = cfg.mode !== 'local2';
     const me = cfg.mode === 'online' ? cfg.me : 0;
     app.view = {
@@ -134,8 +134,8 @@ window.BB = window.BB || {};
     if (!noStory) { const q = BB.Story.queueFor(o); if (q.length) { playStory(q, () => careerStart(o, true)); return; } }
     const set = CR.matchSetup(o);
     app.careerOpp = o; app.careerGoals = set.goals; app.goalSeen = {};
-    startMatch({ mode: 'career', style: o.style, level: o.level, supers: set.supers, perks: set.perks, looks: set.looks, kits: set.kits, items: set.items, arena: set.arena, superStart: set.superStart,
-      names: [myName(), o.title] });
+    startMatch({ mode: 'career', style: o.style, level: o.level, supers: set.supers, perks: set.perks, looks: set.looks, kits: set.kits, items: set.items, arena: set.arena, superStart: set.superStart, head: set.head,
+      names: [myName(), (o.hard ? '🔥 ' : '') + o.title] });
   }
   function rankStart() { careerStart(CR.rankOpp()); }
   // 기술 배우기: 레슨 하나 = 장면을 세워 놓고 한 가지 기술 반복
@@ -420,9 +420,9 @@ window.BB = window.BB || {};
       detail.innerHTML = BB.Screens.careerResultHTML(app.report);
       if (app.report.rank && app.report.rank.end) setTimeout(() => { if (app.screen === 'result' && app.report && BB.Screens.seasonPop(app.report.rank)) BB.Audio.sfx(app.report.rank.end === 'up' ? 'fanfare' : app.report.rank.end === 'down' ? 'lose' : 'swish'); }, 900);
       if (app.careerOpp.kind !== 'rank') { detail.innerHTML = BB.Story.resultLine(app.careerOpp, win === 0, storyMe()) + detail.innerHTML; BB.Screens.portraits(detail); }
-      app.nextPlay = app.careerOpp.kind === 'rank' ? null : CR.nextPlay(app.careerOpp.id);
+      app.nextPlay = app.careerOpp.kind === 'rank' ? null : CR.nextPlay(app.careerOpp.id, app.careerOpp.hard);
       // 마지막 장 관장을 처음 이기면 엔딩
-      if (!app.nextPlay && app.careerOpp.boss && app.careerOpp.ci === CR.CHAPTERS.length - 1 && app.report.promoted) app.nextPlay = { ending: true };
+      if (!app.nextPlay && !app.careerOpp.hard && app.careerOpp.boss && app.careerOpp.ci === CR.CHAPTERS.length - 1 && app.report.promoted) app.nextPlay = { ending: true };
       const nb = $('btnNextStage'); nb.classList.toggle('hidden', !app.nextPlay);
       if (app.nextPlay) nb.textContent = app.nextPlay.ending ? '🏁 엔딩 보기 (Enter)' : `${BB.Story.queueFor(app.nextPlay.stage).length ? '📖' : '▶'} ${app.nextPlay.why}: ${app.nextPlay.stage.title} (Enter)`;
       btns.again.textContent = app.nextPlay ? '커리어로 (Esc)' : '커리어로 (Enter)'; btns.again.classList.toggle('primary', !app.nextPlay);
@@ -476,7 +476,7 @@ window.BB = window.BB || {};
     else quickStart(app.style);
   }
   function resultOther() {
-    if (app.mode === 'career') { if (app.careerOpp.kind === 'rank') rankStart(); else careerStart(CR.stageById(app.careerOpp.id) || app.careerOpp); }
+    if (app.mode === 'career') { if (app.careerOpp.kind === 'rank') rankStart(); else careerStart(app.careerOpp); }
     else if (app.mode === 'watch') BB.Party.leaveWatch();
     else if (app.mode === 'online' && app.online.ser) serLeave();
     else if (app.mode === 'online') { onlineLeave(); go('online'); }
@@ -535,7 +535,7 @@ window.BB = window.BB || {};
   $('btnTrainList').addEventListener('click', () => go('train'));
   document.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => quickStart(b.dataset.style)));
   $('btnResume').addEventListener('click', togglePause);
-  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') careerStart(app.careerOpp.kind === 'rank' ? app.careerOpp : CR.stageById(app.careerOpp.id)); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
+  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') careerStart(app.careerOpp); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   function goNextPlay() { const n = app.nextPlay; if (!n) return; if (n.ending) playStory(['out:world'], () => { BB.Screens.cv.tab = 'story'; go('career'); }); else careerStart(n.stage); }

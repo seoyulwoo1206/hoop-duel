@@ -62,7 +62,7 @@ window.BB = window.BB || {};
       const T = K.main ? K : R.TEAMS[0];
       const b = document.createElement('button');
       b.className = 'kit' + (key === opts.selected ? ' on' : '') + (owned ? '' : ' locked');
-      const tail = owned ? '' : price == null ? ' <small>🔒 월드 투어 우승</small>' : ` <small>${price}코인</small>`;
+      const tail = owned ? '' : price == null ? ` <small>🔒 ${key === 'blaze' ? '하드 ' : ''}월드 투어 우승</small>` : ` <small>${price}코인</small>`;
       b.innerHTML = `<i style="--a:${T.main};--b:${T.trim}"></i>${esc(K.name)}${tail}`;
       b.addEventListener('click', () => { if (owned) opts.onPick(key); else if (opts.onBuy && price != null) opts.onBuy(key); });
       box.appendChild(b);

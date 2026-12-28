@@ -77,6 +77,7 @@ window.BB = window.BB || {};
     royal: { name: '로열', main: '#7b3dd6', dark: '#4a1f8f', light: '#c39bff', trim: '#ffffff', shoe: '#ffffff', sole: '#7b3dd6' },
     street: { name: '스트리트', main: '#2a2a2e', dark: '#141416', light: '#5a5a64', trim: '#ff5d8f', shoe: '#ff5d8f', sole: '#ffffff' },
     gold: { name: '골드', main: '#f0b429', dark: '#a8740a', light: '#ffe48a', trim: '#1c1230', shoe: '#ffffff', sole: '#f0b429' },
+    blaze: { name: '하드 챔피언', main: '#f6f1ea', dark: '#cdbfb2', light: '#ffffff', trim: '#ff3d14', shoe: '#ff3d14', sole: '#1a0f14' },
   });
   // 경기장 테마: 도장(커리어 지역)마다 배경 색과 분위기가 바뀐다. 경기 규칙은 같음
   const ARENAS = (BB.ARENAS = {
