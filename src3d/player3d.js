@@ -458,7 +458,8 @@ function poseModel(F, J0, dtIn, opt) {
   const LEG = 60 * J.scale, Jx = Object.assign({}, J);
   for (const k of ['N', 'F']) {
     const h = J['hp' + k], a = J['an' + k]; let vx = a[0] - h[0], vy = a[1] - h[1]; const L = Math.hypot(vx, vy) || 1;
-    const want = Math.min(LEG * 0.985, L * (J0.legK || 1.2)); /* legK: 슛에서 무릎을 일부러 굽힐 때 1 */ // [사용자 피드백] "아직 구부정" → 1.13 → 1.2(수비 자세도 덜 주저앉게) vx *= want / L; vy *= want / L;
+    const want = Math.min(LEG * 0.985, L * (J0.legK || 1.2)); /* legK: 슛에서 무릎을 일부러 굽힐 때 1 */ // [사용자 피드백] "아직 구부정" → 1.13 → 1.2(수비 자세도 덜 주저앉게)
+    vx *= want / L; vy *= want / L; // [2026-12-28] 이 줄이 윗줄 주석에 묻혀 빠져 있었다
     const hgt = Math.sqrt(Math.max(0, LEG * LEG / 4 - want * want / 4)); let px = -vy / want, py = vx / want; if (px * f < 0) { px = -px; py = -py; }
     Jx['an' + k] = [h[0] + vx, h[1] + vy]; Jx['kn' + k] = [h[0] + vx / 2 + px * hgt, h[1] + vy / 2 + py * hgt];
   }
