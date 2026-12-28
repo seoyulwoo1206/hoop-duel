@@ -17,7 +17,8 @@ import { unpack } from './hdm.js';
 import { decorateHead, athleteBody, paintKit, DEBUG as LOOKDBG } from './look3d.js';
 
 window.BB = window.BB || {};
-const LITE = !!window.BB.lite, KMAX = LITE ? 1.1 : 1.5, BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
+const LITE = !!window.BB.lite, KMAX = LITE ? 1.1 : window.BB.touch ? 1.2 : 1.5, /* 태블릿 1.2: 캔버스가 클수록 옮기는 값이 커서 1.5로는 60장이 안 나옴 */ BOX_W = 300, BOX_H = 330; // 선수 한 명을 그리는 상자(논리 픽셀)
+const SLOT = Math.round(BOX_W * KMAX), BALL_BOX = 15.5 * 2.6; // 3D 캔버스에서 선수 칸 너비 / 공 상자 크기
 let renderer = null, scene = null, cam = null, key = null, rim = null, hemi = null, fill = null, cvs = null, curK = 0;
 const figs = {}; // 모양 키 → 3D 선수
 const UP = new Vector3(0, 1, 0), tmpV = new Vector3(), tmpQ = new Quaternion(), tmpM = new Matrix4();
@@ -28,7 +29,8 @@ function init() {
   renderer.setPixelRatio(1);
   // [사용자 피드백] "혼자 해도 엄청 끊김" → WebGL 캔버스 크기를 바꾸는 한 번에 0.3~0.9초가 걸려 화면이 멈췄다.
   //  처음에 가장 큰 크기로 한 번만 만들고, 품질(해상도)은 그리는 영역(viewport) 크기로만 조절한다
-  renderer.setSize(Math.round(BOX_W * KMAX), Math.round(BOX_H * KMAX), false);
+  // 칸 셋: [선수 0][선수 1][떠 있는 공]. 한 프레임을 모두 그린 뒤에 옮기면 복사가 한 번이면 된다(render.js의 pics 설명)
+  renderer.setSize(SLOT * 2 + Math.ceil(BALL_BOX * KMAX) + 2, Math.round(BOX_H * KMAX), false);
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
   // [사용자 피드백] "전체적으로 좀 느림" → 3D 그림자는 끔(선수마다 한 번 더 그리는 비용, 바닥 그림자는 2D로 따로 그림)
@@ -520,7 +522,8 @@ function renderPlayer(idx, J, T, ball, opt) {
   if (idx === 0) autoQuality();
   const K = pixK(opt.K);
   const pw = Math.round(BOX_W * K), ph = Math.round(BOX_H * K);
-  renderer.setViewport(0, 0, pw, ph); renderer.setScissor(0, 0, pw, ph); renderer.setScissorTest(true);
+  const ox = idx === 1 ? SLOT : 0;
+  renderer.setViewport(ox, 0, pw, ph); renderer.setScissor(ox, 0, pw, ph); renderer.setScissorTest(true);
   const kitKey = J.look + '|' + T.main + T.dark + T.trim + T.shoe;
   const mn = modelName(J.look); if (opt.real !== false) loadModel(mn);
   const useReal = opt.real !== false && BASE[mn];
@@ -560,7 +563,7 @@ function renderPlayer(idx, J, T, ball, opt) {
   rim.color.setRGB(L[0], L[1], L[2]); rim.intensity = 2.2; rim.position.set(cx - J.f * 400, cy + 200, -380); rim.target.position.set(cx, cy, 0);
   hemi.color.setRGB(0.75 + L[0] * 0.25, 0.75 + L[1] * 0.25, 0.75 + L[2] * 0.25);
   renderer.render(scene, cam);
-  return { canvas: cvs, sx: 0, sy: cvs.height - ph, sw: pw, sh: ph, x: bx, y: by, w: BOX_W, h: BOX_H, ball: ball ? [BALL.position.x, -BALL.position.y] : null };
+  return { canvas: cvs, sx: ox, sy: cvs.height - ph, sw: pw, sh: ph, x: bx, y: by, w: BOX_W, h: BOX_H, ball: ball ? [BALL.position.x, -BALL.position.y] : null };
 }
 function ensureBall() { if (!BALL) { BALL = mesh(new SphereGeometry(1, 32, 24), new MeshPhysicalMaterial({ map: ballTex(), roughness: 0.62, clearcoat: 0.15 })); scene.add(BALL); } }
 // ── 날아가는 공도 3D로: [사용자 피드백] "공이 2D랑 3D를 왔다갔다 함" → 손을 떠난 공도 같은 3D 공으로 그린다 ──
@@ -576,10 +579,10 @@ function renderBall(x, y, ang, opt) {
   key.position.set(x + 260, -y + 420, 520); key.target.position.set(x, -y, 0);
   const L = ((opt && opt.light) || '255,250,235').split(',').map((v) => +v / 255);
   rim.color.setRGB(L[0], L[1], L[2]); rim.position.set(x - 400, -y + 200, -380); rim.target.position.set(x, -y, 0);
-  renderer.setViewport(0, 0, px, px); renderer.setScissor(0, 0, px, px); renderer.setScissorTest(true);
+  renderer.setViewport(SLOT * 2, 0, px, px); renderer.setScissor(SLOT * 2, 0, px, px); renderer.setScissorTest(true);
   renderer.render(scene, cam);
   renderer.setScissorTest(false);
-  return { canvas: cvs, sx: 0, sy: cvs.height - px, sw: px, sh: px, x: x - half, y: y - half, w: half * 2, h: half * 2 };
+  return { canvas: cvs, sx: SLOT * 2, sy: cvs.height - px, sw: px, sh: px, x: x - half, y: y - half, w: half * 2, h: half * 2 };
 }
 
 // ── 얼굴 사진(점수판·메뉴용): 사람 모델 머리를 3/4 정면에서 한 번 찍어 캔버스로 보관 ──

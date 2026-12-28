@@ -206,6 +206,7 @@
   @keyframes nodePulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,210,63,0.7); } 50% { box-shadow:0 0 0 12px rgba(255,210,63,0); } }
   .stars b { color:#ffd23f; } .stars i { font-style:normal; color:rgba(255,255,255,0.25); }
   .mapside { background:var(--surf); border:1px solid var(--line); border-radius:14px; padding:10px; font-size:13px; max-height:400px; overflow:auto; }
+  .mapside #btnCStart { position:sticky; bottom:0; z-index:2; box-shadow:0 0 0 6px var(--surf); } /* 설명이 길어도 도전 단추는 늘 보이게(태블릿·휴대폰에서 잘렸음) */
   .sidehead { font-weight:900; color:var(--gold); } .sidetitle { font-weight:800; font-size:21px; margin:2px 0; }
   .sideport { width:100%; height:110px; border-radius:10px; background:radial-gradient(circle at 50% 85%, rgba(23,179,163,0.5), rgba(23,179,163,0) 70%); }
   .meta { margin:3px 0; } .tag.itag { background:#1f5a3a; } .tag.lvtag { background:#5a3a1f; }
@@ -512,7 +513,7 @@
   <!-- 온라인 -->
   <div id="online" class="overlay hidden">
     <div class="card wide online">
-      <div class="topline"><button class="back" id="onlineBack">← 처음으로</button><h2>온라인 대전</h2><span class="dim">각자 자기 컴퓨터·자기 키보드 · 공정 모드(능력 카드 없음, 선수·특수기 모두 사용 가능)</span></div>
+      <div class="topline"><button class="back" id="onlineBack">← 처음으로</button><h2>온라인 대전</h2><span class="dim">각자 자기 기기로 · 공정 모드(능력 카드 없음, 선수·특수기 모두 사용 가능)</span></div>
       <div class="cols">
         <section>
           <h3>① 내 선수</h3>
@@ -634,28 +635,28 @@
   <div id="tBtns"><button data-btn="ITEM"><span>템</span></button><button data-btn="SUP"><span>특수</span></button><button data-btn="ACT"><span>스틸</span></button><button data-btn="UP"><span>슛</span></button></div></div>
 <button id="demoGo" class="primary">바로<br>연습 ▶</button>
 <div id="rotate"><div class="ph"></div><b>휴대폰을 가로로 돌려 주세요</b><div>경기장이 옆으로 길어서 가로로 봐야 편해요</div><button id="btnTurn" class="primary">전체 화면으로 돌리기</button><div class="dim small">화면이 안 돌아가면 휴대폰의 '세로 고정'을 꺼 주세요</div></div>
-<script src="src/config.js?v=72"></script>
-<script src="src/sim.js?v=72"></script>
-<script src="src/ai.js?v=72"></script>
-<script src="src/career.js?v=72"></script>
-<script src="src/netcode.js?v=72"></script>
-<script src="src/online.js?v=72"></script>
-<script src="src/cup.js?v=72"></script>
-<script src="src/friends.js?v=72"></script>
-<script src="src/league.js?v=72"></script>
-<script src="src/input.js?v=72"></script>
-<script src="src/touch.js?v=72"></script>
-<script src="src/audio.js?v=72"></script>
-<script src="src/render.js?v=72"></script>
-<script src="src/ceremony.js?v=72"></script>
-<script src="src/train.js?v=72"></script>
-<script src="src/intro.js?v=72"></script>
-<script src="src/patchnotes.js?v=72"></script>
-<script src="src/screens.js?v=72"></script>
-<script src="src/backup.js?v=72"></script>
-<script src="src/careerui.js?v=72"></script>
-<script src="src/story.js?v=72"></script>
-<script src="src/dev.js?v=72"></script>
+<script src="src/config.js?v=73"></script>
+<script src="src/sim.js?v=73"></script>
+<script src="src/ai.js?v=73"></script>
+<script src="src/career.js?v=73"></script>
+<script src="src/netcode.js?v=73"></script>
+<script src="src/online.js?v=73"></script>
+<script src="src/cup.js?v=73"></script>
+<script src="src/friends.js?v=73"></script>
+<script src="src/league.js?v=73"></script>
+<script src="src/input.js?v=73"></script>
+<script src="src/touch.js?v=73"></script>
+<script src="src/audio.js?v=73"></script>
+<script src="src/render.js?v=73"></script>
+<script src="src/ceremony.js?v=73"></script>
+<script src="src/train.js?v=73"></script>
+<script src="src/intro.js?v=73"></script>
+<script src="src/patchnotes.js?v=73"></script>
+<script src="src/screens.js?v=73"></script>
+<script src="src/backup.js?v=73"></script>
+<script src="src/careerui.js?v=73"></script>
+<script src="src/story.js?v=73"></script>
+<script src="src/dev.js?v=73"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -666,7 +667,7 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/party.js?v=72"></script>
-<script src="src/main.js?v=72"></script>
+<script src="src/party.js?v=73"></script>
+<script src="src/main.js?v=73"></script>
 </body>
 </html>

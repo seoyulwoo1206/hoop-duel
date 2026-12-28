@@ -137,12 +137,29 @@ window.BB = window.BB || {};
     //  실제 프레임 간격이 느리면 캔버스 해상도를 조금씩 낮추고(최저 75%: 너무 낮추면 흐리기만 함), 한동안 여유가 있으면 천천히 다시 올린다
     //  [사용자 피드백] "혼자 해도 엄청 끊김" → 해상도를 올렸다 내렸다 반복하면 바뀔 때마다 배경·관중 170명을 다시 그려 화면이 멈췄다.
     //  그래서 확실히 느릴 때(2초씩 두 번 연속) 한 단계만 내리고, 다시 올리지는 않는다(창 크기가 바뀔 때만 새로 맞춤)
-    let RQ = 1, rqT = [], rqBad = 0;
+    //  [2026-12-28 태블릿 실측] 해상도보다 먼저 관중석을 세 조각으로 나눠 한 프레임에 한 조각씩 그린다(parts). 터치 기기는 처음부터. 30장과 60장이 섞이면 중앙값은 멀쩡해 보여서 평균으로 본다
+    let RQ = 1, rqT = [], rqBad = 0, parts = BB.touch ? 3 : 1;
     function autoRes(dtMs) {
       if (!(dtMs > 0 && dtMs < 120)) return;
-      rqT.push(dtMs); if (rqT.length < 120) return;
-      rqT.sort((a, b) => a - b); const med = rqT[60]; rqT = [];
-      if (med > 21 && RQ > 0.75) { if (++rqBad >= 2) { RQ = 0.75; rqBad = 0; } } else rqBad = 0;
+      rqT.push(dtMs); if (rqT.length < 90) return;
+      const avg = rqT.reduce((a, b) => a + b, 0) / rqT.length; rqT = [];
+      if (avg <= 21) { rqBad = 0; return; }
+      if (parts < 3) { parts = 3; rqBad = 0; } else if (RQ > 0.75 && ++rqBad >= 2) { RQ = 0.75; rqBad = 0; }
+    }
+    // 배경 + 관중석. 나눠 그릴 때는 따로 그려 둔 그림을 한 프레임에 한 조각씩 고친다(관중은 초당 20번, 선수·공·전광판은 매 프레임 그대로)
+    //  한 프레임 걸러 통째로 그리면 그 프레임만 무거워져 한 장씩 놓쳤다 → 고르게 나눔
+    let back = null, backOf = null, backSide = 0;
+    function drawBack() {
+      const dt = fx.dtCrowd || 0;
+      if (parts === 1) { g.drawImage(bg, 0, 0, W, H); drawCrowd(dt, 0, W); return; }
+      const all = backOf !== bg; backSide = (backSide + 1) % parts;
+      if (!back) { const cv = document.createElement('canvas'); back = cv.getContext('2d', { alpha: false }); }
+      if (back.canvas.width !== canvas.width || back.canvas.height !== canvas.height) { back.canvas.width = canvas.width; back.canvas.height = canvas.height; }
+      const main = g, cut = (i) => Math.round(W * i / parts * K) / K, x0 = all ? 0 : cut(backSide), x1 = all ? W : cut(backSide + 1); g = back; g.setTransform(K, 0, 0, K, 0, 0);
+      g.save();
+      try { g.beginPath(); g.rect(x0, 0, x1 - x0, H); g.clip(); g.drawImage(bg, 0, 0, W, H); drawCrowd(dt, x0, x1); } finally { g.restore(); g = main; }
+      backOf = bg;
+      g.drawImage(back.canvas, 0, 0, W, H); g.lineCap = 'round'; // 관중 팔을 그린 뒤의 선 모양을 이어받던 것과 같게
     }
     function fit() {
       const dpr = Math.min(BB.lite ? 1.5 : 2, window.devicePixelRatio || 1) * RQ; // 휴대폰은 1.5배까지만
@@ -150,6 +167,25 @@ window.BB = window.BB || {};
       if (canvas.width !== cw) { canvas.width = cw; canvas.height = Math.round(cw * H / W); bg = null; }
       K = canvas.width / W;
       g.setTransform(K, 0, 0, K, 0, 0);
+    }
+
+    // ── 미리 그려 두기 ───────────────────────────────────
+    // [2026-12-28 갤럭시 탭 S6 Lite 실측] 전광판 점무늬(사각형 300여 개)·점수판·가만히 있는 골대를 매 프레임 새로 칠해 초당 30장까지 떨어졌다.
+    //  → 내용(key)이 바뀔 때만 따로 그려 두고 그림 한 장으로 붙인다. 화면 픽셀에 맞춰 두어 모습은 그대로
+    const LY = {}; let fontV = 0;
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { fontV++; }); // 글꼴이 늦게 오면 다시 그림
+    function layer(name, key, x, y, w, h, paint, dx) {
+      const kk = [K, fontV, g.lineCap, g.lineJoin, key].join('|'); let L = LY[name];
+      if (!L) { const cv = document.createElement('canvas'); L = LY[name] = { cv, c: cv.getContext('2d') }; }
+      if (L.k !== kk) {
+        L.x = Math.floor(x * K); L.y = Math.floor(y * K); const pw = Math.ceil((x + w) * K) - L.x, ph = Math.ceil((y + h) * K) - L.y, c = L.c, main = g;
+        if (L.cv.width !== pw || L.cv.height !== ph) { L.cv.width = pw; L.cv.height = ph; } else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pw, ph); }
+        c.setTransform(K, 0, 0, K, -L.x, -L.y); c.lineCap = main.lineCap; c.lineJoin = main.lineJoin;
+        g = c; try { paint(); } finally { g = main; }
+        L.k = kk; L.cap = c.lineCap; L.join = c.lineJoin;
+      }
+      g.drawImage(L.cv, L.x / K + (dx || 0), L.y / K, L.cv.width / K, L.cv.height / K);
+      g.lineCap = L.cap; g.lineJoin = L.join; // 뒤에 그리는 것들이 이어받던 선 모양까지 같게
     }
 
     // ── 공용 도형 ────────────────────────────────────────
@@ -342,17 +378,49 @@ window.BB = window.BB || {};
     const FAN_BOX = { x: -16, y: -27, w: 32, h: 45 };
     // [2026-12-24 갤럭시 S21 실측] 관중마다 캔버스를 따로 두면(170여 장) 그래픽 칩이 한 장면에 그림을 190번 갈아 끼워 초당 9장까지 떨어졌다.
     //  → 모두 큰 그림 한 장(crowdCv)에 모아 두고 잘라 쓴다. 모습은 그대로
-    let crowdCv = null;
+    //  [2026-12-28 갤럭시 탭 S6 Lite 실측] 팔·눈·입을 매번 선과 도형으로 그리면 한 장면에 곡선 계산이 30번 넘게 생겨 크롬이 못 따라왔다 → 이것도 같은 그림판에 담아 돌려 붙인다
+    let crowdCv = null, bits = null;
+    const ARM_P = 2.6, ARM_L = 20, ARM_S = 8; // 팔 그림의 여백 / 든 팔(소매 있음) 길이 / 박수 치는 팔 길이
+    const BITS = { // 모두 같이 쓰는 작은 그림: [왼쪽, 위, 너비, 높이](머리 기준 단위), 그리기
+      open: [-3, -3, 6, 6, (c) => { c.fillStyle = '#5a1420'; c.beginPath(); c.arc(0, 0, 2.3, 0, TAU); c.fill(); }],
+      clap: [-2.5, -7, 5, 3.5, (c) => { c.fillStyle = '#5a1420'; c.beginPath(); c.arc(0, -6.2, 1.7, 0, Math.PI); c.fill(); }],
+      smile: [0, 0, 1, 1, (c) => { c.strokeStyle = '#1b1020'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); for (const q of [-1, 1]) { c.moveTo(q * 4, -9); c.lineTo(q * 2.4, -10.5); c.lineTo(q * 0.9, -9); } c.stroke(); }],
+      sad: [0, 0, 1, 1, (c) => { c.strokeStyle = '#1b1020'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); c.arc(0, -3.8, 2, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }],
+    };
+    const FAN_K = 2; // 아주 큰 화면에서도 그림판이 너무 커지지 않게(2배까지만)
+    function paintArm(c, f, L, sleeve) {
+      const m = L * 0.45, ln = (a, b, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(a, 0); c.lineTo(b, 0); c.stroke(); };
+      c.lineCap = 'round'; ln(0, L, 4.4, 'rgba(15,10,30,0.55)'); ln(m, L, 3, shadeHex(f.skin, 0.85)); if (sleeve) ln(0, m, 3.4, f.shirt);
+      c.fillStyle = f.skin; c.beginPath(); c.arc(L, 0, 2.1, 0, TAU); c.fill();
+    }
     function buildFans() {
+      const K = Math.min(FAN_K, canvas.width / W);
       const PAD = 2, cell = (f) => [Math.ceil(FAN_BOX.w * K * f.sc), Math.ceil(FAN_BOX.h * K * f.sc)], MAXW = 2048;
       let x = PAD, y = PAD, rowH = 0, wide = 0;
-      for (const f of crowd) { const [w, h] = cell(f); if (x + w + PAD > MAXW) { x = PAD; y += rowH + PAD; rowH = 0; } f.spr = [x, y, w, h]; x += w + PAD; wide = Math.max(wide, x); rowH = Math.max(rowH, h); }
+      const put = (w, h) => { w = Math.ceil(w); h = Math.ceil(h); if (x + w + PAD > MAXW) { x = PAD; y += rowH + PAD; rowH = 0; } const r = [x, y, w, h]; x += w + PAD; wide = Math.max(wide, x); rowH = Math.max(rowH, h); return r; };
+      for (const f of crowd) { const [w, h] = cell(f); f.face = [0, 1, 2, 3, 4].map(() => put(w, h)); f.spr = f.face[1]; } // 얼굴 다섯: 왼쪽 보기·가운데·오른쪽 보기·눈웃음·시무룩
+      for (const f of crowd) { const k = K * f.sc; f.armL = put((ARM_L + ARM_P * 2) * k, ARM_P * 2 * k); f.armS = put((ARM_S + ARM_P * 2) * k, ARM_P * 2 * k); }
+      bits = {}; for (const n in BITS) bits[n] = put(BITS[n][2] * K, BITS[n][3] * K);
       crowdCv = document.createElement('canvas'); crowdCv.width = wide; crowdCv.height = y + rowH + PAD;
       const c = crowdCv.getContext('2d');
-      for (const f of crowd) { c.save(); c.beginPath(); c.rect(f.spr[0], f.spr[1], f.spr[2], f.spr[3]); c.clip(); c.translate(f.spr[0], f.spr[1]); paintFan(c, f); c.restore(); }
+      const body = document.createElement('canvas'); body.width = wide; body.height = crowdCv.height; const bc = body.getContext('2d'); // 몸만 그린 판(같은 캔버스끼리 복사하면 한 번마다 통째로 복제돼 느리다)
+      for (const f of crowd) { bc.save(); bc.beginPath(); bc.rect(f.spr[0], f.spr[1], f.spr[2], f.spr[3]); bc.clip(); bc.translate(f.spr[0], f.spr[1]); paintFan(bc, f); bc.restore(); }
+      // 몸 그림 위에 눈(공 쪽 세 방향)·표정을 얹은 다섯 장을 만든다 → 경기 중에는 관중 한 명에 그림 한 장이면 된다
+      for (const f of crowd) {
+        const [x0, y0, w, h] = f.spr;
+        for (let n = 0; n < 5; n++) {
+          const r = f.face[n]; c.drawImage(body, x0, y0, w, h, r[0], r[1], w, h);
+          c.save(); c.beginPath(); c.rect(r[0], r[1], w, h); c.clip(); c.translate(r[0], r[1]); c.scale(w / FAN_BOX.w, h / FAN_BOX.h); c.translate(-FAN_BOX.x, -FAN_BOX.y);
+          if (n === 3) BITS.smile[4](c); else { const lk = n === 4 ? 0 : (n - 1) * 1.1; c.fillStyle = '#1b1020'; c.fillRect(-3.5 + lk, -11, 1.8, 2.2); c.fillRect(2 + lk, -11, 1.8, 2.2); }
+          if (n === 4) BITS.sad[4](c); c.restore();
+        }
+      }
+      const at = (r, w, h, ox, oy, fn) => { c.save(); c.beginPath(); c.rect(r[0], r[1], r[2], r[3]); c.clip(); c.translate(r[0], r[1]); c.scale(r[2] / w, r[3] / h); c.translate(ox, oy); fn(); c.restore(); };
+      for (const f of crowd) { at(f.armL, ARM_L + ARM_P * 2, ARM_P * 2, ARM_P, ARM_P, () => paintArm(c, f, ARM_L, true)); at(f.armS, ARM_S + ARM_P * 2, ARM_P * 2, ARM_P, ARM_P, () => paintArm(c, f, ARM_S, false)); }
+      for (const n in BITS) { const B = BITS[n]; at(bits[n], B[2], B[3], -B[0], -B[1], () => B[4](c)); }
     }
     function paintFan(x, f) {
-      const k = K * f.sc; x.scale(k, k); x.translate(-FAN_BOX.x, -FAN_BOX.y);
+      const k = Math.min(FAN_K, K) * f.sc; x.scale(k, k); x.translate(-FAN_BOX.x, -FAN_BOX.y);
       const sk = f.skin, shd = shadeHex(sk, 0.72), hl = mixHex(sk, '#ffffff', 0.28), sh = f.shirt, shD = shadeHex(sh, 0.58), shL = mixHex(sh, '#ffffff', 0.25);
       // 몸(어깨가 둥근 상체)
       const body = () => { x.beginPath(); x.moveTo(-10, 17); x.lineTo(-10.5, 4); x.quadraticCurveTo(-10.5, -2, -4, -2.5); x.lineTo(4, -2.5); x.quadraticCurveTo(10.5, -2, 10.5, 4); x.lineTo(10, 17); x.closePath(); };
@@ -384,28 +452,17 @@ window.BB = window.BB || {};
       x.fill();
       x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 1; x.beginPath(); x.arc(-1.6, -12.5, 5, Math.PI * 1.15, Math.PI * 1.45); x.stroke(); // 머리 윤기
     }
-    // 팔은 줄(행)마다 모아서 한꺼번에 그린다(같은 색끼리 한 번에 칠해 빠르게)
-    const AB = { out: [], skin: new Map(), sleeve: new Map(), hand: new Map() };
-    const pushM = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(v); };
+    let armM = null; // 팔을 돌려 붙이기 전의 화면 변환
     function fanArm(x0, y0, x1, y1, f, s, sleeve) { // 팔: 소매(옷 색) → 맨팔 → 손
-      const mx = x0 + (x1 - x0) * 0.45, my = y0 + (y1 - y0) * 0.45;
-      AB.out.push(x0, y0, x1, y1); pushM(AB.skin, f.skinD || (f.skinD = shadeHex(f.skin, 0.85)), [mx, my, x1, y1]);
-      if (sleeve) pushM(AB.sleeve, f.shirt, [x0, y0, mx, my]);
-      pushM(AB.hand, f.skin, [x1, y1]);
+      const r = sleeve ? f.armL : f.armS, L = sleeve ? ARM_L : ARM_S, d = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / d, uy = (y1 - y0) / d, q = armM.a * d / (L * s);
+      g.setTransform(ux * q, uy * q, -uy * armM.a, ux * armM.a, armM.e + x0 * armM.a, armM.f + y0 * armM.a);
+      g.drawImage(crowdCv, r[0], r[1], r[2], r[3], -ARM_P * s, -ARM_P * s, (L + ARM_P * 2) * s, ARM_P * 2 * s);
     }
-    function flushArms(s) {
-      if (!AB.out.length) return;
-      g.lineCap = 'round';
-      g.strokeStyle = 'rgba(15,10,30,0.55)'; g.lineWidth = 4.4 * s; g.beginPath();
-      for (let k = 0; k < AB.out.length; k += 4) { g.moveTo(AB.out[k], AB.out[k + 1]); g.lineTo(AB.out[k + 2], AB.out[k + 3]); } g.stroke();
-      g.lineWidth = 3 * s; for (const [c, a] of AB.skin) { g.strokeStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0], v[1]); g.lineTo(v[2], v[3]); } g.stroke(); }
-      g.lineWidth = 3.4 * s; for (const [c, a] of AB.sleeve) { g.strokeStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0], v[1]); g.lineTo(v[2], v[3]); } g.stroke(); }
-      for (const [c, a] of AB.hand) { g.fillStyle = c; g.beginPath(); for (const v of a) { g.moveTo(v[0] + 2.1 * s, v[1]); g.arc(v[0], v[1], 2.1 * s, 0, TAU); } g.fill(); }
-      AB.out.length = 0; AB.skin.clear(); AB.sleeve.clear(); AB.hand.clear();
-    }
-    function drawCrowd() {
-      const ch = Math.min(1, fx.cheer), dt0 = fx.dtCrowd || 0;
+    function bit(n, x, y, s, sy) { const B = BITS[n], r = bits[n]; g.drawImage(crowdCv, r[0], r[1], r[2], r[3], x + B[0] * s, y + B[1] * (sy || s), B[2] * s, B[3] * (sy || s)); }
+    function drawCrowd(dt0, x0, x1) { // x0~x1에 걸친 관중만
+      const ch = Math.min(1, fx.cheer);
       if (crowdK !== K) { crowdK = K; buildFans(); }
+      armM = g.getTransform();
       // 파도타기: 조용할 때 가끔 관중석을 따라 한 바퀴 지나간다
       waveT -= dt0; if (waveT < -4) waveT = 18 + Math.random() * 10;
       const waveX = waveT < 0 ? (-waveT / 4) * (W + 200) - 100 : -999;
@@ -415,7 +472,7 @@ window.BB = window.BB || {};
         const list = [], s = 0.82 + row * 0.07;
         // 1) 상태 정하기 + 뒤쪽 팔(들어 올린 팔)
         for (const f of crowd) {
-          if (f.row !== row) continue;
+          if (f.row !== row || f.x < x0 - 34 || f.x > x1 + 34) continue;
           let mood = 'sit', lift = 0;
           const wv = Math.abs(f.x - waveX) < 70 ? 1 - Math.abs(f.x - waveX) / 70 : 0;
           if (tm >= 0 && f.team === 1 - tm && ch > 0.3) mood = 'sad';
@@ -445,7 +502,7 @@ window.BB = window.BB || {};
           }
           list.push(it);
         }
-        flushArms(s);
+        g.setTransform(armM);
         // 2) 소품(응원판·수건·폼 손가락)
         for (const it of list) {
           if (!it.prop) continue;
@@ -464,33 +521,21 @@ window.BB = window.BB || {};
             g.fillStyle = tc.main; rr(px - 4.2 * s, py - 7 * s, 8.4 * s, 8 * s, 2.5 * s); g.fill(); rr(px - 1.8 * s, py - 13.5 * s, 3.6 * s, 8 * s, 1.8 * s); g.fill();
           }
         }
-        // 3) 몸·머리(미리 그린 그림)
-        for (const it of list) g.drawImage(crowdCv, it.f.spr[0], it.f.spr[1], it.f.spr[2], it.f.spr[3], it.x + FAN_BOX.x * s, it.y + FAN_BOX.y * s, FAN_BOX.w * s, FAN_BOX.h * s);
-        // 4) 눈(공 쪽을 본다)·입: 같은 색끼리 한 번에
-        g.fillStyle = '#1b1020'; g.beginPath();
-        for (const it of list) { if (it.mood === 'cheer' && it.ex > 0.8) continue; const lk = clamp((ballX - it.x) / 400, -1, 1) * 1.2 * s; g.rect(it.x - 3.5 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); g.rect(it.x + 2 * s + lk, it.y - 11 * s, 1.8 * s, 2.2 * s); }
-        g.fill();
-        g.strokeStyle = '#1b1020'; g.lineWidth = 1.1 * s; g.beginPath();
+        // 3) 몸·머리(눈은 공 쪽을 본다) + 벌린 입
         for (const it of list) {
-          const x = it.x, y = it.y;
-          if (it.mood === 'cheer' && it.ex > 0.8) { g.moveTo(x - 4 * s, y - 9 * s); g.lineTo(x - 2.4 * s, y - 10.5 * s); g.lineTo(x - 0.9 * s, y - 9 * s); g.moveTo(x + 0.9 * s, y - 9 * s); g.lineTo(x + 2.4 * s, y - 10.5 * s); g.lineTo(x + 4 * s, y - 9 * s); } // 신나서 눈웃음
-          else if (it.mood === 'sad') { g.moveTo(x + 2 * Math.cos(Math.PI * 1.15) * s, y - 3.8 * s + 2 * Math.sin(Math.PI * 1.15) * s); g.arc(x, y - 3.8 * s, 2 * s, Math.PI * 1.15, Math.PI * 1.85); }
+          const x = it.x, y = it.y, happy = it.mood === 'cheer' && it.ex > 0.8, lk = (ballX - x) / 400;
+          const r = it.f.face[happy ? 3 : it.mood === 'sad' ? 4 : lk < -0.4 ? 0 : lk > 0.4 ? 2 : 1];
+          g.drawImage(crowdCv, r[0], r[1], r[2], r[3], x + FAN_BOX.x * s, y + FAN_BOX.y * s, FAN_BOX.w * s, FAN_BOX.h * s);
+          if (it.mood === 'cheer' || it.mood === 'wave') bit('open', x, y - 5.6 * s, s, (1.6 + 1.2 * Math.abs(Math.sin(time * 9 + it.f.ph))) / 2.3 * s);
+          else if (it.mood === 'clap') bit('clap', x, y, s);
         }
-        g.stroke();
-        g.fillStyle = '#5a1420'; g.beginPath();
-        for (const it of list) {
-          const x = it.x, y = it.y;
-          if (it.mood === 'cheer' || it.mood === 'wave') { const ry = (1.6 + 1.2 * Math.abs(Math.sin(time * 9 + it.f.ph))) * s; g.moveTo(x + 2.3 * s, y - 5.6 * s); g.ellipse(x, y - 5.6 * s, 2.3 * s, ry, 0, 0, TAU); }
-          else if (it.mood === 'clap') { g.moveTo(x + 1.7 * s, y - 6.2 * s); g.arc(x, y - 6.2 * s, 1.7 * s, 0, Math.PI); }
-        }
-        g.fill();
-        // 5) 앞쪽 팔: 박수 치는 손·머리 감싸는 손
+        // 4) 앞쪽 팔: 박수 치는 손·머리 감싸는 손
         for (const it of list) {
           const f = it.f, x = it.x, y = it.y, shY = y + 1 * s, shX = 8.5 * s;
           if (it.mood === 'clap') { const cl = Math.abs(Math.sin(time * (ch > 0.05 ? 13 : 9) + f.ph)) * 3.2 * s; fanArm(x - shX, shY + 4 * s, x - 1.2 * s - cl, y + 3 * s, f, s, false); fanArm(x + shX, shY + 4 * s, x + 1.2 * s + cl, y + 3 * s, f, s, false); }
           else if (it.mood === 'sad') { fanArm(x - shX, shY, x - 7 * s, y - 16 * s, f, s, true); fanArm(x + shX, shY, x + 7 * s, y - 16 * s, f, s, true); }
         }
-        flushArms(s);
+        g.setTransform(armM);
       }
       // 카메라 플래시
       for (const c of fx.camFlash) {
@@ -518,21 +563,34 @@ window.BB = window.BB || {};
       g.font = `800 26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
       const tw = g.measureText(text).width + 40;
       const off = -((time * speed) % tw);
-      g.fillStyle = col; g.shadowColor = col; g.shadowBlur = glow(10);
-      for (let x = off; x < W; x += tw) g.fillText(text, x, 521);
-      g.shadowBlur = 0;
-      // LED 도트 질감
-      g.fillStyle = 'rgba(0,0,0,0.35)';
-      for (let x = 6; x < W; x += 4) g.fillRect(x, 500, 1, 40);
-      for (let y = 500; y < 540; y += 4) g.fillRect(0, y, W, 1);
+      for (let x = Math.round(off * K) / K; x < W; x += Math.round(tw * K) / K) layer('ledText', text + col, -16, 500, tw - 8, 40, () => {
+        g.font = `800 26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+        g.fillStyle = col; g.shadowColor = col; g.shadowBlur = glow(10); g.fillText(text, 0, 521); g.shadowBlur = 0;
+      }, x);
       g.restore();
-      g.strokeStyle = '#2d3f80'; g.lineWidth = 2; rr(6, 500, W - 12, 40, 6); g.stroke();
+      layer('ledDots', '', 0, 498, W, 44, () => {
+        // LED 도트 질감
+        g.save(); rr(6, 500, W - 12, 40, 6); g.clip();
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        for (let x = 6; x < W; x += 4) g.fillRect(x, 500, 1, 40);
+        for (let y = 500; y < 540; y += 4) g.fillRect(0, y, W, 1);
+        g.restore();
+        g.strokeStyle = '#2d3f80'; g.lineWidth = 2; rr(6, 500, W - 12, 40, 6); g.stroke();
+      });
     }
 
     // ── 골대 ────────────────────────────────────────────
     const rimXOf = (h) => (h === 0 ? C.rimInset : C.courtW - C.rimInset);
     function rimShakeY(h) { const n = fx.net[h]; return Math.sin(time * 60) * n.shake * 3; }
+    const HOOPW = 240;
     function drawHoopBack(h) {
+      if (fx.net[h].shake > 0) paintHoopBack(h); else layer('hoopB' + h, '', h ? W - HOOPW : 0, 100, HOOPW, 400, () => paintHoopBack(h));
+    }
+    function drawHoopFront(h) {
+      const n = fx.net[h];
+      if (n.shake > 0 || n.swish > 0 || Math.abs(n.sway) > 0.01) paintHoopFront(h); else { n.sway = 0; layer('hoopF' + h, '', h ? W - HOOPW : 0, 270, HOOPW, 140, () => paintHoopFront(h)); }
+    }
+    function paintHoopBack(h) {
       const rx = rimXOf(h), inward = h === 0 ? 1 : -1;
       const bxm = rx - inward * C.boardOffset;
       const dy = rimShakeY(h) * 0.4;
@@ -578,7 +636,7 @@ window.BB = window.BB || {};
       g.lineWidth = 4; g.strokeStyle = '#d93c10';
       g.beginPath(); g.ellipse(rc.x, rc.y + rimShakeY(h), rxp, ry, 0, Math.PI, TAU); g.stroke();
     }
-    function drawHoopFront(h) {
+    function paintHoopFront(h) {
       const rx = rimXOf(h), n = fx.net[h];
       const rc = P3(rx, C.rimY, 0);
       const cy = rc.y + rimShakeY(h);
@@ -644,6 +702,14 @@ window.BB = window.BB || {};
       const k = 1 - Math.min(0.7, h / 6);
       g.fillStyle = `rgba(30,15,5,${0.3 * k})`; g.beginPath(); g.ellipse(x, FLOOR + 4, BALL_R * k * 1.1, 4.5 * k, 0, 0, TAU); g.fill();
     }
+    // 떠 있는 3D 공: 손에 있던 3D 공 자리에서 0.15초 동안 실제 공 자리로 이어 붙여 그린다(공이 툭 튀지 않게)
+    let ballPic = null;
+    function looseBall3d(b) {
+      const p = ballScreen(b); if (p.y < -BALL_R || !BB.R3D.renderBall) return null;
+      let x = p.x, y = p.y;
+      if (fx.b3off) { const k = 1 - clamp((time - fx.b3off.t) / 0.15, 0, 1); x += fx.b3off.dx * k; y += fx.b3off.dy * k; if (k <= 0) fx.b3off = null; }
+      const r3 = BB.R3D.renderBall(x, y, fx.ballAng, { K, light: AR.light }); return r3 && { r3, x, y };
+    }
     function drawLooseBall(s) {
       const b = s.ball, p = ballScreen(b);
       if (p.y < -BALL_R) { // 화면 위로 나감
@@ -652,13 +718,10 @@ window.BB = window.BB || {};
         return;
       }
       const glow = fx.superBall ? '#ff6a00' : fx.perfectBall ? '#7dffa0' : null;
-      // 3D: 손에 있던 3D 공 자리에서 0.15초 동안 실제 공 자리로 이어 붙여 그린다(공이 툭 튀지 않게)
-      if (curView && curView.use3d && BB.R3D && BB.R3D.renderBall) {
-        let x = p.x, y = p.y;
-        if (fx.b3off) { const k = 1 - clamp((time - fx.b3off.t) / 0.15, 0, 1); x += fx.b3off.dx * k; y += fx.b3off.dy * k; if (k <= 0) fx.b3off = null; }
+      if (ballPic) {
+        const { r3, x, y } = ballPic;
         if (glow) { const rg = g.createRadialGradient(x, y, BALL_R * 0.5, x, y, BALL_R * 2.6); rg.addColorStop(0, hexA(glow, 0.7)); rg.addColorStop(1, hexA(glow, 0)); g.fillStyle = rg; circle(x, y, BALL_R * 2.6); g.fill(); }
-        const r3 = BB.R3D.renderBall(x, y, fx.ballAng, { K, light: AR.light });
-        if (r3) { g.drawImage(r3.canvas, r3.sx, r3.sy, r3.sw, r3.sh, r3.x, r3.y, r3.w, r3.h); return; }
+        g.drawImage(r3.canvas, r3.sx, r3.sy, r3.sw, r3.sh, r3.x, r3.y, r3.w, r3.h); return;
       }
       drawBallAt(p.x, p.y, fx.ballAng, glow);
     }
@@ -1995,6 +2058,22 @@ window.BB = window.BB || {};
     }
     function drawHUD(s, view) {
       const cx = W / 2, top = 8;
+      const clk = s.overtime ? '연장' : s.clock >= 10 ? String(Math.ceil(s.clock - 0.0001)).padStart(2, ' ') : s.clock.toFixed(1);
+      layer('hud', [s.score, clk, view.names, s.clock < 10].join('|'), cx - 270, 0, 540, 116, () => paintBoard(s, view, clk));
+      for (let i = 0; i < 2; i++) {
+        const side = i === 0 ? -1 : 1;
+        const p = s.players[i], sm = Math.round(p.superM * 90) / 90, im = p.itemM >= 1 ? 1 : Math.min(0.99, Math.round(p.itemM * 60) / 60), kn = view.itemKeys && (BB.keyName ? BB.keyName(view.itemKeys[i]) : view.itemKeys[i]);
+        const face = view.use3d && BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(view.looks[i], kitColors(i, curKits[i])) : null, kc = kitColors(i, curKits[i]);
+        // 게이지는 눈금이 바뀔 때만 다시 그린다
+        layer('face' + i, [view.looks[i], kc.main, kc.dark, face ? 1 : view.use3d && wait3d(view.looks[i]) ? 2 : 0, p.superM >= 1 ? 'r' + (Math.sin(time * 12) > 0) : Math.min(0.99, sm), p.item, im, im === 1 && Math.sin(time * 10) > 0, kn].join(), cx + side * 240 - 90, 0, 180, 112, () => {
+          emblem(cx + side * 210, top + 44, i, p.superM >= 1 ? 1 : Math.min(0.99, sm), p.superM >= 1, view.looks[i]);
+          if (p.item) itemBadge(cx + side * 290, top + 36, { item: p.item, itemM: im }, kn);
+        });
+      }
+      drawHUD2(s, view, cx, top);
+    }
+    function paintBoard(s, view, clk) {
+      const cx = W / 2, top = 8;
       // 점수판 몸체
       g.fillStyle = 'rgba(0,0,0,0.35)'; rr(cx - 262, top + 6, 524, 92, 20); g.fill();
       const pg = g.createLinearGradient(0, top, 0, top + 90); pg.addColorStop(0, '#2b2f63'); pg.addColorStop(1, '#141737');
@@ -2009,17 +2088,12 @@ window.BB = window.BB || {};
         g.strokeStyle = TEAMS[i].main; g.lineWidth = 2; g.stroke();
         const str = String(s.score[i]).padStart(2, ' ');
         seg(str, bx + 14, top + 22, 42, '#ffc93c');
-        emblem(cx + side * 210, top + 44, i, s.players[i].superM, s.players[i].superM >= 1, view.looks[i]);
-        if (s.players[i].item) itemBadge(cx + side * 290, top + 36, s.players[i], view.itemKeys && (BB.keyName ? BB.keyName(view.itemKeys[i]) : view.itemKeys[i]));
       }
       // 시계
       g.fillStyle = '#05060f'; rr(cx - 50, top + 14, 100, 40, 8); g.fill();
       const clockCol = s.overtime ? '#ff7a1a' : s.clock < 10 ? '#ff5a4a' : '#7dff8a';
       if (s.overtime) { g.fillStyle = clockCol; g.font = `800 24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('연장', cx, top + 35); }
-      else {
-        const t = s.clock >= 10 ? String(Math.ceil(s.clock - 0.0001)).padStart(2, ' ') : s.clock.toFixed(1);
-        seg(t, cx - (t.length > 2 ? 32 : 26), top + 22, 24, clockCol);
-      }
+      else seg(clk, cx - (clk.length > 2 ? 32 : 26), top + 22, 24, clockCol);
       // 이름표
       g.font = `800 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let i = 0; i < 2; i++) {
@@ -2030,6 +2104,8 @@ window.BB = window.BB || {};
         g.fillStyle = '#fff'; g.fillText(view.names[i], x, top + 89.5);
       }
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `12px ${FONT_UI}`; g.fillText(s.overtime ? 'GOLDEN GOAL' : 'TIME', cx, top + 66);
+    }
+    function drawHUD2(s, view, cx, top) {
       // 불꽃 손 남은 시간
       for (let i = 0; i < 2; i++) {
         const q = s.players[i];
@@ -2106,9 +2182,8 @@ window.BB = window.BB || {};
       g.save();
       if (fx.shake > 0) { g.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake); fx.shake *= Math.pow(0.0001, dt); if (fx.shake < 0.3) fx.shake = 0; }
       if (fx.shake > 0) g.drawImage(bg, -24, -24, W + 48, H + 48); // 흔들릴 때 가장자리 빈틈 방지
-      g.drawImage(bg, 0, 0, W, H);
       crowdBallX = s.ball ? sx(s.ball.x) : W / 2;
-      drawCrowd(); drawLED();
+      drawBack(); drawLED();
       drawHoopBack(0); drawHoopBack(1);
       if (view.debug) drawDebug(s);
       drawBallShadow(s.ball);
@@ -2130,6 +2205,17 @@ window.BB = window.BB || {};
       const nearRim = b.holder < 0 && [0, 1].some((h) => Math.abs(b.x - rimXOf(h)) < C.rimR + 0.2 && b.y < C.rimY + 0.15 && b.y > C.rimY - 0.7);
       drawTrail();
       const order = b.holder === 0 ? [1, 0] : [0, 1];
+      // [2026-12-28 태블릿 실측] 3D 캔버스는 "그리기 → 옮기기"를 번갈아 하면 옮길 때마다 기다리느라 아주 느리다(초당 38장 ↔ 48장).
+      //  → 선수 둘과 공을 한 캔버스의 다른 칸에 먼저 다 그려 두고, 붙이는 일은 나중에 한다
+      const pics = [null, null]; ballPic = null;
+      if (view.use3d && BB.R3D && BB.R3D.ready) {
+        for (const i of order) {
+          const p = s.players[i], o = poses[i]; if (wait3d(view.looks[i]) && view.hold3d) continue;
+          const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
+          pics[i] = BB.R3D.renderPlayer(i, Object.assign(joints(p, i, s, view.looks[i], o), { outU: o.outU, outF: o.outF, wrN: o.wrN, wrF: o.wrF, legK: o.legK }), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
+        }
+        if (b.holder < 0) ballPic = looseBall3d(b);
+      }
       const drawOne = (i) => {
         const p = s.players[i], o = poses[i], A = fx.anim[i];
         // 잔상: 대시·번개 돌파·메테오 비행
@@ -2172,7 +2258,7 @@ window.BB = window.BB || {};
         if (view.use3d && BB.R3D && BB.R3D.ready) {
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
           if (ballInfo && (p.act === 'super' || p.act === 'thunder')) { const gl = p.act === 'super' ? '#ff6a00' : '#5fc8ff', rg = g.createRadialGradient(ballInfo.at[0], ballInfo.at[1], 8, ballInfo.at[0], ballInfo.at[1], 40); rg.addColorStop(0, hexA(gl, 0.7)); rg.addColorStop(1, hexA(gl, 0)); g.fillStyle = rg; circle(ballInfo.at[0], ballInfo.at[1], 40); g.fill(); }
-          const R3 = BB.R3D.renderPlayer(i, Object.assign(joints(p, i, s, view.looks[i], o), { outU: o.outU, outF: o.outF, wrN: o.wrN, wrF: o.wrF, legK: o.legK }), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
+          const R3 = pics[i];
           if (R3) {
             if (R3.ball && b.holder === i) fx.b3off = { dx: R3.ball[0] - sx(b.x), dy: R3.ball[1] - sy(b.y), t: time };
             if (ghost && A.hist.length) {
@@ -2521,8 +2607,7 @@ window.BB = window.BB || {};
       updateFx(dt, null);
       if (Math.random() < dt * 0.6) cameraFlashes(1);
       fx.cheer = Math.max(fx.cheer, 0.3 + Math.sin(time * 0.7) * 0.3);
-      g.drawImage(bg, 0, 0, W, H);
-      drawCrowd(); drawLED();
+      drawBack(); drawLED();
       drawHoopBack(0); drawHoopBack(1); drawHoopFront(0); drawHoopFront(1);
       vignette();
       g.fillStyle = 'rgba(8,6,24,0.35)'; g.fillRect(0, 0, W, H);
