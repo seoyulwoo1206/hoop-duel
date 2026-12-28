@@ -612,8 +612,9 @@ window.BB = window.BB || {};
     dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
     for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
     dailyAdd(d, 'goals', goalsOk);
+    // (서버가 있으면 주간 리그는 온라인 대전으로만 겨루므로 커리어 경기로는 포인트가 안 쌓임)
     // 주간 리그 포인트: 경기 10 + 승리 20 + 목표 하나당 5 + 랭크전 승리 10 + 이긴 점수 차(최대 10)
-    {
+    if (!(BB.League && BB.League.on)) {
       const w = weeklyState(), margin = Math.max(0, m.points - m.allowed);
       const gain = 10 + (won ? 20 : 0) + 5 * goalsOk + (isRank && won ? 10 : 0) + (won ? Math.min(10, margin) : 0);
       const before = weeklyBoard().me;
@@ -707,6 +708,8 @@ window.BB = window.BB || {};
     return L;
   }
 
+  function addReward(r) { const d = load(); d.coins += r.coins | 0; d.tokens += r.tokens | 0; save(); } // 진짜 사람들과 겨루는 주간 리그(league.js) 보상
+
   // ── 데일리·미션·출석 보상 받기 ────────────────────────
   function claimDaily(k) {
     const d = load(), ds = dailyState();
@@ -793,7 +796,7 @@ window.BB = window.BB || {};
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, WEEK_REWARDS, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };

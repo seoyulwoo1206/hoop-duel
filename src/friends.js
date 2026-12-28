@@ -103,6 +103,9 @@ window.BB = window.BB || {};
   function wire(x, c, mine) {
     const L = link(c); L.conns.push(x); x.mine = mine;
     x.on('open', () => {
+      // [버그 수정 2026-12-28] 열리기 전에 tell()이 목록에서 뺀 연결이 뒤늦게 열리면 다시 넣는다. 전에는 상대만 이 연결을 알고 있어서,
+      //  겹친 연결을 정리할 때 내가 아는 연결이 닫혀 버려 막 친구가 된 사람과의 첫 대전이 시작하다 끊겼다
+      if (!L.conns.includes(x)) L.conns.push(x);
       const stale = L.seen && now() - L.seen > 3000; L.seen = now(); x.send(Object.assign({ t: 'hi', v: PROTO, r: L.nonce, id: room && room.members.some((m) => m.c === c) ? room.id : undefined }, meInfo()));
       // 서로 동시에 걸어 연결이 둘이면, 코드가 앞선 쪽이 건 연결만 남긴다(양쪽이 같은 답을 냄)
       const op = L.conns.filter((y) => y.open);

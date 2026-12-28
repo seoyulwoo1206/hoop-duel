@@ -2,3 +2,6 @@
 *.log
 node_modules/
 models_src/
+
+# Cloudflare 도구가 만드는 임시 폴더
+.wrangler/

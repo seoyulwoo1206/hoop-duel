@@ -280,6 +280,9 @@
   .wrow canvas { width:64px; height:40px; border-radius:8px; background:#11143a; }
   .wrow .wr { text-align:center; font-weight:800; font-size:15px; } .wrow .wp { font-weight:800; color:#bfe6ff; }
   .wrow.top { background:#232055; } .wrow.me { border-color:#ffd23f; background:#3b2f00; box-shadow:none; }
+  /* 주간 리그(진짜 사람) */
+  #otLg { text-align:left; } #otLg .wgrid { grid-template-columns:1fr; } #otLg .wgrid.in section:last-child { order:-1; } #otLg .wlist { max-height:300px; } .wn small { display:block; font-size:11px; } .wrow .wn { min-width:0; overflow:hidden; text-overflow:ellipsis; } .wgrid .needrow { margin-bottom:6px; } .wme .addrow input { font-size:16px; } .lgmsg { color:#ffd23f; font-weight:700; } .lgmsg:empty { display:none; }
+  .lgline { text-align:center; font-size:13px; background:var(--surf2); border-radius:8px; padding:5px 10px; margin-bottom:6px; } .lgline.ok { color:#7dff8a; } .lgline.wait { color:#ffd23f; }
   .rweek { margin-top:6px; font-size:12px; background:#2b2160; border-radius:8px; padding:4px 8px; } .rweek .up { color:#7dff8a; font-weight:800; }
   .rdaily { margin-top:6px; font-size:11px; display:flex; flex-wrap:wrap; gap:4px; } .rdaily span { background:var(--surf2); padding:2px 6px; border-radius:6px; } .rdaily .ok { color:#7dff8a; }
   /* 온라인 */
@@ -522,7 +525,7 @@
           <div class="kitrow" id="oItemRow"></div>
         </section>
         <section class="netbox">
-          <div class="otabs"><button class="tab" data-otab="fr" id="otFrTab">👥 친구</button><button class="tab" data-otab="room" id="otRoomTab">🏆 모임방</button><button class="tab" data-otab="code" id="otCodeTab">🔑 방 코드</button></div>
+          <div class="otabs"><button class="tab" data-otab="fr" id="otFrTab">👥 친구</button><button class="tab" data-otab="room" id="otRoomTab">🏆 모임방</button><button class="tab" data-otab="code" id="otCodeTab">🔑 방 코드</button><button class="tab hidden" data-otab="lg" id="otLgTab">🏅 리그</button></div>
           <div id="otFr">
             <div id="frSetup">
               <div class="rmintro"><b>친구 코드를 만들면</b><div>🟢 누가 접속했는지 보여요</div><div>⚔️ 목록에서 눌러 바로 대전을 신청해요</div><div>🏆 여러 명이 모여 토너먼트를 해요</div><div class="dim small">가입은 필요 없어요. 친구 목록은 이 브라우저에 저장돼요.</div></div>
@@ -537,6 +540,7 @@
             </div>
           </div>
           <div id="otRoom" class="hidden"><div id="rmBody"></div></div>
+          <div id="otLg" class="hidden"></div>
           <div id="otCode" class="hidden">
           <div class="row">
             <button id="btnHost" class="primary">방 만들기</button>
@@ -630,27 +634,28 @@
   <div id="tBtns"><button data-btn="ITEM"><span>템</span></button><button data-btn="SUP"><span>특수</span></button><button data-btn="ACT"><span>스틸</span></button><button data-btn="UP"><span>슛</span></button></div></div>
 <button id="demoGo" class="primary">바로<br>연습 ▶</button>
 <div id="rotate"><div class="ph"></div><b>휴대폰을 가로로 돌려 주세요</b><div>경기장이 옆으로 길어서 가로로 봐야 편해요</div><button id="btnTurn" class="primary">전체 화면으로 돌리기</button><div class="dim small">화면이 안 돌아가면 휴대폰의 '세로 고정'을 꺼 주세요</div></div>
-<script src="src/config.js?v=70"></script>
-<script src="src/sim.js?v=70"></script>
-<script src="src/ai.js?v=70"></script>
-<script src="src/career.js?v=70"></script>
-<script src="src/netcode.js?v=70"></script>
-<script src="src/online.js?v=70"></script>
-<script src="src/cup.js?v=70"></script>
-<script src="src/friends.js?v=70"></script>
-<script src="src/input.js?v=70"></script>
-<script src="src/touch.js?v=70"></script>
-<script src="src/audio.js?v=70"></script>
-<script src="src/render.js?v=70"></script>
-<script src="src/ceremony.js?v=70"></script>
-<script src="src/train.js?v=70"></script>
-<script src="src/intro.js?v=70"></script>
-<script src="src/patchnotes.js?v=70"></script>
-<script src="src/screens.js?v=70"></script>
-<script src="src/backup.js?v=70"></script>
-<script src="src/careerui.js?v=70"></script>
-<script src="src/story.js?v=70"></script>
-<script src="src/dev.js?v=70"></script>
+<script src="src/config.js?v=71"></script>
+<script src="src/sim.js?v=71"></script>
+<script src="src/ai.js?v=71"></script>
+<script src="src/career.js?v=71"></script>
+<script src="src/netcode.js?v=71"></script>
+<script src="src/online.js?v=71"></script>
+<script src="src/cup.js?v=71"></script>
+<script src="src/friends.js?v=71"></script>
+<script src="src/league.js?v=71"></script>
+<script src="src/input.js?v=71"></script>
+<script src="src/touch.js?v=71"></script>
+<script src="src/audio.js?v=71"></script>
+<script src="src/render.js?v=71"></script>
+<script src="src/ceremony.js?v=71"></script>
+<script src="src/train.js?v=71"></script>
+<script src="src/intro.js?v=71"></script>
+<script src="src/patchnotes.js?v=71"></script>
+<script src="src/screens.js?v=71"></script>
+<script src="src/backup.js?v=71"></script>
+<script src="src/careerui.js?v=71"></script>
+<script src="src/story.js?v=71"></script>
+<script src="src/dev.js?v=71"></script>
 <script>
 (function () {
   var sp = document.getElementById('splash'); if (!sp) return;
@@ -661,7 +666,7 @@
   window.addEventListener('keydown', function k(e) { if (!done) { close(); e.stopImmediatePropagation(); e.preventDefault(); } window.removeEventListener('keydown', k, true); }, true);
 })();
 </script>
-<script src="src/party.js?v=70"></script>
-<script src="src/main.js?v=70"></script>
+<script src="src/party.js?v=71"></script>
+<script src="src/main.js?v=71"></script>
 </body>
 </html>

@@ -55,9 +55,9 @@ window.BB = window.BB || {};
     document.querySelectorAll('[data-otab]').forEach((b) => { b.classList.toggle('on', b.dataset.otab === t); });
     $('otRoomTab').textContent = r ? `🏆 모임방 (${r.members.length}명)` : '🏆 모임방'; $('otCodeTab').classList.toggle('hidden', !!r);
     const n = F.friends.filter((f) => F.online(f.c)).length; $('otFrTab').textContent = n ? `👥 친구 (${n}명 접속)` : '👥 친구';
-    $('otFr').classList.toggle('hidden', t !== 'fr'); $('otRoom').classList.toggle('hidden', t !== 'room'); $('otCode').classList.toggle('hidden', t !== 'code');
+    $('otFr').classList.toggle('hidden', t !== 'fr'); $('otRoom').classList.toggle('hidden', t !== 'room'); $('otCode').classList.toggle('hidden', t !== 'code'); $('otLg').classList.toggle('hidden', t !== 'lg'); $('otLgTab').classList.toggle('hidden', !BB.League.on); $('otLgTab').classList.toggle('dot', BB.League.dot);
     document.querySelector('.card.online').classList.toggle('inplay', t === 'room' && !!r && r.phase !== 'room');
-    if (t === 'fr') renderFriends(); if (t === 'room') renderRoom();
+    if (t === 'fr') renderFriends(); if (t === 'room') renderRoom(); if (t === 'lg') BB.League.render($('otLg'));
   }
   function renderFriends() {
     $('frSetup').classList.toggle('hidden', F.on); $('frOn').classList.toggle('hidden', !F.on);

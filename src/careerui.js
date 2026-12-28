@@ -41,7 +41,7 @@ window.BB = window.BB || {};
     $('cRecord').textContent = `${d.stats.wins}승 ${d.stats.losses}패`;
     // 탭 + 알림 점
     const ds = CR.dailyState(), at = CR.attendState();
-    const WB0 = CR.weeklyBoard(), weekDot = !!(WB0.last && !WB0.last.claimed);
+    const WB0 = CR.weeklyBoard(), weekDot = !!(WB0.last && !WB0.last.claimed) || BB.League.dot;
     const missionDot = ds.picks.some((k) => (ds.prog[k] || 0) >= CR.DAILY[k].n && ds.claimed.indexOf(k) < 0) || (!ds.bonus && ds.claimed.length === 3) || CR.MISSIONS.some((m) => CR.missionState(m).ready);
     document.querySelectorAll('[data-ctab]').forEach((b) => {
       b.classList.toggle('on', b.dataset.ctab === cv.tab);
@@ -203,6 +203,11 @@ window.BB = window.BB || {};
   // ── 주간 순위(가상 리그) ─────────────────────────────
   function renderWeek(B, d) {
     const CR = BB.Career, W = CR.weeklyBoard(), me = W.me;
+    if (BB.League.on) { // 진짜 사람들과 겨루는 리그. 전에 하던 가상 리그의 보상이 남았으면 그것도 받게 함
+      B.innerHTML = (W.last && !W.last.claimed ? `<div class="wlast">📬 <b>전에 하던 가상 리그 결과: ${W.last.rank}위</b> · 보상 ${rewardText(W.last)} <button class="primary" id="btnWeekClaim">보상 받기</button></div>` : '') + `<div id="cLeague"></div><div class="msg">${esc(cv.msg)}</div>`;
+      const c0 = $('btnWeekClaim'); if (c0) c0.addEventListener('click', () => { const L = CR.claimWeekly(); say(L ? `보상을 받았어요: +${L.coins}c${L.tokens ? ` · +${L.tokens}🎟` : ''}` : ''); });
+      BB.League.render($('cLeague')); return;
+    }
     const left = Math.max(0, W.endsIn), dd = Math.floor(left / 864e5), hh = Math.floor(left % 864e5 / 36e5);
     const myNm = (BB.App && BB.App.name) || '';
     const rw = CR.WEEK_REWARDS.find((r) => me.rank <= r.upto);
