@@ -9,10 +9,12 @@
     // database_id는 비밀이 아니다(계정에 로그인해야 쓸 수 있음)
     { "binding": "DB", "database_name": "hoop-duel-league", "database_id": "0b2685a0-1c00-4045-a4bd-a251357a0e6e" }
   ],
-  // 한 곳에서 너무 많이 보내는 것 막기(주소는 세는 데만 쓰고 저장하지 않음)
+  // 너무 많이 보내는 것 막기(주소는 세는 데만 쓰고 저장하지 않음). 셈은 README의 '요청 제한'
+  //  RL 한 주소 1분 120번(학교 와이파이처럼 여럿이 쓰는 곳도 있어 넉넉히) + 하루 1만 번(worker.mjs의 IP_DAY) / RL_ID 한 사람 1분 20번
   "ratelimits": [
     { "name": "RL", "namespace_id": "7001", "simple": { "limit": 120, "period": 60 } },
-    { "name": "RL_JOIN", "namespace_id": "7002", "simple": { "limit": 10, "period": 60 } }
+    { "name": "RL_JOIN", "namespace_id": "7002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RL_ID", "namespace_id": "7003", "simple": { "limit": 20, "period": 60 } }
   ],
   "vars": { "ORIGINS": "https://seoyulwoo1206.github.io" }
 }

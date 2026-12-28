@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, look TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL
 ) WITHOUT ROWID;
 -- state: 0 진행 중이거나 확인을 기다림 / 1 반영 / 2 두 사람의 말이 다름 / 3 같은 상대와 하루 한도를 넘음 / 4 둘 다 연결이 끊김 / 5 크게 이기던 사람이 나감
--- starts: 시작을 알린 사람(1 왼쪽, 2 오른쪽, 3 둘 다). side: 끝까지 한 결과를 먼저 보낸 쪽. la, lb: 상대와 끊겼다고 알려 온 시각. claim, cside: '상대가 나갔다'고 알려 온 시각과 쪽. ff: 나가서 끝난 경기
+-- starts: 시작을 알린 사람(1 왼쪽, 2 오른쪽, 3 둘 다). side: 끝까지 한 결과를 먼저 보낸 쪽. la, lb: 상대와 끊겼다고 알려 온 시각. claim, cside: 상대를 기다리기 시작한 시각과 까닭(숫자의 뜻은 worker.mjs의 decide). ot: 1 연장 / 2 연장이지만 진 쪽이 하루 한도를 채워 승점 없음. ff: 1 나가서 끝난 경기 / 2 둘 다 끊긴 경기의 몰수패
 CREATE TABLE IF NOT EXISTS matches (
   id TEXT PRIMARY KEY, pair TEXT NOT NULL, week TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, at INTEGER NOT NULL, state INTEGER NOT NULL DEFAULT 0,
   starts INTEGER NOT NULL DEFAULT 0, side INTEGER, sa INTEGER, sb INTEGER, ot INTEGER NOT NULL DEFAULT 0,
@@ -18,3 +18,9 @@ CREATE TABLE IF NOT EXISTS standings (
   PRIMARY KEY (week, id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS standings_rank ON standings (week, p DESC, gd DESC, w DESC);
+-- 하루 한도를 세는 줄: 그 사람이 언제 승점을 얻었나 등. 상대가 누구였는지는 담지 않고, 24시간이 지나면 지운다(나가면 바로)
+-- kind: 1 승점 얻음 / 2 참가한 지 하루가 안 된 상대에게서 승점 얻음 / 3 끊김 무효를 씀 / 4 끊김으로 이김. n: 같은 시각끼리 겹치지 않게 하는 무작위 수
+CREATE TABLE IF NOT EXISTS marks (
+  id TEXT NOT NULL, at INTEGER NOT NULL, kind INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, at, kind, n)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS marks_at ON marks (at);
