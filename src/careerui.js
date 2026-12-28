@@ -117,12 +117,9 @@ window.BB = window.BB || {};
     h += `<div class="sidetitle">${esc(st.title)} <span class="dim">${esc(R.CHARS[st.char].name)}</span></div>
       <div class="meta">${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
       <div class="hint">${esc(S.STYLE_HINT[st.style])}</div>
-      <div class="starrules">${starsHTML(n, 20)}<div><div class="${n >= 1 ? 'ok' : ''}">★ 이기기</div><div class="${n >= 2 ? 'ok' : ''}">★★ 이기고 목표 2개</div><div class="${n >= 3 ? 'ok' : ''}">★★★ 이기고 목표 3개</div></div></div>`;
+      <div class="starrules">${starsHTML(n, 20)}<div><div class="${n >= 1 ? 'ok' : ''}">★ 이기기</div><div class="${n >= 2 ? 'ok' : ''}">★★ ${CR.STAR_LEAD[1]}점 차 이상으로 이기기</div><div class="${n >= 3 ? 'ok' : ''}">★★★ ${CR.STAR_LEAD[2]}점 차 이상으로 이기기</div></div></div>`;
     if (stt === 'needStars') h += `<div class="warn">관장에게 도전하려면 이 지역에서 별 ${CR.BOSS_STARS}개가 필요해요 (지금 ${CR.chapterStars(st.ci)}개). 앞 도장에서 별을 더 모으세요.</div>`;
     else {
-      const goals = CR.goalsFor(st);
-      h += `<h3>이번 경기 목표 <span class="dim">(달성마다 +10 XP · 져도 받음)</span></h3>${goals.map((k) => `<div class="goal todo">${esc(CR.GOALS[k].t)}</div>`).join('')}
-        <div class="row tight"><button class="mini" id="btnReroll">🔄 목표 다시 뽑기 · ${CR.CONSUMABLES.reroll.price}c</button></div>`;
       if (st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
     }
     const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
@@ -133,7 +130,6 @@ window.BB = window.BB || {};
     h += `<div class="msg">${esc(cv.msg)}</div><button class="primary big" id="btnCStart" ${stt === 'needStars' ? 'disabled' : ''}>${st.boss ? '👑 관장 도전' : '도장 도전'}</button>`;
     P.innerHTML = h;
     const bs = $('btnCStart'); if (bs) bs.addEventListener('click', () => H.startStage(st));
-    const br = $('btnReroll'); if (br) br.addEventListener('click', () => say(CR.buyCons('reroll') ? '목표를 다시 뽑았어요' : '코인이 부족해요'));
   }
 
   // ── 스토리(장면 다시 보기) ─────────────────────────────
@@ -221,7 +217,7 @@ window.BB = window.BB || {};
       <div class="dim">이번 주 ${me.pts}점 · ${W.games}판 ${W.wins}승${me.rank > 1 ? ` · 한 계단 올라가려면 <b>${W.toNext}점</b>` : ' · 👑 1위!'}</div>
       <div class="dim">지금 순위로 끝나면 보상 ${W.games > 0 && rw ? rewardText(rw) : '(한 판 이상 해야 받아요)'}</div>
       <h4>포인트 얻는 법</h4>
-      <div class="wrule">도장·랭크 경기 한 판 <b>+10</b> · 승리 <b>+20</b> · 경기 목표 하나당 <b>+5</b> · 랭크전 승리 <b>+10</b> · 이긴 점수 차만큼(최대 <b>+10</b>)</div>
+      <div class="wrule">도장·랭크 경기 한 판 <b>+10</b> · 승리 <b>+20</b> · 3점 차·6점 차 이상 승리 <b>+5</b>씩 · 랭크전 승리 <b>+10</b> · 이긴 점수 차만큼(최대 <b>+10</b>)</div>
       <h4>주간 보상 (월요일 0시에 마감)</h4>
       <div class="wrw">${CR.WEEK_REWARDS.map((r) => `<div class="${rw === r && W.games > 0 ? 'on' : ''}"><span>${r.label}</span><span>${rewardText(r)}</span></div>`).join('')}</div>
       <div class="dim small">가상 리그예요: 상대 29명은 이 게임 속 선수들이고, 한 주 동안 점수가 조금씩 올라요.</div>
@@ -298,7 +294,6 @@ window.BB = window.BB || {};
     }
     h += `</div></div><div class="msec"><h3>🧃 소모품 <span class="dim">코인으로 · 도장·랭크 경기에 자동으로 쓰임</span></h3><div class="cgrid">`;
     for (const [k, c] of Object.entries(CR.CONSUMABLES)) {
-      if (k === 'reroll') continue;
       h += `<div class="ccard"><span class="ci">${c.icon}</span><div><b>${esc(c.name)}</b><div class="dim">${esc(c.desc)}</div><div class="dim">가진 것: ${d.cons[k] | 0}${k.endsWith('Boost') ? '경기' : '개'}</div></div><button class="mini primary" data-cbuy="${k}">${coin(c.price)}</button></div>`;
     }
     h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
@@ -395,7 +390,7 @@ window.BB = window.BB || {};
         (S ? `<div class="rs-sum"><span>${S.icon} ${esc(S.name)} <b>⭐ ${S.got}/${S.max}</b>${S.bossDone ? ' · 관장 격파' : S.got >= S.need ? ' · 관장 도전 가능!' : ` · 관장까지 ${S.need - S.got}개 더`}</span><span>전체 <b>⭐ ${S.total}/${S.totalMax}</b></span></div>` : '') + '</div>';
     }
     if (rep.rank) { const K = rep.rank; h += `<div class="rrank"><b>${esc(K.before)}</b> <span class="${K.gain ? 'up' : 'down'}">${K.shielded ? '방패로 무효' : `승점 +${K.gain}`}</span>${K.msg ? `<div class="lvup">${esc(K.msg)}</div>` : `<div class="dim">${esc(seasonGoal(K.info))}</div>`}${seasonHTML(K.info)}</div>`; }
-    if (rep.goals.length) h += `<h3 style="margin:4px 0">경기 목표</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');
+    if (rep.goals.length) h += `<h3 style="margin:4px 0">별 기준</h3>` + rep.goals.map((g) => `<div class="goal ${g.ok ? 'ok' : 'no'}">${esc(g.t)}</div>`).join('');
     h += `<h3 style="margin:8px 0 4px">보상</h3>` + rep.lines.map((l) => `<div class="rline ${l.note ? 'note' : ''}"><span>${esc(l.label)}</span><span>${l.note ? '' : `+${l.xp} XP · +${l.coins}c${l.tokens ? ` · +${l.tokens}🎟` : ''}`}</span></div>`).join('');
     h += `<div class="rline"><b>합계</b><b>+${rep.xp} XP · +${rep.coins} 코인${rep.tokens ? ` · +${rep.tokens} 토큰` : ''}</b></div>`;
     for (const lv of rep.levelUps) h += `<div class="lvup">레벨 업! Lv ${lv} (+20 코인)</div>`;

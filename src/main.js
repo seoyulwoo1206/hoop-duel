@@ -30,7 +30,7 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=71';
+    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=72';
     sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
@@ -335,7 +335,7 @@ window.BB = window.BB || {};
       if (over && app.overT > 0.8 && confirmed && startCeremony(s)) return;
       if (over && app.overT > 1.6 && confirmed) showResult();
       if (app.mode === 'career' && app.careerGoals && app.careerGoals.length && app.mstats) {
-        const gl = CR.goalsLive(app.careerGoals, app.mstats, app.state), now = performance.now();
+        const gl = CR.goalsLive(app.careerGoals, app.state), now = performance.now();
         app.goalSeen = app.goalSeen || {};
         for (const g of gl) { if (g.state === 'done' && !app.goalSeen[g.key]) app.goalSeen[g.key] = now; g.flash = g.state === 'done' ? Math.max(0, 1 - (now - app.goalSeen[g.key]) / 1600) : 0; }
         app.view.goals = gl;

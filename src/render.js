@@ -2365,7 +2365,7 @@ window.BB = window.BB || {};
       g.fillStyle = dm.pass === 1 ? '#7dff8a' : '#ffd23f'; g.fillRect(0, H - 4, W * clamp(dm.prog, 0, 1), 4);
       if (dm.outro) { g.fillStyle = 'rgba(8,6,20,0.45)'; g.fillRect(0, 30, W, H - 100); comicText('이제 직접 해 보세요!', W / 2, H / 2 - 20, 64, '#ffffff', '#7dff8a', -0.03, 1); }
     }
-    // 커리어 경기 목표 진행판(오른쪽 위): 이기고 목표 2개 = ★★, 3개 = ★★★
+    // 커리어 별 기준판(오른쪽 위): 승리 ★, 3점 차 ★★, 6점 차 ★★★. 지금 점수로 끝나면 몇 개인지 보여 줌
     function drawGoals(goals) {
       const w = 270, x = W - w - 12, y = 76, rowH = 34, h = 30 + goals.length * rowH + 6;
       const done = goals.filter((q) => q.state === 'done' || q.state === 'keep').length;
@@ -2374,7 +2374,7 @@ window.BB = window.BB || {};
       g.textAlign = 'left'; g.textBaseline = 'middle';
       g.fillStyle = '#ffd23f'; g.font = `800 15px ${FONT}`; g.fillText('⭐ 별 목표', x + 12, y + 16);
       g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `bold 11px ${FONT_UI}`; g.textAlign = 'right';
-      g.fillText(`이기고 2개 ★★ · 3개 ★★★   (${goals.filter((q) => q.state === 'done').length}/${goals.length})`, x + w - 10, y + 16);
+      g.fillText(done ? `지금 끝나면 별 ${done}개` : '이기면 별을 받아요', x + w - 10, y + 16);
       goals.forEach((q, i) => {
         const ry = y + 30 + i * rowH;
         if (q.flash > 0) { g.fillStyle = `rgba(125,255,138,${0.35 * q.flash})`; rr(x + 5, ry, w - 10, rowH - 4, 8); g.fill(); }

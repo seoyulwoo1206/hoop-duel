@@ -132,54 +132,25 @@ window.BB = window.BB || {};
     coinBoost: { name: '코인 부스터', icon: '💰', desc: '다음 3경기 코인 ×1.5', price: 120, uses: 3 },
     drink: { name: '특수기 드링크', icon: '🥤', desc: '다음 도장 경기를 특수기 게이지 50%로 시작(랭크전 제외)', price: 80, uses: 1 },
     shield: { name: '랭크 방패', icon: '🔰', desc: '다음 랭크전에서 지면 그 판은 없던 걸로(시즌 판 수에 안 들어감)', price: 100, uses: 1 },
-    reroll: { name: '목표 새로고침', icon: '🔄', desc: '도장 경기 목표 3개를 다시 뽑음(바로 사용)', price: 30, uses: 0 },
   };
 
-  // ── 경기 목표 ──────────────────────────────────────
-  const GOALS = {
-    perfect3: { t: '퍼펙트 슛 3번', ok: (m) => m.perfect >= 3 },
-    dunk2: { t: '덩크 2번', ok: (m) => m.dunks >= 2 },
-    three2: { t: '3점 슛 2개', ok: (m) => m.threes >= 2 },
-    block2: { t: '블록 2번', ok: (m) => m.blocks >= 2 },
-    steal2: { t: '스틸 2번', ok: (m) => m.steals >= 2 },
-    hold10: { t: '상대를 10점 이하로 막기', ok: (m) => m.allowed <= 10 },
-    nosteal: { t: '한 번도 공을 안 뺏기기', ok: (m) => m.stolen === 0 },
-    ankle1: { t: '대시·크로스오버로 스틸 피하기', ok: (m) => m.ankles >= 1 },
-    superScore: { t: '특수기 쓰고 6초 안에 득점', ok: (m) => m.superScore >= 1 },
-    score16: { t: '16점 이상 넣기', ok: (m) => m.points >= 16 },
-    fake2: { t: '펌프 페이크 2번 쓰기', ok: (m) => m.fakes >= 2 },
-    comeback: { t: '5점 이상 뒤지다가 역전승', ok: (m) => m.won && m.maxDeficit >= 5 },
-    super2: { t: '특수기 2번 쓰기', ok: (m) => m.supers >= 2 },
-    noBlocked: { t: '블록 한 번도 안 당하기', ok: (m) => m.blocked === 0 },
-    item2: { t: '아이템 2번 쓰기', ok: (m) => m.items >= 2 },
-    margin6: { t: '6점 차 이상으로 이기기', ok: (m) => m.won && m.points - m.allowed >= 6 },
-  };
+  // ── 별: 몇 점 차로 이겼나 ───────────────────────────
+  // [사용자 요청 2026-12-28] "미션이 게임을 이기는 거에 집중해야. 압도적으로 이기는 상황에서 골 말고 블록에 집중해야 하는 게 별로 → 점수 차를 기준으로 별을"
+  //  → 블록 2번·스틸 2번 같은 경기 목표를 없애고 ★ 승리, ★★ 3점 차, ★★★ 6점 차로 바꿈
+  //  [재 봄] 난이도를 섞은 AI끼리 1,200판: 이긴 판 중 3점 차 이상은 62~86%, 6점 차 이상은 33~65%
+  const STAR_LEAD = [1, 3, 6];
+  const GOALS = {};
+  STAR_LEAD.forEach((n, i) => { GOALS['lead' + n] = { n, star: i + 1, t: n === 1 ? '이기기' : `${n}점 차 이상으로 이기기`, ok: (m) => m.won && m.points - m.allowed >= n }; });
+  const starsOf = (m) => STAR_LEAD.filter((n) => m.won && m.points - m.allowed >= n).length;
   // [사용자 피드백] "커리어 경기 중에 목표를 했는지 옆에 떠야 할 듯" → 경기 중 진행 상황
-  //  state: 'done' 달성 / 'keep' 지키는 중(끝까지 지키면 달성) / 'ing' 진행 중 / 'fail' 실패
-  const COUNT_GOALS = { perfect3: ['perfect', 3], dunk2: ['dunks', 2], three2: ['threes', 2], block2: ['blocks', 2], steal2: ['steals', 2], ankle1: ['ankles', 1],
-    superScore: ['superScore', 1], fake2: ['fakes', 2], super2: ['supers', 2], item2: ['items', 2], score16: ['my', 16] };
-  function goalLive(k, m, over, won) {
-    const G = GOALS[k]; if (!G) return null;
-    const out = { key: k, t: G.t, state: 'ing', prog: '' };
-    if (COUNT_GOALS[k]) { const [f, n] = COUNT_GOALS[k], v = m[f] | 0; out.prog = `${Math.min(v, n)}/${n}`; out.state = v >= n ? 'done' : over ? 'fail' : 'ing'; return out; }
-    if (k === 'hold10') { out.prog = `내준 점수 ${m.opp}/10`; out.state = m.opp > 10 ? 'fail' : over ? 'done' : 'keep'; return out; }
-    if (k === 'nosteal') { out.prog = m.stolen ? `${m.stolen}번 뺏김` : '지키는 중'; out.state = m.stolen ? 'fail' : over ? 'done' : 'keep'; return out; }
-    if (k === 'noBlocked') { out.prog = m.blocked ? `${m.blocked}번 막힘` : '지키는 중'; out.state = m.blocked ? 'fail' : over ? 'done' : 'keep'; return out; }
-    if (k === 'comeback') {
-      if (m.maxDeficit < 5) { out.prog = `최대 ${m.maxDeficit}점 뒤짐(5점 이상 뒤진 뒤 역전)`; out.state = over ? 'fail' : 'ing'; }
-      else { out.prog = m.my > m.opp ? '역전 중! 이기면 달성' : '이제 역전하기'; out.state = over ? (won ? 'done' : 'fail') : m.my > m.opp ? 'keep' : 'ing'; }
-      return out;
-    }
-    if (k === 'margin6') { const d = m.my - m.opp; out.prog = `지금 ${d > 0 ? '+' : ''}${d}점 / +6`; out.state = over ? (won && d >= 6 ? 'done' : 'fail') : d >= 6 ? 'keep' : 'ing'; return out; }
-    out.state = G.ok(Object.assign({}, m, { points: m.my, allowed: m.opp, won })) ? 'done' : 'ing';
-    return out;
+  //  state: 'done' 달성 / 'keep' 지금 점수로 끝나면 달성 / 'ing' 진행 중 / 'fail' 실패
+  function goalsLive(keys, s) {
+    const over = s.phase === 'over', d = s.score[0] - s.score[1];
+    return (keys || []).filter((k) => GOALS[k]).map((k) => {
+      const G = GOALS[k], ok = d >= G.n;
+      return { key: k, t: '★'.repeat(G.star) + ' ' + G.t, state: over ? (ok ? 'done' : 'fail') : ok ? 'keep' : 'ing', prog: ok ? '이대로 끝나면 달성' : `${G.n - d}점 더` };
+    });
   }
-  function goalsLive(keys, m, s) {
-    const over = s.phase === 'over', won = over && s.winner === 0;
-    return (keys || []).map((k) => goalLive(k, m, over, won)).filter(Boolean);
-  }
-  const STYLE_GOALS = { shooter: ['hold10', 'block2'], slasher: ['block2', 'steal2'], lockdown: ['nosteal', 'ankle1', 'fake2'], big: ['three2', 'fake2', 'noBlocked'], trickster: ['nosteal', 'hold10', 'block2'] };
-  const GENERAL_GOALS = ['perfect3', 'dunk2', 'three2', 'superScore', 'score16', 'steal2', 'block2', 'super2', 'item2', 'margin6'];
 
   // ── 랭크 리그: 17단계(브론즈 III → … → 다이아 I → 마스터 → MAX). 단계마다 10판 시즌, 쌓은 승점으로 승급·잔류·강등 ─────
   const TIERS = [
@@ -214,19 +185,23 @@ window.BB = window.BB || {};
   }
 
   // ── 데일리 미션(매일 3개) ─────────────────────────────
+  // old: 이제 뽑지 않음(이기는 것과 상관없이 따로 신경 써야 하는 것). 바꾸기 전에 이미 뽑힌 오늘의 미션은 그대로 할 수 있게 남겨 둔다
   const DAILY = {
+    goal3: { t: '경기 목표 3개 달성', n: 3, key: 'goals', old: true },
     play3: { t: '도장·랭크 경기 3판 하기', n: 3, key: 'games' },
     win2: { t: '2번 이기기', n: 2, key: 'wins' },
     dunk4: { t: '덩크 4번', n: 4, key: 'dunks' },
     three3: { t: '3점 슛 3개', n: 3, key: 'threes' },
-    steal3: { t: '스틸 3번', n: 3, key: 'steals' },
-    block2: { t: '블록 2번', n: 2, key: 'blocks' },
+    steal3: { t: '스틸 3번', n: 3, key: 'steals', old: true },
+    block2: { t: '블록 2번', n: 2, key: 'blocks', old: true },
     perfect5: { t: '퍼펙트 슛 5번', n: 5, key: 'perfect' },
-    super2: { t: '특수기 2번 쓰기', n: 2, key: 'supers' },
-    item3: { t: '아이템 3번 쓰기', n: 3, key: 'items' },
+    super2: { t: '특수기 2번 쓰기', n: 2, key: 'supers', old: true },
+    item3: { t: '아이템 3번 쓰기', n: 3, key: 'items', old: true },
     star2: { t: '도장 별 2개 얻기', n: 2, key: 'stars' },
     rank1: { t: '랭크전 1번 이기기', n: 1, key: 'rankWins' },
-    goal3: { t: '경기 목표 3개 달성', n: 3, key: 'goals' },
+    lead2: { t: '3점 차 이상으로 2번 이기기', n: 2, key: 'lead3' },
+    big1: { t: '6점 차 이상으로 1번 이기기', n: 1, key: 'lead6' },
+    points30: { t: '모두 합쳐 30점 넣기', n: 30, key: 'points' },
   };
   const DAILY_REWARD = { coins: 25, xp: 30, tokens: 0 }, DAILY_BONUS = { coins: 40, tokens: 2 };
 
@@ -244,7 +219,7 @@ window.BB = window.BB || {};
     { id: 'rankWins', t: '랭크전 승리', icon: '🏅', stat: 'rankWins', tiers: [5, 25, 80, 200] },
     { id: 'comebacks', t: '역전승(5점 차)', icon: '🔥', stat: 'comebacks', tiers: [1, 5, 20] },
     { id: 'attend', t: '출석', icon: '📅', stat: 'attendDays', tiers: [7, 30, 60] },
-    { id: 'goals', t: '경기 목표 달성', icon: '🎯', stat: 'goals', tiers: [20, 80, 200] },
+    { id: 'goals', t: '큰 점수 차 승리(3점 차 · 6점 차)', icon: '📈', stat: 'goals', tiers: [20, 80, 200] },
   ];
   const missionReward = (n) => ({ coins: 30 * (n + 1), tokens: Math.max(1, n) });
 
@@ -370,10 +345,10 @@ window.BB = window.BB || {};
     while (out.length < n && pool.length) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; out.push(pool.splice((h >>> 0) % pool.length, 1)[0]); }
     return out;
   }
-  // 데일리도 지금 할 수 없는 것은 뽑지 않는다: 랭크(Lv 5 전), 아이템(장착 안 함), 도장 별(거의 다 모음)
+  // 데일리도 지금 할 수 없는 것은 뽑지 않는다: 랭크(Lv 5 전), 도장 별(거의 다 모음)
   function dailyPossible(k, d) {
+    if (DAILY[k].old) return false;
     if (k === 'rank1') return d.level >= RANK_LEVEL;
-    if (k === 'item3') return hasItem(d);
     if (k === 'star2') return (d.stats.starsTotal | 0) <= ALL_STAGES.length * 3 - 2;
     return true;
   }
@@ -427,17 +402,7 @@ window.BB = window.BB || {};
     }
     return null;
   }
-  // [사용자 피드백 2026-12-21] 조건을 채울 수 없는 목표가 뽑히지 않게(별 3개를 못 받는 일 방지): 지금 장비로 가능한 것만
-  //  - 아이템 2번 쓰기: 아이템을 장착했을 때만
-  const hasItem = (d) => !!(d.item && d.items[d.item]);
-  function goalPossible(k, d) { return k !== 'item2' || hasItem(d); }
-  function goalsFor(st) {
-    const d = load();
-    const sg = (STYLE_GOALS[st.style] || []).filter((k) => goalPossible(k, d));
-    const pick = seededPick(st.id + ':' + d.matchNo + ':' + d.goalSeed, sg, 1);
-    const rest = seededPick('g' + st.id + ':' + d.matchNo + ':' + d.goalSeed, GENERAL_GOALS.filter((k) => pick.indexOf(k) < 0 && goalPossible(k, d)), 2);
-    return pick.concat(rest);
-  }
+  const goalsFor = () => Object.keys(GOALS); // 모든 도장이 같은 기준(승리, 3점 차, 6점 차)
 
   // ── 랭크 상대(랭크전 번호로 결정) ─────────────────────
   const RANK_STYLES = ['shooter', 'slasher', 'lockdown', 'big', 'trickster'];
@@ -471,7 +436,7 @@ window.BB = window.BB || {};
       items: [myItem, oppItem],
       looks: [d.char, o.char !== d.char ? o.char : ['tae', 'jun', 'yuna', 'kofi'].find((k) => k !== d.char)],
       kits: [d.kit, o.kit && o.kit !== d.kit ? o.kit : null],
-      level: o.level, style: o.style, goals: isRank ? [] : goalsFor(o),
+      level: o.level, style: o.style, goals: isRank ? [] : goalsFor(),
       arena: isRank ? o.arena : CHAPTERS[o.ci].arena,
       superStart: !isRank && d.cons.drink > 0 ? [0.5, 0] : null,
     };
@@ -534,13 +499,13 @@ window.BB = window.BB || {};
     for (const k of goalKeys || []) {
       const ok = GOALS[k].ok(m);
       rep.goals.push({ key: k, t: GOALS[k].t, ok });
-      if (ok) { goalsOk++; add('목표: ' + GOALS[k].t, 10, 5); d.stats.goals++; }
+      if (ok && GOALS[k].n > 1) { goalsOk++; add(GOALS[k].n + '점 차 이상 승리', 15, 8); d.stats.goals++; } // 승리 자체의 보상은 위에서 이미 줌
     }
     if (repeatK < 1) rep.lines.push({ label: prevStars >= 3 ? '별 3개를 다 모은 도장이라 기본 보상 ×0.4' : '이미 이긴 도장이라 기본 보상 ×0.7', xp: 0, coins: 0, note: true });
 
-    // 도장: 별 ★1 승리, ★2 승리+목표 2개, ★3 승리+목표 3개. 새로 얻은 별만 보상
+    // 도장: 별 ★1 승리, ★2 3점 차, ★3 6점 차. 새로 얻은 별만 보상
     if (!isRank) {
-      const got = won ? 1 + (goalsOk >= 2 ? 1 : 0) + (goalsOk >= 3 ? 1 : 0) : 0;
+      const got = starsOf(m);
       rep.stars = { got, prev: prevStars, ci: o.ci };
       if (got > prevStars) {
         const newStars = got - prevStars;
@@ -611,9 +576,9 @@ window.BB = window.BB || {};
     if (won && m.maxDeficit >= 5) st.comebacks++;
     dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
     for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
-    dailyAdd(d, 'goals', goalsOk);
+    dailyAdd(d, 'goals', goalsOk + (won ? 1 : 0)); dailyAdd(d, 'points', m.points); if (won) for (const n of [3, 6]) if (m.points - m.allowed >= n) dailyAdd(d, 'lead' + n, 1);
     // (서버가 있으면 주간 리그는 온라인 대전으로만 겨루므로 커리어 경기로는 포인트가 안 쌓임)
-    // 주간 리그 포인트: 경기 10 + 승리 20 + 목표 하나당 5 + 랭크전 승리 10 + 이긴 점수 차(최대 10)
+    // 주간 리그 포인트: 경기 10 + 승리 20 + 3점 차·6점 차 승리마다 5 + 랭크전 승리 10 + 이긴 점수 차(최대 10)
     if (!(BB.League && BB.League.on)) {
       const w = weeklyState(), margin = Math.max(0, m.points - m.allowed);
       const gain = 10 + (won ? 20 : 0) + 5 * goalsOk + (isRank && won ? 10 : 0) + (won ? Math.min(10, margin) : 0);
@@ -778,7 +743,7 @@ window.BB = window.BB || {};
   function buyCons(k, stage) {
     const d = load(), c = CONSUMABLES[k]; if (!c || d.coins < c.price) return false;
     d.coins -= c.price;
-    if (k === 'reroll') d.goalSeed++; else d.cons[k] += c.uses;
+    d.cons[k] += c.uses;
     save(); return true;
   }
   function toggleEquip(k) {
@@ -792,7 +757,7 @@ window.BB = window.BB || {};
   function setKit(k) { const d = load(); if (d.kits.indexOf(k) < 0) return false; d.kit = k; save(); return true; }
 
   BB.Career = { reload,
-    CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
+    CHAPTERS, ALL_STAGES, BOSS_STARS, GOALS, STAR_LEAD, TIERS, DAILY, DAILY_REWARD, DAILY_BONUS, MISSIONS, ATTEND, CONSUMABLES,
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
