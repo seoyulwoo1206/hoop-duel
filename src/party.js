@@ -154,6 +154,9 @@ window.BB = window.BB || {};
   // ── 내 경기 입장 ──────────────────────────────────
   const keyOf = (r, m) => `${r.id}.${r.no}.${m.id}`;
   const cur = () => { const r = F.room; if (!r || r.phase !== 'play') return null; const m = Cup.matchOf(r.cup, F.code); return m && !F.owes(m.id) ? { r, m, key: keyOf(r, m), opp: m.a === F.code ? m.b : m.a, a: m.a === F.code } : null; };
+  // 지금 상대와 경기하는 중인가. 그동안은 다음 경기로 자동 입장하지 않는다(하던 경기에서 '내가 나감'이 되어 리그 몰수패를 받았다)
+  const playing = () => { const S = app.online.ser; return app.screen === 'match' && app.mode === 'online' && S && !S.done ? S : null; };
+  const nextToast = (r, x, s) => toast({ kind: 'next', once: 'next', ttl: s * 1000, text: `다음 상대는 ${nameOf(r, x.opp)} 님! 곧 입장해요` });
   function onRoom(r, why) {
     if (!r) {
       auto = null; inMe = null; if (watch) endWatch(); const S = app.online.ser, busy = ['match', 'result', 'ceremony', 'replay'].includes(app.screen) && (app.mode === 'watch' || !!S);
@@ -165,7 +168,8 @@ window.BB = window.BB || {};
     const x = cur();
     if (x && x.key !== lastKey) { // 새 상대가 정해짐: 방 화면이면 6초(1:1은 3초), 다른 화면이면 12초 뒤 자동 입장
       lastKey = x.key; const s = app.screen === 'online' && !document.hidden ? (r.cup.mode === 'duel' ? 3 : 6) : 12; auto = { key: x.key, at: Date.now() + s * 1000 }; tab = 'room';
-      if (app.screen !== 'online') toast({ kind: 'next', once: 'next', ttl: s * 1000, text: `다음 상대는 ${nameOf(r, x.opp)} 님! 곧 입장해요` }); else BB.Audio.sfx('squeak');
+      const S = playing(); if (S && S.key !== x.key) { auto.wait = true; const old = Cup.find(r.cup, S.mid); if (old && old.ff) S.cut = '상대가 대회에서 빠져서 다음 상대가 정해졌어요'; } // 이 판까지만 하고, 끝난 뒤에 알리고 넘어간다
+      else if (app.screen !== 'online') nextToast(r, x, s); else BB.Audio.sfx('squeak');
     }
     if (!x) { auto = null; inMe = null; }
     if (r.phase === 'done' && lastOver !== r.id + r.no) { lastOver = r.id + r.no; const w = r.cup.champ; if (w && r.cup.mode !== 'duel') { if (app.screen === 'online') BB.Audio.sfx('fanfare'); else toast({ kind: 'info', ttl: 8000, text: `🏆 ${nameOf(r, w)} 님이 우승했어요!` }); } }
@@ -179,7 +183,7 @@ window.BB = window.BB || {};
   }
   function tryBegin() {
     const x = cur(); if (!x || inMe !== x.key || inOpp !== x.key || !F.linked(x.opp)) return;
-    inMe = inOpp = null; const r = x.r, m = x.m;
+    inMe = inOpp = null; const r = x.r, m = x.m; F.send(x.opp, { t: 'rdy', k: x.key }); // 끊긴 사이에 누른 '입장'은 상대에게 안 닿았을 수 있다. 여기서 한 번 더 알려야 상대도 시작한다(이미 시작했으면 무시됨)
     A.startSeries(F.tunnel(x.opp, x.key), () => F.redial(x.opp, x.key), x.a ? 'host' : 'guest', { key: x.key, mid: m.id, no: r.no, need: r.cup.need, w: [m.wa, m.wb], title: r.cup.mode === 'duel' ? '친선전' : Cup.roundName(r.cup, m.r), names: [nameOf(r, m.a), nameOf(r, m.b)], done: false, over: false });
   }
   // 경기 도중 끊김: 방으로 돌아가고, 두 사람이 다시 '입장'을 누르면 지금 판부터 다시 한다
@@ -234,7 +238,8 @@ window.BB = window.BB || {};
   // ── 1초에 몇 번: 자동 입장, 자동 다음 판, 알림 정리 ──
   function tick() {
     if (!F.on) return; const x = cur(), t = Date.now();
-    if (x && auto && auto.key === x.key) { if (t >= auto.at) enter(); else render(); }
+    if (x && auto && auto.wait && !playing()) { auto.wait = false; auto.at = t + 8000; nextToast(x.r, x, 8); }
+    if (x && auto && auto.key === x.key && !auto.wait) { if (t >= auto.at) enter(); else render(); }
     if (x && inMe === x.key) { if (!tick.at || t - tick.at > 3000) { tick.at = t; F.send(x.opp, { t: 'rdy', k: x.key }); } tryBegin(); }
     const S = app.online.ser; if (S && !S.done && app.screen === 'result' && !app.online.mineAgain && t - resultAt > 20000) A.again();
     if (watch && app.mode === 'watch' && app.screen === 'match') { const m = F.room && F.room.cup && Cup.find(F.room.cup, watch.key.split('.').pop()); if (m && m.s === 'done') { watch.end = true; if (watch.q.length / 2 <= watch.f && app.state && app.state.phase !== 'over') { watch.stuck = (watch.stuck || 0) + 1; if (watch.stuck > 12) leaveWatch('관전하던 경기가 끝났어요'); } } }

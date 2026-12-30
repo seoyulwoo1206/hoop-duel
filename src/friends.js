@@ -140,6 +140,8 @@ window.BB = window.BB || {};
     if (m.t === 'hi') {
       if (m.v !== PROTO) { L.old = true; cb.toast({ kind: 'info', text: '친구와 게임 버전이 달라요. 둘 다 Ctrl+F5로 새로고침해 주세요', once: 'ver' }); return; }
       readInfo(L, m); const first = !L.hi; L.hi = true;
+      // 방장만 끊긴 줄 알았던 경우: 참가자는 다시 들어오기(pj)를 안 보내므로, 같은 방에 있다고 적혀 왔으면 다시 접속 중으로 본다(전에는 멀쩡히 이어진 사람을 60초 뒤 기권 처리했다)
+      { const q = isHost() && room.id === m.id ? mem(c) : null; if (q && !q.on) { q.on = true; q.off = 0; push(); } }
       const f = fr(c); if (f) send(c, { t: 'au', h: await sha(f.k + String(m.r) + D.code) });
       const o = D.out.find((q) => q.c === c); if (o && !f) send(c, { t: 'fq', k: o.k });
       if (first) { roomHi(c); change(); }
