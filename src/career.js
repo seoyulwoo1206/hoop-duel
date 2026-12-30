@@ -264,11 +264,29 @@ window.BB = window.BB || {};
   // 부를 때마다 다른 창이 기록을 바꿨는지 보고, 바뀌었으면 다시 읽는다(store.js). 그래서 돌려받은 값은 그 자리에서만 쓰고, 나중에 쓸 때는 다시 load()
   function load() {
     if (D && !ST.changed(KEY)) return D;
-    const o = ST.read(KEY); D = Object.assign(fresh(), o || {});
-    if (!o) { const old = migrate(); if (old) D = old; }
-    repair(D);
+    D = ST.load(KEY, '커리어', (o, bad, raw) => {
+      const d = Object.assign(fresh(), shape(o || (!raw && migrate()) || {}, o ? bad : () => {}));
+      repair(d); return d;
+    });
     return D;
   }
+  // 저장 값의 모양(store.js의 is). 어긋난 칸만 처음 값으로 돌리고, 나머지는 그대로 쓴다. 규칙에 맞추는 일(장착 칸 수 등)은 아래 repair가 한다
+  const I = ST.is, BIG = 1e9, cnt = I.num(0, 0, BIG, true), known = (T) => (k) => typeof k === 'string' && (!T() || Object.prototype.hasOwnProperty.call(T(), k));
+  const DATE = /^(\d{4}-\d\d-\d\d)?$/, yes = I.bool(true), one = (T) => I.str(undefined, known(T)), CHARS = () => BB.CHAR_NAMES, SUP = () => BB.SUPERS, PERK = () => PERK_PRICE, KIT = () => KIT_PRICE, ITEM = () => ITEM_PRICE;
+  const uniq = (f) => (v, bad) => { const L = f(v, bad), U = [...new Set(L)]; if (U.length !== L.length) bad(); return U; };
+  const statShape = () => I.map(I.num(0, 0, BIG)), counts = (max) => I.map(I.num(undefined, 0, max || BIG, true)), flags = () => I.map(yes);
+  const shape = (o, bad) => I.obj({
+    v: I.num(2, 0, 99), cv: I.num(undefined, 0, 99), xp: cnt, level: I.num(1, 1, MAX_LEVEL, true), coins: cnt, tokens: cnt, matchNo: cnt, goalSeed: I.num(0, 0, 1e15),
+    stars: counts(3), hstars: counts(3), wins: counts(), hwins: counts(), chapterDone: flags(), opened: flags(), missions: counts(99),
+    chars: uniq(I.list(one(CHARS), 200, () => START_CHARS.slice())), supers: uniq(I.list(one(SUP), 200, () => ['meteor'])), perks: uniq(I.list(one(PERK), 200)), equipped: uniq(I.list(one(PERK), 200)), kits: uniq(I.list(one(KIT), 200, () => ['classic'])),
+    char: I.str('jun', known(CHARS)), superKind: I.str('meteor', known(SUP)), kit: I.str('classic', known(KIT)), item: I.str('', (k) => k === '' || known(ITEM)(k)), items: counts(3), cons: counts(),
+    rank: I.obj({ tier: I.num(0, 0, TIERS.length - 1, true), div: I.num(3, 1, 3, true), rp: I.num(0, 0, BIG), best: cnt, streak: I.num(0, -BIG, BIG, true), games: cnt, n: cnt, reached: flags(), top: I.or(null, I.num(null, 0, STEP_N - 1, true)),
+      hist: I.list(I.obj({ w: I.bool(false), s: I.str('', 12), d: I.num(0, -BIG, BIG) }), 8), season: I.or(null, I.obj({ pts: I.num(0, 0, SEASON_N * PT_WIN, true), log: I.list(I.str(undefined, /^[WOL]$/), SEASON_N) }, ['pts', 'log'], () => null)) }),
+    daily: I.obj({ date: I.str('', DATE), picks: I.list(one(() => DAILY), 3), prog: counts(), claimed: I.list(one(() => DAILY), 3), bonus: I.bool(false) }, ['date', 'picks', 'prog', 'claimed', 'bonus']), // 한 칸이라도 어긋나면 오늘 것을 새로 뽑음
+    attend: I.obj({ last: I.str('', DATE), days: cnt }),
+    weekly: I.obj({ week: I.str('', DATE), pts: cnt, games: cnt, wins: cnt, last: I.or(null, I.obj({ week: I.str('', DATE), rank: I.num(30, 1, 99, true), pts: cnt, coins: I.num(0, 0, 1000, true), tokens: I.num(0, 0, 100, true), claimed: I.bool(true) }, ['week', 'rank', 'coins', 'tokens', 'claimed'], () => null)) }),
+    stats: statShape(), story: I.obj({ seen: flags() }), migrated: I.bool(undefined), seenV2: I.bool(undefined),
+  })(o, bad);
   function save() { load(); return ST.write(KEY, D); } // load(): 바로 앞에서 부르지 않았고 다른 창이 바꿨으면 새 기록을 쓴다
   function reset() { D = fresh(); repair(D); ST.write(KEY, D); return D; }
   function reload() { D = null; load(); save(); return D; } // 불러오기(backup.js) 뒤: 저장소에서 다시 읽고 고칠 것을 고침
@@ -337,6 +355,8 @@ window.BB = window.BB || {};
     if (!d.items.shoes) d.items.shoes = 1;
     if (d.item && !d.items[d.item]) d.item = '';
     for (const k of Object.keys(f.cons)) d.cons[k] = Math.max(0, d.cons[k] | 0);
+    for (const k of START_CHARS) if (d.chars.indexOf(k) < 0) d.chars.push(k); // 처음부터 가진 것은 빠질 수 없다
+    if (d.supers.indexOf('meteor') < 0) d.supers.unshift('meteor');
     if (d.kits.indexOf('classic') < 0) d.kits.unshift('classic');
     if (d.kits.indexOf(d.kit) < 0) d.kit = 'classic';
     if (d.chars.indexOf(d.char) < 0) d.char = d.chars[0] || 'jun';

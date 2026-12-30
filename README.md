@@ -137,6 +137,9 @@
 | `node tools/cup-test.js` | 모임방 대진표 |
 | `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
 | `node tools/browser/tabs.js` | 위의 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
+| `node tools/store-test.js` | 멀쩡한 기록은 안 건드리는지, 깨진 기록은 원본을 남기고 알리는지, 저장 실패를 알리는지 |
+| `node tools/broken-test.js` | 무작위로 망가뜨린 저장 3,000개. 진짜 브라우저로 켜 보는 것은 `node tools/browser/broken.js`(약 30분) |
+| `node tools/league-fuzz-test.js` | 리그 서버를 무작위 순서로 1만 번 두드려 하루 한도, 두 번 더하기, 남는 기록을 봄 |
 | `node tools/league-test.js`, `league-local.js` | 주간 리그 서버 규칙 검사, 내 컴퓨터에서 켜는 시험 서버 |
 
 경기 규칙이나 주고받는 내용을 바꾸면 `src/main.js`의 `NET_V`(온라인 버전)도 올려야 합니다.

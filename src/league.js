@@ -11,7 +11,12 @@ window.BB = window.BB || {};
   const KEY = 'hd_league' + (local && qs.get('who') ? '_' + qs.get('who').replace(/\W/g, '').slice(0, 8) : ''), DAY = 864e5;
   const $ = (id) => document.getElementById(id), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 다른 창이 바꿨으면(참가, 나가기, 보상 받기 등) 저절로 다시 읽는다(store.js)
-  const NONE = { tok: '', id: '', n: '', l: '', got: '' }, { d: D, save } = BB.Store.box(KEY, (o) => { const d = o && typeof o.tok === 'string' ? o : Object.assign({}, NONE); if (!Array.isArray(d.q)) d.q = []; return d; });
+  const NONE = { tok: '', id: '', n: '', l: '', got: '' }, { d: D, save } = BB.Store.box(KEY, '주간 리그 참가 정보', (() => {
+    const I = BB.Store.is, ID = /^[0-9a-f]{20}$/, pt = I.num(undefined, 0, 999, true), none = () => Object.assign({}, NONE, { q: [] });
+    const f = I.obj({ tok: I.str('', /^([\w-]{24,64})?$/), id: I.str('', /^([0-9a-f]{20})?$/), n: I.str('', 20), l: I.str('', 12), got: I.str('', /^(\d{4}-\d\d-\d\d)?$/),
+      q: I.list(I.obj({ k: I.str('result', /^(result|left|quit)$/), seed: I.num(undefined, 0, 0xffffffff, true), side: I.num(undefined, 0, 1, true), opp: I.str(undefined, ID), score: (v, bad) => { const L = I.list(pt, 2)(v, bad); if (L.length === 2) return L; bad(); return undefined; }, ot: I.bool(false), at: I.num(0, 0, 1e15), n: I.num(0, 0, 1e6), next: I.num(undefined, 0, 1e15) }, ['seed', 'side', 'opp', 'score']), 20) }, ['tok', 'id'], none);
+    return (o, bad) => (o ? f(o, bad) : none());
+  })());
   const on = !!URL_, joined = () => on && !!D.id;
   let A = { name: () => '', look: () => 'jun', setName() {} };
 

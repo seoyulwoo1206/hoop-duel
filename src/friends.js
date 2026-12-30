@@ -20,7 +20,12 @@ window.BB = window.BB || {};
   const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
   // 저장: { on, code, tok, friends:[{c,n,l,k,t}], out:[{c,k,t}] }. 다른 창이 바꿨으면 저절로 다시 읽는다(store.js)
-  const { d: D, save } = BB.Store.box(KEY, (o) => { const d = o && typeof o.code === 'string' ? o : { on: false, code: '', tok: '' }; for (const k of ['friends', 'out']) if (!Array.isArray(d[k])) d[k] = []; return d; });
+  const { d: D, save } = BB.Store.box(KEY, '친구 목록', (() => {
+    const I = BB.Store.is, code = I.str(undefined, /^[A-Z0-9]{8}$/), key = I.str(undefined, /^.{12,60}$/), t = I.num(0, 0, 1e15), none = () => ({ on: false, code: '', tok: '', friends: [], out: [] });
+    // 내 코드나 열쇠가 깨졌으면 친구들이 나를 알아볼 수 없어서 통째로 새로 시작한다
+    const f = I.obj({ on: I.bool(false), code: I.str('', /^([A-Z0-9]{8})?$/), tok: I.str('', 60), friends: I.list(I.obj({ c: code, k: key, n: I.str('친구', 20), l: I.str('jun', 12), t }, ['c', 'k']), 60), out: I.list(I.obj({ c: code, k: key, t, fresh: I.bool(undefined) }, ['c', 'k']), 40) }, ['code', 'tok'], none);
+    return (o, bad) => (o ? f(o, bad) : none());
+  })());
 
   const cb = { change() {}, toast() {}, room() {}, me() { return { n: '친구', l: 'jun', s: 'menu' }; }, tunnel() {}, msg() {} };
   const links = {}, tunnels = {}, inbox = [], nope = {};

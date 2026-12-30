@@ -69,14 +69,15 @@ window.BB = window.BB || {};
   function freshArms(keys) { const o = {}; for (const k of keys) o[k] = [0, 0]; return o; } // [횟수, 점수 합]
   function freshProf() { return { games: 0, shots: [0, 0, 0], fakes: 0, poss: 0, dashes: 0, stealTries: 0, closeT: 0, aiFakes: 0, bites: 0, aiShots: 0, blockJumps: 0, gapSum: 0, gapN: 0, off: freshArms(Object.keys(OFF_ARMS)), def: freshArms(Object.keys(DEF_ARMS)) }; }
   let memProf = null; // localStorage가 없을 때(검사 도구)
+  function learnShape(o, bad) { const I = BB.Store.is, n = I.num(0, 0, 1e9), pair = (v, b) => { const L = I.list(I.num(0, -1e9, 1e9), 2)(v, b); if (L.length === 2) return L; b(); return undefined; }, S = {}; for (const k of Object.keys(freshProf())) S[k] = k === 'off' || k === 'def' ? I.map(pair) : k === 'shots' ? I.list(n, 3, () => [0, 0, 0]) : n; return I.obj(S)(o, bad); }
   function loadLearn() {
     let p = null;
-    try { const raw = window.localStorage && localStorage.getItem(LEARN_KEY); p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    if (BB.Store) p = BB.Store.load(LEARN_KEY, '학습형 AI', (o, bad) => (o ? learnShape(o, bad) : null)); // 없으면(검사 도구) 메모리에만
     if (!p && memProf) p = JSON.parse(JSON.stringify(memProf));
     const f = freshProf();
     if (!p || typeof p !== 'object') return f;
     for (const k of Object.keys(f)) {
-      if (k === 'shots') f.shots = Array.isArray(p.shots) ? p.shots.slice(0, 3).map((v) => +v || 0) : f.shots;
+      if (k === 'shots') f.shots = Array.isArray(p.shots) ? [0, 1, 2].map((i) => +p.shots[i] || 0) : f.shots;
       else if (k === 'off' || k === 'def') { for (const a of Object.keys(f[k])) { const v = p[k] && p[k][a]; if (Array.isArray(v)) f[k][a] = [Math.max(0, +v[0] || 0), +v[1] || 0]; } }
       else f[k] = Number.isFinite(+p[k]) ? +p[k] : 0;
     }
@@ -87,7 +88,7 @@ window.BB = window.BB || {};
     if (s) closePoss(ai, s);
     const p = ai.prof; p.games++;
     memProf = JSON.parse(JSON.stringify(p));
-    try { window.localStorage && localStorage.setItem(LEARN_KEY, JSON.stringify(p)); } catch (e) { /* 저장 못 해도 이번 경기 학습은 유지 */ }
+    if (BB.Store) BB.Store.write(LEARN_KEY, p); // 저장 못 해도 이번 경기 학습은 유지
   }
   function resetLearn() { memProf = null; try { window.localStorage && localStorage.removeItem(LEARN_KEY); } catch (e) { /* 괜찮음 */ } }
   // 기록 → 비율(표본이 적을 때는 보통 값으로 끌어당김)

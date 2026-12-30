@@ -18,12 +18,14 @@ window.BB = window.BB || {};
   };
   // 처음 온 사람인가: 이 게임이 남긴 기록이 하나도 없으면 처음(잠금 화면 기록은 빼고 본다). 같은 창에서 새로고침해도 처음으로 친다
   const NEWCOMER = (() => { try { if (/[?&]first=1/.test(location.search)) return true; if (sessionStorage.getItem('hd_newcomer')) return true; const first = !Object.keys(localStorage).some((k) => /^hd_/.test(k) && !/^hd_lock/.test(k)); if (first) sessionStorage.setItem('hd_newcomer', '1'); localStorage.setItem('hd_visit', '1'); return first; } catch (e) { return false; } })();
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; };
-  app.level = store('hd_level') || 'easy';
-  app.oChar = store('hd_ochar') || 'jun';
-  app.oSuper = store('hd_osuper') || 'meteor';
-  app.oKit = store('hd_okit') || 'classic';
-  app.oItem = store('hd_oitem') || 'shoes'; if (app.oItem !== 'none' && !BB.ITEMS[app.oItem]) app.oItem = 'shoes';
+  const store = (k, v) => { if (v !== undefined) { BB.Store.put(k, String(v)); return null; } try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const has = (T, k) => Object.prototype.hasOwnProperty.call(T, k), saved = (k, T, def) => { const v = store(k); return v !== null && has(T, v) ? v : def; }; // 고른 것이 깨졌거나 없어진 것이면 처음 값
+  app.level = saved('hd_level', BB.AI_LEVELS, 'easy');
+  app.oChar = saved('hd_ochar', R.CHARS, 'jun');
+  app.oSuper = saved('hd_osuper', BB.SUPERS, 'meteor');
+  app.oKit = saved('hd_okit', BB.KITS, 'classic');
+  const ITEM_OR_NONE = Object.assign({ none: 1 }, BB.ITEMS);
+  app.oItem = saved('hd_oitem', ITEM_OR_NONE, 'shoes');
   // 3D 그래픽(시험판): 켜면 three.js 묶음 파일을 그때 불러온다(2D만 쓰면 안 받음). 주소에 ?3d=1 을 붙여도 켜짐
   // [사용자 피드백] 3D를 켜는 걸 몰라 계속 2D로 보임 → 이제 기본으로 켬(3D 버튼으로 끄면 끈 채로 기억). WebGL이 없으면 2D
   const glOK = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
@@ -51,7 +53,7 @@ window.BB = window.BB || {};
   // 화면에 떠 있는 선수 얼굴(선수 고르기·상대 카드·스토리 등)을 지금 설정(2D/3D)으로 다시 그림
   function refreshPortraits() { document.querySelectorAll('canvas[data-look]').forEach((cv) => { cv.__r3dTry = 0; R.drawPortrait(cv, cv.dataset.look, +cv.dataset.team, cv.dataset.kit || null, cv.dataset.face || null); }); }
   if (app.use3d) load3d();
-  app.qItem = store('hd_qitem') || 'shoes'; if (app.qItem !== 'none' && !BB.ITEMS[app.qItem]) app.qItem = 'shoes';
+  app.qItem = saved('hd_qitem', ITEM_OR_NONE, 'shoes');
   const ITEM_KEYS = Object.keys(BB.ITEMS);
   const ARENA_KEYS = Object.keys(BB.ARENAS);
   // 내 이름: 최대 10자, 앞뒤 공백·제어 문자 제거. 비어 있으면 '나'
@@ -360,7 +362,7 @@ window.BB = window.BB || {};
   }
 
   // ── 화면 전환 ─────────────────────────────────────
-  function showOnly(id) { for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('hidden', el.id !== id); }
+  function showOnly(id) { for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('hidden', el.id !== id); setTimeout(saveNotice, 0); }
   function go(id) {
     app.screen = id; app.state = null; app.net = null; app.view = null; app.demo = null; app.cele = null;
     if (id === 'menu') refreshHome();
@@ -371,6 +373,20 @@ window.BB = window.BB || {};
     $('trainHud').classList.add('hidden'); app.train = null; app.intro = null; $('introSkip').classList.add('hidden');
     showOnly(id);
   }
+  // ── 저장 알림: 깨진 기록을 고쳤거나 저장에 실패했을 때. 경기 중에는 띄우지 않고 끝난 뒤에 하나씩 보여 준다 ──
+  let snNow = null;
+  function saveNotice() {
+    if (snNow || !BB.Store.notes.length || ['match', 'demo', 'ceremony', 'replay', 'story'].includes(app.screen) || app.intro) return;
+    const n = snNow = BB.Store.notes.shift(), full = n.kind === 'full';
+    $('snT').textContent = full ? '⚠️ 기록을 저장하지 못했어요' : `⚠️ ${n.name} 기록이 깨져 있었어요`;
+    $('snP').textContent = full ? '이 창을 닫으면 방금부터 한 것이 사라져요. 브라우저 저장 공간이 꽉 찼거나, 사생활 보호 창일 수 있어요. 창을 닫기 전에 커리어의 기록 탭에서 \'파일로 저장\'을 해 두세요.'
+      : (n.all ? '읽을 수 없어서 처음부터 시작해요. ' : '읽을 수 없는 칸만 처음 값으로 되돌렸고, 나머지는 그대로예요. ') + (n.kept ? '깨진 원본은 이 브라우저에 따로 한 벌 보관했어요.' : '저장 공간이 모자라 원본을 따로 보관하지 못했어요. 지금 파일로 저장해 두세요.');
+    $('snFile').classList.toggle('hidden', full); $('saveNote').classList.remove('hidden');
+  }
+  function saveNoticeOk() { $('saveNote').classList.add('hidden'); snNow = null; saveNotice(); }
+  $('snOk').addEventListener('click', saveNoticeOk);
+  $('snFile').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([snNow.raw], { type: 'text/plain' })); a.download = `후프듀얼_깨진기록_${snNow.name}_${BB.Backup.day()}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  BB.Store.onNote = () => setTimeout(saveNotice, 0);
   function refreshHome() {
     const d = CR.load();
     const stars = Object.values(d.stars).reduce((a, b) => a + (b | 0), 0);
@@ -676,6 +692,7 @@ window.BB = window.BB || {};
 
   window.addEventListener('keydown', (e) => {
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
+    if (snNow) { if (!e.repeat && ['Enter', 'Escape', 'Space'].includes(e.code)) { saveNoticeOk(); e.preventDefault(); } return; }
     if (BB.Screens.seasonPopOpen()) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { BB.Screens.seasonPopHide(); e.preventDefault(); } return; }
     if (app.screen === 'story') { BB.Story.key(e); return; }
     if (app.screen === 'ceremony') { if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCeremony(); e.preventDefault(); } return; }
@@ -929,7 +946,7 @@ window.BB = window.BB || {};
   // ── 시작: 초대 링크(?room=CODE)면 바로 온라인 참가, 개발용 ?demo=… 이면 장면 재생 ──
   const qs = new URLSearchParams(location.search);
   BB.App = app; BB.AppR = R;
-  BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return R.CHARS[k] ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
+  BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return has(R.CHARS, String(k)) ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
   const partyLink = BB.Party.init({ app, store, go, setName, startSeries, leaveSeries, again: onlineAgain,
     startWatch: (c) => startMatch({ mode: 'watch', seed: c.seed >>> 0, supers: c.supers.map((k) => (BB.SUPERS[k] ? k : 'meteor')), looks: c.looks.map((k) => (R.CHARS[k] ? k : 'jun')), kits: c.kits, arena: BB.ARENAS[c.arena] ? c.arena : 'dusk',
       items: Array.isArray(c.items) ? c.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null], names: [0, 1].map((i) => cleanName(c.names && c.names[i]) || '선수') }) });

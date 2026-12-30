@@ -142,7 +142,8 @@ window.BB = window.BB || {};
   }
 
   // 완료 기록
-  function load() { return BB.Store.read(KEY) || {}; }
+  const count = BB.Store.is.map(BB.Store.is.num(undefined, 0, 1e9, true));
+  function load() { return BB.Store.load(KEY, '기술 배우기', (o, bad) => count(o || {}, bad)); }
   function saveDone(d) { BB.Store.write(KEY, d); }
 
   function doPlace(T, s) { T.L.place(s); T.owner = s.ball.holder; T.botT = 0; T.botPhase = 0; T.placedAt = s.tick; }
