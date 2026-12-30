@@ -855,7 +855,7 @@ window.BB = window.BB || {};
   }
   function beginOnline(m) {
     if (O.phase === 'match' && app.mode === 'online' && app.net && app.cfg && app.cfg.seed === m.seed >>> 0) return; // 다시 받은 같은 시작 신호
-    O.mineAgain = false; O.peerAgain = false; O.phase = 'match'; O.stallT = 0; O.link = freshLink();
+    O.mineAgain = false; O.peerAgain = false; O.phase = 'match'; O.stallT = 0; O.lost = false; O.link = freshLink();
     startMatch({ mode: 'online', me: O.me, seed: m.seed >>> 0, delay: Math.max(2, Math.min(8, Math.round(m.delay) || 3)), supers: m.supers, looks: m.looks, kits: m.kits, arena: BB.ARENAS[m.arena] ? m.arena : 'dusk',
       items: Array.isArray(m.items) ? m.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null],
       names: O.me === 0 ? [myName(), O.peer.name] : [O.peer.name, myName()] });
@@ -884,7 +884,8 @@ window.BB = window.BB || {};
   // 끝나기 전에 헤어진 경기. 상대와 끊겨서 기다리던 중에 나간 것은 내가 나간 것으로 치지 않는다. 막 끝난 참이었으면 그 결과 그대로
   function leagueGone(who) { if (!BB.League.live || app.mode !== 'online' || !app.net) return; const s = app.net.state; if (s.phase === 'over') leagueOver(s); else BB.League.gone(who === 'quit' && O.lost ? 'left' : who, s.score); }
   const leagueWarn = () => (BB.League.live && !O.lost ? '\n리그 경기예요. 지금 나가면 몰수패예요(4점 이상 이기고 있으면 무효).' : '');
-  function onlineLeave() { leagueGone('quit'); BB.Online.leave(); O.peer = null; O.phase = 'idle'; $('roomBox').classList.add('hidden'); netStatus('아직 연결 안 됨'); }
+  // [버그 수정 2026-12-31] O.lost를 안 지워서, 끊긴 경기에서 나온 사람은 다음 경기에서 지다가 나가도 '상대가 나갔다'로 알려 몰수패를 피했다
+  function onlineLeave() { leagueGone('quit'); BB.Online.leave(); O.lost = false; O.peer = null; O.phase = 'idle'; $('roomBox').classList.add('hidden'); netStatus('아직 연결 안 됨'); }
   $('btnHost').addEventListener('click', () => { O.peer = null; BB.Online.host(callbacks).catch((e) => netStatus(e.message, 'err')); });
   $('btnJoin').addEventListener('click', () => { O.peer = null; BB.Online.join($('joinCode').value, callbacks).catch((e) => netStatus(e.message, 'err')); });
   $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
