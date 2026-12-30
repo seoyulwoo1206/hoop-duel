@@ -142,8 +142,8 @@ window.BB = window.BB || {};
   }
 
   // 완료 기록
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-  function saveDone(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 저장 불가 */ } }
+  function load() { return BB.Store.read(KEY) || {}; }
+  function saveDone(d) { BB.Store.write(KEY, d); }
 
   function doPlace(T, s) { T.L.place(s); T.owner = s.ball.holder; T.botT = 0; T.botPhase = 0; T.placedAt = s.tick; }
   function begin(id, s, demo) {

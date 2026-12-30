@@ -115,6 +115,7 @@
 | `src/career.js`, `src/careerui.js`, `src/story.js`, `src/backup.js` | 커리어 계산, 화면, 스토리, 내보내기·불러오기 |
 | `src/online.js`, `src/netcode.js` | 연결, 롤백 동기화 |
 | `src/friends.js`, `src/party.js`, `src/cup.js` | 친구 통신, 친구·모임방 화면, 대진표 |
+| `src/store.js` | 기록 저장(커리어·친구·리그·기술 배우기가 함께 씀) |
 | `src/league.js`, `server/league/` | 진짜 사람끼리 겨루는 주간 리그: 게임 쪽, 서버 쪽([설명](server/league/README.md)) |
 | `src/patchnotes.js` | 업데이트 소식 |
 | `src3d/` → `src/player3d.bundle.js` | 3D 선수(묶은 파일은 직접 고치지 않음) |
@@ -134,6 +135,8 @@
 | `node tools/net-test.js`, `net-lag.js` | 지연이 있는 온라인에서 두 화면 일치, 끊김 |
 | `node tools/stall-test.js` | '연결 기록 복사'의 "기다리느라 멈춤" 값이 맞는지 |
 | `node tools/cup-test.js` | 모임방 대진표 |
+| `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
+| `node tools/browser/tabs.js` | 위의 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
 | `node tools/league-test.js`, `league-local.js` | 주간 리그 서버 규칙 검사, 내 컴퓨터에서 켜는 시험 서버 |
 
 경기 규칙이나 주고받는 내용을 바꾸면 `src/main.js`의 `NET_V`(온라인 버전)도 올려야 합니다.

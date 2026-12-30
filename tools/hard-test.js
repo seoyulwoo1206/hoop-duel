@@ -9,7 +9,7 @@ function load(saved) {
   const store = saved ? { hd_career_v2: JSON.stringify(saved) } : {};
   const ctx = { console, Math, JSON, Object, Array, Date, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } };
   ctx.window = ctx; vm.createContext(ctx);
-  for (const f of ['config.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx, { filename: f });
   ctx.BB._store = store; return ctx.BB;
 }
 

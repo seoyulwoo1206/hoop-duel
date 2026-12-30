@@ -57,6 +57,7 @@ window.BB = window.BB || {};
   // 내 이름: 최대 10자, 앞뒤 공백·제어 문자 제거. 비어 있으면 '나'
   const cleanName = (t) => String(t || '').replace(/[\x00-\x1f<>]/g, '').trim().slice(0, 10);
   app.name = cleanName(store('hd_name'));
+  const savedName = () => { const v = store('hd_name'); return v === null ? app.name : cleanName(v); }; // 다른 창에서 바꾼 이름까지
   const myName = () => app.name || '나';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const curState = () => (app.mode === 'online' && app.net ? app.net.state : app.state);
@@ -879,6 +880,11 @@ window.BB = window.BB || {};
   function serLeave() { BB.Party.stopFeed(!(O.ser && O.ser.done)); leaveSeries(); BB.Party.setTab('room'); go('online'); }
   function setName(v) { app.name = cleanName(v); store('hd_name', app.name); $('myName').value = app.name; $('frName').value = app.name; }
   $('frName').value = app.name;
+  // 다른 창에서 이름을 바꾸면 이 창도 따라간다(옛 이름을 친구나 리그에 다시 알리지 않게). 커리어 화면을 켜 두었으면 새로 그린다
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'hd_name') { app.name = savedName(); for (const id of ['myName', 'frName']) if (document.activeElement !== $(id)) $(id).value = app.name; }
+    if (e.key === 'hd_career_v2' && app.screen === 'career' && !(document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))) renderCareer(); // 코드를 붙여 넣는 중이면 그대로 둠
+  });
   window.addEventListener('pagehide', () => leagueGone('quit')); // 창을 닫거나 새로고침
   window.addEventListener('beforeunload', () => BB.Online.leave());
 
@@ -923,7 +929,7 @@ window.BB = window.BB || {};
   // ── 시작: 초대 링크(?room=CODE)면 바로 온라인 참가, 개발용 ?demo=… 이면 장면 재생 ──
   const qs = new URLSearchParams(location.search);
   BB.App = app; BB.AppR = R;
-  BB.League.init({ name: () => app.name, look: () => app.oChar, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
+  BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return R.CHARS[k] ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
   const partyLink = BB.Party.init({ app, store, go, setName, startSeries, leaveSeries, again: onlineAgain,
     startWatch: (c) => startMatch({ mode: 'watch', seed: c.seed >>> 0, supers: c.supers.map((k) => (BB.SUPERS[k] ? k : 'meteor')), looks: c.looks.map((k) => (R.CHARS[k] ? k : 'jun')), kits: c.kits, arena: BB.ARENAS[c.arena] ? c.arena : 'dusk',
       items: Array.isArray(c.items) ? c.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null], names: [0, 1].map((i) => cleanName(c.names && c.names[i]) || '선수') }) });

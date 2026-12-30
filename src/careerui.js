@@ -52,7 +52,7 @@ window.BB = window.BB || {};
     B.innerHTML = '';
     if (d.migrated && !d.seenV2) {
       B.insertAdjacentHTML('beforeend', `<div class="newseason">🎉 <b>커리어가 새로 바뀌었어요!</b> 도장깨기 지도·별·랭크 리그·데일리 미션·출석·아이템이 생겼어요. 모은 선수·특수기·카드·유니폼은 그대로, 레벨은 새 기준으로 다시 계산했고 깨 둔 리그만큼 지도가 열려 있어요. 환영 토큰 10개를 드렸어요. <button class="mini" id="btnSeen">확인</button></div>`);
-      $('btnSeen').addEventListener('click', () => { d.seenV2 = true; CR.save(); careerRender(); });
+      $('btnSeen').addEventListener('click', () => { CR.load().seenV2 = true; CR.save(); careerRender(); });
     }
     ({ map: renderMap, story: renderStory, rank: renderRank, week: renderWeek, mission: renderMission, attend: renderAttend, shop: renderShop, gear: renderGear, rec: renderRec })[cv.tab](B, d, R);
     if (cv.tab === 'map' && $('cmap')) {

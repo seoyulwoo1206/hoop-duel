@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..'), HEAVY = ['hard-test', 'exploit-test'], 
 const EXTRA = [['net-lag', ['tools/net-lag.js']], ['shot-table', ['tools/shot-table.js']], ['버전 숫자', ['tools/bump.js', 'check']]], ARGS = { 'net-test': ['60', '20'] };
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* 못 낮춰도 검사는 된다 */ }
 const ls = (d, re) => fs.readdirSync(path.join(ROOT, d)).filter((f) => re.test(f)).map((f) => d + '/' + f);
-const syntax = [...ls('src', /\.js$/), ...ls('tools', /\.js$/), 'lock.js', 'server/league/worker.mjs'];
+const syntax = [...ls('src', /\.js$/), ...ls('tools', /\.js$/), ...ls('tools/browser', /\.js$/), 'lock.js', 'server/league/worker.mjs'];
 let jobs = [...EXTRA, ...ls('tools', /-test\.js$/).map((f) => { const n = path.basename(f, '.js'); return [n, [f, ...(ARGS[n] || [])]]; }), ['문법', ['--check']]];
 const pick = process.argv.slice(2); if (pick.length) jobs = jobs.filter(([n]) => pick.some((p) => n.includes(p)));
 jobs.sort((a, b) => LONG.indexOf(b[0]) - LONG.indexOf(a[0])); // 오래 걸리는 것부터 시작해야 전체가 빨리 끝난다

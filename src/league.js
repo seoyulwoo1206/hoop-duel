@@ -10,10 +10,8 @@ window.BB = window.BB || {};
   if (local) URL_ = /^\d{2,5}$/.test(qs.get('league') || '') ? 'http://127.0.0.1:' + qs.get('league') : ''; // 개발용: 시험 서버만(진짜 순위에 시험 기록이 섞이지 않게)
   const KEY = 'hd_league' + (local && qs.get('who') ? '_' + qs.get('who').replace(/\W/g, '').slice(0, 8) : ''), DAY = 864e5;
   const $ = (id) => document.getElementById(id), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let D = null; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 없음 */ }
-  if (!D || typeof D !== 'object' || typeof D.tok !== 'string') D = { tok: '', id: '', n: '', l: '', q: [], got: '' };
-  if (!Array.isArray(D.q)) D.q = [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 저장 못 함 */ } };
+  // 다른 창이 바꿨으면(참가, 나가기, 보상 받기 등) 저절로 다시 읽는다(store.js)
+  const NONE = { tok: '', id: '', n: '', l: '', got: '' }, { d: D, save } = BB.Store.box(KEY, (o) => { const d = o && typeof o.tok === 'string' ? o : Object.assign({}, NONE); if (!Array.isArray(d.q)) d.q = []; return d; });
   const on = !!URL_, joined = () => on && !!D.id;
   let A = { name: () => '', look: () => 'jun', setName() {} };
 
@@ -30,11 +28,12 @@ window.BB = window.BB || {};
   async function join(name) {
     A.setName(name); if (!A.name()) throw Object.assign(new Error(), { code: 'noname' });
     if (!D.tok) D.tok = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    save(); // 답을 기다리는 동안 다른 창에서 참가해도 같은 열쇠를 쓰게
     const n = A.name(), l = A.look(), r = await call('/join', { name: n, look: l }); D.id = r.id; D.n = n; D.l = l; save(); T = {};
   }
   // 이름이나 선수를 바꿨으면 서버에도 알림(못 쓰는 이름이면 전 이름 그대로)
   async function sync() { if (!joined() || !A.name() || (D.n === A.name() && D.l === A.look())) return; const n = A.name(), l = A.look(); try { await call('/join', { name: n, look: l }); } catch (e) { if (e.code !== 'badname') return; } D.n = n; D.l = l; save(); }
-  async function leave() { await call('/leave', {}); D = { tok: '', id: '', n: '', l: '', q: [], got: D.got }; save(); T = {}; }
+  async function leave() { await call('/leave', {}); Object.assign(D, NONE, { q: [], got: D.got }); save(); T = {}; }
 
   // ── 경기 결과 보내기 ──────────────────────────────
   // 상대가 먼저 보냈으면 바로 반영되고, 아니면 몇 초마다 확인한다. 인터넷이 끊겨 못 보낸 결과는 다음에 게임을 켤 때 다시 보낸다(하루 안)
@@ -65,11 +64,11 @@ window.BB = window.BB || {};
     if (!joined() || busy) return; busy = true; clearTimeout(timer);
     D.q = D.q.filter((x) => Date.now() - x.at < DAY);
     await sync();
-    for (const x of D.q.slice()) {
+    for (let x of D.q.slice()) {
       if (x.next > Date.now()) continue; // '상대가 나갔다'를 확인하는 3분을 기다리는 중
       let o = null; try { o = await post(x.k || 'result', x, { score: x.score, ot: x.ot }); } catch (e) { if (['result', 'nojoin', 'token'].includes(e.code)) o = { state: e.code === 'result' ? 'bad' : 'noopp' }; }
-      x.n++; const mine = line && line.seed === x.seed, wait = !o || o.state === 'wait' || o.state === 'claim';
-      if (!wait) { D.q = D.q.filter((y) => y !== x); T = {}; } else if (o && o.state === 'claim' && x.n >= 3) { x.n = 0; x.next = Date.now() + Math.min(o.wait + 1000, 2e5); }
+      x = D.q.find((y) => y.seed === x.seed) || x; x.n++; const mine = line && line.seed === x.seed, wait = !o || o.state === 'wait' || o.state === 'claim';
+      if (!wait) { D.q = D.q.filter((y) => y.seed !== x.seed); T = {}; } else if (o && o.state === 'claim' && x.n >= 3) { x.n = 0; x.next = Date.now() + Math.min(o.wait + 1000, 2e5); }
       else if (o && o.state === 'wait' && o.wait && x.n >= 5) { x.n = 0; x.next = Date.now() + Math.min(o.wait + 1000, 61e4); } // 상대의 결과를 기다리는 10분: 몇 초마다 묻지 않고 그때 한 번에
       if (o && !wait && x.k && x.k !== 'result' && A.toast && !(mine && A.shown(x.seed))) A.toast(`🏆 주간 리그: ${o.state === 'ok' ? (!o.ff ? (o.gain ? '결과가 기록됐어요. 승점 +' + o.gain : '결과가 기록됐어요') : o.gain ? (o.ff === 2 ? '연결이 끊겨서' : '상대가 나가서') + ' 몰수승이에요. 승점 +3' : o.ff === 2 ? '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패예요' : '경기 중에 나가서 몰수패로 기록됐어요') : END[o.state] || '기록되지 않았어요'}`);
       if (mine) Object.assign(line, !o ? { k: 'wait', t: '서버에 연결하지 못했어요. 나중에 자동으로 다시 보낼게요' } : wait ? o.state === 'claim' ? { k: 'wait', t: '상대가 나갔거나 연결이 끊겼어요. 3분 안에 결과가 정해져요' } : { k: 'wait', t: x.next > Date.now() ? '아직 상대의 결과가 안 왔어요. 10분 안에 안 오면 이긴 결과가 그대로 기록돼요' : x.n < 12 ? '상대의 결과를 기다리는 중…' : '아직 상대의 결과가 안 왔어요. 하루 안에 오면 반영돼요' } : o.state === 'ok' ? { k: 'ok', t: `${o.ff === 2 ? (o.gain ? '연결이 끊겨서 몰수승! ' : '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패 · ') : o.ff ? (o.gain ? '상대가 나가서 몰수승! ' : '경기 중에 나가서 몰수패 · ') : ''}${o.gain ? '승점 +' + o.gain : '승점 없음'}${o.me ? ` · 이번 주 ${o.me.p}점 · 지금 ${o.me.r}위` : ''}` } : { k: 'off', t: END[o.state] || '기록되지 않았어요' });

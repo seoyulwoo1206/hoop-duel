@@ -19,11 +19,8 @@ window.BB = window.BB || {};
   const pretty = (c) => (c ? c.slice(0, 4) + '-' + c.slice(4) : '');
   const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-  let D = null; // 저장: { on, code, tok, friends:[{c,n,l,k,t}], out:[{c,k,t}] }
-  try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 없음 */ }
-  if (!D || typeof D !== 'object' || !D.code) D = { on: false, code: '', tok: '', friends: [], out: [] };
-  D.friends = Array.isArray(D.friends) ? D.friends : []; D.out = Array.isArray(D.out) ? D.out : [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 저장 못 함 */ } };
+  // 저장: { on, code, tok, friends:[{c,n,l,k,t}], out:[{c,k,t}] }. 다른 창이 바꿨으면 저절로 다시 읽는다(store.js)
+  const { d: D, save } = BB.Store.box(KEY, (o) => { const d = o && typeof o.code === 'string' ? o : { on: false, code: '', tok: '' }; for (const k of ['friends', 'out']) if (!Array.isArray(d[k])) d[k] = []; return d; });
 
   const cb = { change() {}, toast() {}, room() {}, me() { return { n: '친구', l: 'jun', s: 'menu' }; }, tunnel() {}, msg() {} };
   const links = {}, tunnels = {}, inbox = [], nope = {};
@@ -143,7 +140,7 @@ window.BB = window.BB || {};
       if (first) { roomHi(c); change(); }
       return;
     }
-    if (m.t === 'au') { const f = fr(c); if (f && m.h === await sha(f.k + L.nonce + c)) { const n = !L.ok; L.ok = true; f.n = L.n || f.n; f.l = L.l || f.l; f.t = now(); save(); if (n) cb.toast({ kind: 'on', code: c, text: `${f.n} 님이 접속했어요`, once: 'on' + c }); change(); } return; }
+    if (m.t === 'au') { let f = fr(c); if (f && m.h === await sha(f.k + L.nonce + c) && (f = fr(c))) { const n = !L.ok; L.ok = true; f.n = L.n || f.n; f.l = L.l || f.l; f.t = now(); save(); if (n) cb.toast({ kind: 'on', code: c, text: `${f.n} 님이 접속했어요`, once: 'on' + c }); change(); } return; }
     if (!L.hi) return;
     if (m.t === 'p') return;
     if (m.t === 'me') { readInfo(L, m); if (room && isHost()) { const q = mem(c); if (q && (q.n !== L.n || q.l !== L.l)) { q.n = L.n; q.l = L.l; push(); } } change(); return; }

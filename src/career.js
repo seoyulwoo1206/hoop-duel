@@ -260,17 +260,17 @@ window.BB = window.BB || {};
     };
   }
   let D = null;
+  const ST = BB.Store;
+  // 부를 때마다 다른 창이 기록을 바꿨는지 보고, 바뀌었으면 다시 읽는다(store.js). 그래서 돌려받은 값은 그 자리에서만 쓰고, 나중에 쓸 때는 다시 load()
   function load() {
-    if (D) return D;
-    let raw = null;
-    try { raw = localStorage.getItem(KEY); } catch (e) { /* 저장소 없음 */ }
-    try { const o = raw ? JSON.parse(raw) : null; D = Object.assign(fresh(), o && typeof o === 'object' ? o : {}); } catch (e) { D = fresh(); }
-    if (!raw) { const old = migrate(); if (old) D = old; }
+    if (D && !ST.changed(KEY)) return D;
+    const o = ST.read(KEY); D = Object.assign(fresh(), o || {});
+    if (!o) { const old = migrate(); if (old) D = old; }
     repair(D);
     return D;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
-  function reset() { D = fresh(); repair(D); save(); return D; }
+  function save() { load(); return ST.write(KEY, D); } // load(): 바로 앞에서 부르지 않았고 다른 창이 바꿨으면 새 기록을 쓴다
+  function reset() { D = fresh(); repair(D); ST.write(KEY, D); return D; }
   function reload() { D = null; load(); save(); return D; } // 불러오기(backup.js) 뒤: 저장소에서 다시 읽고 고칠 것을 고침
 
   // 예전(v1) 커리어 → v2: 모은 것(선수·특수기·카드·유니폼·기록)은 그대로, 레벨은 같은 총 경험치로 새 곡선에 맞춰 다시 계산,

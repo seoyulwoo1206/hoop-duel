@@ -8,7 +8,7 @@ const RealDate = Date;
 class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.UTC(2026, 11, 1) + fakeDay * 86400000 + 3600000 * 3); } static now() { return RealDate.now(); } }
 const ctx = { console, Math, JSON, Object, Array, Date: FakeDate, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
 ctx.window = ctx; vm.createContext(ctx);
-for (const f of ['config.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx, { filename: f });
+for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx, { filename: f });
 const BB = ctx.BB, CR = BB.Career;
 CR.reset();
 const myLevel = process.argv[2] || 'hard', N = +process.argv[3] || 300;
