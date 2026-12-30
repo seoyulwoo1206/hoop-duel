@@ -335,7 +335,7 @@ window.BB = window.BB || {};
         if (BB.Ceremony.has(V.looks[0])) app.warm = R.warmCeremony(c0(0, 1)); else app.warm = true; }
       const over = s && s.phase === 'over';
       app.overT = over ? (app.overT || 0) + dtReal : 0;
-      const confirmed = app.mode !== 'online' || (over && app.net.S.remConfirmed >= app.net.S.frame - Math.floor(s.phaseT / C.dt));
+      const confirmed = app.mode !== 'online' || (over && app.net.S.rollbackFrom === Infinity && app.net.S.remConfirmed >= app.net.S.frame - Math.floor(s.phaseT / C.dt)); // 되감기가 남아 있으면 아직 예측한 화면이다(늦게 온 버저비터로 결과가 뒤집힐 수 있음)
       if (over && confirmed && app.mode === 'online' && app.cfg.lgSent !== true) leagueOver(s); // 주간 리그: 두 사람이 각자 결과를 보냄
       if (over && confirmed && app.mode === 'online' && app.online.ser) BB.Party.gameOver(app.online.ser, s); // 친선전·토너먼트: 이 판의 결과를 모임방에 알림
       if (over && app.overT > 0.8 && confirmed && startCeremony(s)) return;
@@ -456,8 +456,8 @@ window.BB = window.BB || {};
     } else if (app.mode === 'online' && app.online.ser) {
       $('btnNextStage').classList.add('hidden'); btns.again.classList.add('primary');
       const S = app.online.ser, me = app.cfg.me; BB.Party.gameOver(S, s);
-      $('resultTitle').textContent = S.done ? (win === me ? '최종 승리!' : '최종 패배') : win === me ? '승리!' : '패배';
-      detail.innerHTML = serHTML(S, S.w, S.names) + (S.done ? '' : '<div class="dim" style="text-align:center">둘 다 누르면 바로, 아니면 20초 뒤에 다음 판을 시작해요</div>');
+      $('resultTitle').textContent = S.done && !S.cut ? (win === me ? '최종 승리!' : '최종 패배') : win === me ? '승리!' : '패배';
+      detail.innerHTML = serHTML(S, S.w, S.names) + (S.cut ? `<div class="dim" style="text-align:center">${esc(S.cut)}. 이 판까지만 했어요</div>` : S.done ? '' : '<div class="dim" style="text-align:center">둘 다 누르면 바로, 아니면 20초 뒤에 다음 판을 시작해요</div>');
       btns.again.textContent = S.done ? '모임방으로 (Enter)' : '다음 판 (Enter)'; btns.menu.textContent = '모임방으로';
       if (!S.done && app.online.peerAgain) setTimeout(() => { if (app.screen === 'result' && app.online.peerAgain) againMsg('상대는 준비됐어요! 다음 판을 누르면 바로 시작해요'); }, 0);
     } else if (app.mode === 'online') {
@@ -804,7 +804,7 @@ window.BB = window.BB || {};
     canResume: () => app.mode === 'online' && !!app.net && O.phase === 'match' && !(O.ser && O.ser.done) && ['match', 'ceremony', 'result', 'replay'].includes(app.screen),
     onLost: () => { O.lost = true; BB.League.lost(); if (O.link) { O.link.lost++; O.link.lostAt = performance.now(); } if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
     onReopen: () => askMissing(0),
-    onResumed: () => { O.lost = false; if (O.link && O.link.lostAt) { O.link.lostMs += performance.now() - O.link.lostAt; O.link.lostAt = 0; } askMissing(0); if (O.mineAgain) BB.Online.send({ t: 'again' }); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
+    onResumed: () => { O.lost = false; if (O.link && O.link.lostAt) { O.link.lostMs += performance.now() - O.link.lostAt; O.link.lostAt = 0; } askMissing(0); if (O.mineAgain) sendAgain(); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
     onCode: (code) => { $('roomBox').classList.remove('hidden'); $('roomCode').textContent = code; netStatus('친구를 기다리는 중 · 코드나 링크를 보내세요', 'wait'); },
     onOpen: (role) => { O.phase = 'lobby'; O.me = role === 'host' ? 0 : 1; netStatus(role === 'host' ? '친구가 들어왔어요!' : '방에 들어왔어요!', 'ok'); sendHello(); },
     onMsg: onNetMsg,
@@ -836,7 +836,7 @@ window.BB = window.BB || {};
     }
     // [버그 수정] 시작 신호는 방장만 보낼 수 있고, 인사(hello)를 받은 뒤에만 받는다
     if (m.t === 'start') { if (BB.Online.role === 'guest' && O.peer && Number.isFinite(m.seed) && Array.isArray(m.supers) && Array.isArray(m.looks)) beginOnline(m); return; }
-    if (m.t === 'again') { O.peerAgain = true; if (BB.Online.role === 'host' && O.mineAgain) hostStart(); else if (app.screen === 'result') againMsg(O.ser ? '상대는 준비됐어요! 다음 판을 누르면 바로 시작해요' : '상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); return; }
+    if (m.t === 'again') { if (m.s !== undefined && app.cfg && m.s !== app.cfg.seed >>> 0) return; /* 지난 판에 대한 재대전 요청이 늦게 온 것 */ O.peerAgain = true; if (BB.Online.role === 'host' && O.mineAgain) hostStart(); else if (app.screen === 'result') againMsg(O.ser ? '상대는 준비됐어요! 다음 판을 누르면 바로 시작해요' : '상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); return; }
     if (m.t === 'rs') { // 다시 연결된 상대가 못 받은 입력을 달라고 함
       if (app.net && app.cfg && m.s === app.cfg.seed >>> 0) { const h = app.net.history(m.f); if (h.length) BB.Online.send({ t: 'n', m: h }); if (!m.r) askMissing(1); }
       else if (BB.Online.role === 'host' && O.lastStart) BB.Online.send(O.lastStart); // 끊긴 사이 새 판이 시작됨 → 시작 신호를 다시 보냄
@@ -873,8 +873,9 @@ window.BB = window.BB || {};
   }
   // 재대전 안내 한 줄(야투율 표는 그대로 두고 맨 위에 보여 줌)
   function againMsg(t) { let e = $('againMsg'); if (!e) { e = document.createElement('div'); e.id = 'againMsg'; e.style.cssText = 'text-align:center;color:#ffd23f;font-weight:800;font-size:15px;margin-bottom:4px'; $('resultDetail').prepend(e); } e.textContent = t; }
+  const sendAgain = () => BB.Online.send({ t: 'again', s: app.cfg ? app.cfg.seed >>> 0 : undefined }); // s = 어느 판 뒤의 재대전인지
   function onlineAgain() {
-    O.mineAgain = true; BB.Online.send({ t: 'again' });
+    O.mineAgain = true; sendAgain();
     $('btnAgain').disabled = true;
     againMsg('상대를 기다리는 중…');
     if (BB.Online.role === 'host' && O.peerAgain) hostStart();
@@ -906,8 +907,11 @@ window.BB = window.BB || {};
     if (e.key === 'hd_name') { app.name = savedName(); for (const id of ['myName', 'frName']) if (document.activeElement !== $(id)) $(id).value = app.name; }
     if (e.key === 'hd_career_v2' && app.screen === 'career' && !(document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))) renderCareer(); // 코드를 붙여 넣는 중이면 그대로 둠
   });
-  window.addEventListener('pagehide', () => leagueGone('quit')); // 창을 닫거나 새로고침
-  window.addEventListener('beforeunload', () => BB.Online.leave());
+  // 창을 닫거나 새로고침. 모임방 경기는 '나갈까요?'를 묻는데, 취소할 수 있으므로 정말 닫힐 때(pagehide)만 연결을 끊는다
+  //  friends.js가 닫힐 때 친구 연결을 모두 끊기 전에 먼저 불러 준다(cb.bye). 순서가 바뀌면 '끊김'으로 보여서 나간 사람이 상대 탓을 하게 된다
+  const bye = () => { leagueGone('quit'); BB.Online.leave(); }; BB.Friends.cb.bye = bye;
+  window.addEventListener('pagehide', bye);
+  window.addEventListener('beforeunload', () => { if (!(O.ser && !O.ser.done && app.screen === 'match')) BB.Online.leave(); });
 
   // ── 튜닝 패널 (F3) ────────────────────────────────
   const TUNE = [

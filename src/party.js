@@ -155,7 +155,13 @@ window.BB = window.BB || {};
   const keyOf = (r, m) => `${r.id}.${r.no}.${m.id}`;
   const cur = () => { const r = F.room; if (!r || r.phase !== 'play') return null; const m = Cup.matchOf(r.cup, F.code); return m && !F.owes(m.id) ? { r, m, key: keyOf(r, m), opp: m.a === F.code ? m.b : m.a, a: m.a === F.code } : null; };
   function onRoom(r, why) {
-    if (!r) { auto = null; inMe = null; if (watch) endWatch(); if (app.online.ser) A.leaveSeries(); if (why) toast({ kind: 'info', text: why }); if (['match', 'result', 'ceremony', 'replay'].includes(app.screen) && (app.mode === 'watch' || app.online.ser)) A.go('online'); render(); return; }
+    if (!r) {
+      auto = null; inMe = null; if (watch) endWatch(); const S = app.online.ser, busy = ['match', 'result', 'ceremony', 'replay'].includes(app.screen) && (app.mode === 'watch' || !!S);
+      // [버그 수정 2026-12-31] 남이 방을 닫았거나 방장이 사라진 것이다. 내 경기는 상대와 직접 이어져 있으니 이 판은 끝까지 한다
+      //  (전에는 바로 경기에서 빼면서 '내가 나감'으로 알려, 잘못 없는 사람이 리그 몰수패를 받았다). 상대가 닫은 것이면 곧 상대의 연결이 끊긴다
+      if (why && S && !S.done && app.screen === 'match' && (BB.Online.connected || BB.Online.resuming)) { S.cut = why; render(); return; } // 까닭(why)이 없으면 내가 스스로 방을 나간 것
+      if (S) A.leaveSeries(); if (why) toast({ kind: 'info', text: why }); if (busy) A.go('online'); render(); return;
+    }
     const x = cur();
     if (x && x.key !== lastKey) { // 새 상대가 정해짐: 방 화면이면 6초(1:1은 3초), 다른 화면이면 12초 뒤 자동 입장
       lastKey = x.key; const s = app.screen === 'online' && !document.hidden ? (r.cup.mode === 'duel' ? 3 : 6) : 12; auto = { key: x.key, at: Date.now() + s * 1000 }; tab = 'room';
@@ -177,11 +183,11 @@ window.BB = window.BB || {};
     A.startSeries(F.tunnel(x.opp, x.key), () => F.redial(x.opp, x.key), x.a ? 'host' : 'guest', { key: x.key, mid: m.id, no: r.no, need: r.cup.need, w: [m.wa, m.wb], title: r.cup.mode === 'duel' ? '친선전' : Cup.roundName(r.cup, m.r), names: [nameOf(r, m.a), nameOf(r, m.b)], done: false, over: false });
   }
   // 경기 도중 끊김: 방으로 돌아가고, 두 사람이 다시 '입장'을 누르면 지금 판부터 다시 한다
-  function dropped(reason) { stopFeed(true); inOpp = null; A.leaveSeries(); A.go('online'); tab = 'room'; toast({ kind: 'info', ttl: 8000, text: `${reason}. 다시 '입장'하면 이 판부터 이어서 해요` }); render(); }
+  function dropped(reason) { stopFeed(true); inOpp = null; A.leaveSeries(); A.go('online'); tab = 'room'; toast({ kind: 'info', ttl: 8000, text: F.room ? `${reason}. 다시 '입장'하면 이 판부터 이어서 해요` : reason }); render(); }
   // 한 판 끝(경기 상태 s): 결과를 한 번만 보냄
   function gameOver(ser, s) {
     const gi = ser.w[0] + ser.w[1]; if (ser.over || ser.done) return; ser.over = true; resultAt = Date.now();
-    ser.w[s.winner]++; if (ser.w[s.winner] >= ser.need) ser.done = true;
+    ser.w[s.winner]++; if (ser.w[s.winner] >= ser.need || ser.cut) ser.done = true;
     F.result(ser.no, ser.mid, gi, s.winner, s.score.slice()); pump(true);
   }
 

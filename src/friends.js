@@ -27,7 +27,7 @@ window.BB = window.BB || {};
     return (o, bad) => (o ? f(o, bad) : none());
   })());
 
-  const cb = { change() {}, toast() {}, room() {}, me() { return { n: '친구', l: 'jun', s: 'menu' }; }, tunnel() {}, msg() {} };
+  const cb = { change() {}, toast() {}, room() {}, me() { return { n: '친구', l: 'jun', s: 'menu' }; }, tunnel() {}, msg() {}, bye() {} };
   const links = {}, tunnels = {}, inbox = [], nope = {};
   let peer = null, net = 'off', netText = '', reTry = 0, tick = null, bc = null, myS = '', room = null, want = null;
   const fr = (c) => D.friends.find((f) => f.c === c) || null;
@@ -283,7 +283,7 @@ window.BB = window.BB || {};
         if (beat % 4 === 0) send(c, { t: 'p' });
         if (now() - L.seen > 25000) { const cs = L.conns; L.conns = []; for (const x of cs) try { x.close(); } catch (e) { /* 무시 */ } lost(L); }
         // 친구도 방 사람도 아닌 연결은 잠시 뒤 끊음
-        else if (!fr(c) && !inRoom(c) && !D.out.some((q) => q.c === c) && !inbox.some((q) => q.c === c) && !(want && want.host === c) && now() - L.born > 30000) { if (now() - (L.idle || (L.idle = now())) > 15000) for (const x of L.conns) x.close(); } else L.idle = 0;
+        else if (!fr(c) && !inRoom(c) && !Object.values(tunnels).some((T) => T.to === c && T.open) && !D.out.some((q) => q.c === c) && !inbox.some((q) => q.c === c) && !(want && want.host === c) && now() - L.born > 30000) { if (now() - (L.idle || (L.idle = now())) > 15000) for (const x of L.conns) x.close(); } else L.idle = 0;
       } else if (!L.conns.length && !fr(c) && !inRoom(c) && now() - L.born > 60000) delete links[c];
       else if (now() - L.tryT > 15000) L.conns = L.conns.filter((x) => x.open);
     }
@@ -315,7 +315,7 @@ window.BB = window.BB || {};
     tunnels[key] = T; setTimeout(() => { if (!T.open) return; emit('open'); ready = true; for (const m of wait) emit('data', m); }, 0);
     return T;
   }
-  window.addEventListener('pagehide', () => { if (peer) stop(); });
+  window.addEventListener('pagehide', () => { cb.bye(); if (peer) stop(); });
 
   BB.Friends = { cb, enable, disable, start, connect, request, accept, decline, cancel, remove, send, online, linked, tunnel, redial, pretty, norm, createRoom, invite, refuse, join, leaveRoom, kick, setOpt, startCup, backToRoom, result, owes: (mid) => !!room && owed.some((m) => m.i === mid && m.no === room.no), isHost, MAX_FRIENDS,
     link: (room) => `${location.origin}${location.pathname}?party=${room.host}.${room.id}`,

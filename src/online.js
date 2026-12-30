@@ -118,6 +118,8 @@ window.BB = window.BB || {};
         if (!resume && cb.canResume && cb.canResume()) { resume = { at: performance.now(), tryAt: 0, reason: '연결이 끊겼어요' }; clearInterval(resT); resT = setInterval(redial, 1000); cb.onLost && cb.onLost(); }
         if (resume) resume.tryAt = performance.now(); wire(c); return;
       }
+      // 30초 넘게 끊겨서 이미 끝낸 경기의 상대가 뒤늦게 다시 걸어 옴(잠들었다 깨어남). 새 손님으로 받으면 상대는 옛 경기를 이어 하는 줄 알고 멈춰 있으므로 끝났다고 알린다
+      if (mate && c.peer === mate && !resume && !conn) { c.on('open', () => { c.send({ t: 'bye' }); setTimeout(() => c.close(), 300); }); return; }
       if (resume || (conn && conn.open)) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
       failed = ''; status('친구를 찾았어요. 연결하는 중…', 'wait'); wire(c); watchOpen(c, 15000);
     });
