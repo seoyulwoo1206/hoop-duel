@@ -60,19 +60,19 @@ window.BB = window.BB || {};
     else { add('result', { seed, side: m.side, opp: m.opp }, m.score, !!m.ot); line = { seed, k: 'wait', t: '리그에 결과를 보내는 중…' }; flush(); }
     show();
   }
-  const END = { differ: '두 사람의 결과가 달라서 기록되지 않았어요', limit: '하루 한도를 넘어서 기록되지 않았어요(같은 상대 5판 · 승점 얻기 15판 · 새 참가자에게서 3판)', nostart: '경기 시작이 서버에 닿지 않아서 기록되지 않았어요', late: '확인이 늦어서 기록되지 않았어요', noopp: '상대가 리그에서 나가서 더 확인할 수 없어요. 순위표를 봐 주세요', cut: '두 사람 사이의 연결이 끊긴 경기라 무효예요. 지던 쪽은 하루 한 번만 무효가 돼요', ahead: '4점 이상 이기던 사람이 나가서 무효예요' };
+  const END = { differ: '두 사람의 결과가 달라서 기록되지 않았어요', limit: '하루 한도를 넘어서 기록되지 않았어요(같은 상대 5판 · 승점 얻기 15판 · 새 참가자에게서 3판)', nostart: '경기 시작이 서버에 닿지 않아서 기록되지 않았어요', late: '확인이 늦어서 기록되지 않았어요', noopp: '상대가 리그에서 나가서 더 확인할 수 없어요. 순위표를 봐 주세요', cut: '두 사람 사이의 연결이 끊긴 경기라 무효예요. 지던 쪽은 하루 한 번만 무효가 돼요', ahead: '4점 이상 이기던 사람이 나가서 무효예요', nowin: '연결이 끊긴 경기로 얻는 승점은 하루 한 번뿐이라 내 기록은 그대로예요. 상대만 몰수패로 기록됐어요', overlap: '끝나지 않은 경기를 두고 다른 경기를 시작한 사람은 앞 경기에서 이길 수 없어서 기록되지 않았어요', bad: '기록할 수 없는 결과예요' };
   async function flush() {
     if (!joined() || busy) return; busy = true; clearTimeout(timer);
     D.q = D.q.filter((x) => Date.now() - x.at < DAY);
     await sync();
     for (const x of D.q.slice()) {
       if (x.next > Date.now()) continue; // '상대가 나갔다'를 확인하는 3분을 기다리는 중
-      let o = null; try { o = await post(x.k || 'result', x, { score: x.score, ot: x.ot }); } catch (e) { if (['result', 'nojoin', 'token'].includes(e.code)) o = { state: 'noopp' }; }
+      let o = null; try { o = await post(x.k || 'result', x, { score: x.score, ot: x.ot }); } catch (e) { if (['result', 'nojoin', 'token'].includes(e.code)) o = { state: e.code === 'result' ? 'bad' : 'noopp' }; }
       x.n++; const mine = line && line.seed === x.seed, wait = !o || o.state === 'wait' || o.state === 'claim';
       if (!wait) { D.q = D.q.filter((y) => y !== x); T = {}; } else if (o && o.state === 'claim' && x.n >= 3) { x.n = 0; x.next = Date.now() + Math.min(o.wait + 1000, 2e5); }
       else if (o && o.state === 'wait' && o.wait && x.n >= 5) { x.n = 0; x.next = Date.now() + Math.min(o.wait + 1000, 61e4); } // 상대의 결과를 기다리는 10분: 몇 초마다 묻지 않고 그때 한 번에
-      if (o && !wait && x.k && x.k !== 'result' && A.toast && !(mine && A.shown(x.seed))) A.toast(`🏆 주간 리그: ${o.state === 'ok' ? (!o.ff ? (o.gain ? '결과가 기록됐어요. 승점 +' + o.gain : '결과가 기록됐어요') : o.gain ? (o.ff === 2 ? '연결이 끊겨서' : '상대가 나가서') + ' 몰수승이에요. 승점 +3' : o.ff === 2 ? '오늘 두 번째 끊긴 경기라 몰수패로 기록됐어요' : '경기 중에 나가서 몰수패로 기록됐어요') : END[o.state] || '기록되지 않았어요'}`);
-      if (mine) Object.assign(line, !o ? { k: 'wait', t: '서버에 연결하지 못했어요. 나중에 자동으로 다시 보낼게요' } : wait ? o.state === 'claim' ? { k: 'wait', t: '상대가 나갔거나 연결이 끊겼어요. 3분 안에 결과가 정해져요' } : { k: 'wait', t: x.next > Date.now() ? '아직 상대의 결과가 안 왔어요. 10분 안에 안 오면 이긴 결과가 그대로 기록돼요' : x.n < 12 ? '상대의 결과를 기다리는 중…' : '아직 상대의 결과가 안 왔어요. 하루 안에 오면 반영돼요' } : o.state === 'ok' ? { k: 'ok', t: `${o.ff === 2 ? (o.gain ? '연결이 끊겨서 몰수승! ' : '오늘 두 번째 끊긴 경기라 몰수패 · ') : o.ff ? (o.gain ? '상대가 나가서 몰수승! ' : '경기 중에 나가서 몰수패 · ') : ''}${o.gain ? '승점 +' + o.gain : '승점 없음'}${o.me ? ` · 이번 주 ${o.me.p}점 · 지금 ${o.me.r}위` : ''}` } : { k: 'off', t: END[o.state] || '기록되지 않았어요' });
+      if (o && !wait && x.k && x.k !== 'result' && A.toast && !(mine && A.shown(x.seed))) A.toast(`🏆 주간 리그: ${o.state === 'ok' ? (!o.ff ? (o.gain ? '결과가 기록됐어요. 승점 +' + o.gain : '결과가 기록됐어요') : o.gain ? (o.ff === 2 ? '연결이 끊겨서' : '상대가 나가서') + ' 몰수승이에요. 승점 +3' : o.ff === 2 ? '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패예요' : '경기 중에 나가서 몰수패로 기록됐어요') : END[o.state] || '기록되지 않았어요'}`);
+      if (mine) Object.assign(line, !o ? { k: 'wait', t: '서버에 연결하지 못했어요. 나중에 자동으로 다시 보낼게요' } : wait ? o.state === 'claim' ? { k: 'wait', t: '상대가 나갔거나 연결이 끊겼어요. 3분 안에 결과가 정해져요' } : { k: 'wait', t: x.next > Date.now() ? '아직 상대의 결과가 안 왔어요. 10분 안에 안 오면 이긴 결과가 그대로 기록돼요' : x.n < 12 ? '상대의 결과를 기다리는 중…' : '아직 상대의 결과가 안 왔어요. 하루 안에 오면 반영돼요' } : o.state === 'ok' ? { k: 'ok', t: `${o.ff === 2 ? (o.gain ? '연결이 끊겨서 몰수승! ' : '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패 · ') : o.ff ? (o.gain ? '상대가 나가서 몰수승! ' : '경기 중에 나가서 몰수패 · ') : ''}${o.gain ? '승점 +' + o.gain : '승점 없음'}${o.me ? ` · 이번 주 ${o.me.p}점 · 지금 ${o.me.r}위` : ''}` } : { k: 'off', t: END[o.state] || '기록되지 않았어요' });
     }
     save(); busy = false; show(); const again = D.q.filter((x) => x.n < 12).map((x) => Math.max(4000, (x.next || 0) - Date.now())); if (again.length) timer = setTimeout(flush, Math.min(...again));
   }
@@ -102,7 +102,7 @@ window.BB = window.BB || {};
     else h += `<div class="wtitle">🏆 ${{ this: '이번 주', last: '지난주', all: '전체' }[kind]} 리그${kind === 'this' && d ? ` <span class="dim">${Math.floor(left / DAY)}일 ${Math.floor(left % DAY / 36e5)}시간 뒤 마감 · 월요일 0시</span>` : ''}</div>
       ${me ? `<div class="wrank"><b>${me.r}</b><span>위 / ${d.size}명</span></div><div class="dim">승점 ${me.p} · ${me.w}승 ${me.g - me.w}패 · 득실 ${me.gd > 0 ? '+' : ''}${me.gd}</div>` : d ? '<div class="dim">아직 기록이 없어요. 친구와 온라인 대전을 해 보세요!</div>' : ''}
       ${kind === 'this' && cur ? `<div class="dim">지금 순위로 끝나면 보상 ${rw(cur)}</div>` : ''}`;
-    h += `<div class="lgmsg">${esc(msg)}</div><h4>승점</h4><div class="wrule">이기면 <b>3점</b> · 연장에서 지면 <b>1점</b> · 지면 <b>0점</b><br>승점이 같으면 득실 차가 큰 사람이 위예요. <br>하루에 승점을 얻는 경기는 <b>15판</b>까지, 같은 상대와는 <b>5판</b>까지예요. 참가한 지 하루가 안 된 상대에게서는 모두 합쳐 <b>3판</b>까지 얻어요.<br>경기 중에 나가면 <b>몰수패</b>예요. 4점 이상 이기고 있었으면 무효예요.<br>두 사람의 연결이 끊긴 경기는 무효지만, 지던 쪽은 <b>하루 한 번만</b>이고 다음부터는 몰수패예요.</div>
+    h += `<div class="lgmsg">${esc(msg)}</div><h4>승점</h4><div class="wrule">이기면 <b>3점</b> · 연장에서 지면 <b>1점</b> · 지면 <b>0점</b><br>승점이 같으면 득실 차가 큰 사람이 위예요. <br>하루에 승점을 얻는 경기는 <b>15판</b>까지, 같은 상대와는 <b>5판</b>까지예요. 참가한 지 하루가 안 된 상대에게서는 모두 합쳐 <b>3판</b>까지 얻어요.<br>경기 중에 나가면 <b>몰수패</b>예요. 4점 이상 이기고 있었으면 무효예요.<br>두 사람의 연결이 끊긴 경기는 무효지만, 지던 쪽은 <b>하루 한 번만</b>이고 다음부터는 몰수패예요. 이기던 쪽이 이렇게 승점을 얻는 것도 <b>하루 한 번</b>이에요.<br>한 번에 <b>한 경기</b>만 할 수 있어요. 끝나지 않은 경기를 두고 다른 경기를 시작하면 앞 경기에서는 이길 수 없어요.<br>한 사람 점수가 <b>60점</b>을 넘는 경기는 기록되지 않아요.</div>
       <h4>주간 보상 <span class="dim">커리어 코인·토큰</span></h4><div class="wrw">${W.map((r) => `<div class="${kind === 'this' && cur === r ? 'on' : ''}"><span>${r.label}</span><span>${rw(r)}</span></div>`).join('')}</div>
       ${joined() ? '<button class="mini" data-lg="leave">리그 나가기</button>' : ''}</section><section>
       <div class="needrow">${[['this', '이번 주'], ['last', '지난주'], ['all', '전체']].map(([k, t]) => `<button class="chip ${k === kind ? 'on' : ''}" data-lgk="${k}">${t}</button>`).join('')}</div><div class="wlist">`;
