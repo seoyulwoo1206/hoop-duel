@@ -42,7 +42,7 @@ window.BB = window.BB || {};
     // 탭 + 알림 점
     const ds = CR.dailyState(), at = CR.attendState();
     const WB0 = CR.weeklyBoard(), weekDot = !!(WB0.last && !WB0.last.claimed) || BB.League.dot;
-    const missionDot = ds.picks.some((k) => (ds.prog[k] || 0) >= CR.DAILY[k].n && ds.claimed.indexOf(k) < 0) || (!ds.bonus && ds.claimed.length === 3) || CR.MISSIONS.some((m) => CR.missionState(m).ready);
+    const missionDot = CR.myPicks(ds).some((k) => (ds.prog[k] || 0) >= CR.DAILY[k].n && ds.claimed.indexOf(k) < 0) || (!ds.bonus && ds.claimed.length === 3) || CR.MISSIONS.some((m) => CR.missionState(m).ready);
     document.querySelectorAll('[data-ctab]').forEach((b) => {
       b.classList.toggle('on', b.dataset.ctab === cv.tab);
       b.classList.toggle('dot', (b.dataset.ctab === 'mission' && missionDot) || (b.dataset.ctab === 'attend' && !at.claimedToday) || (b.dataset.ctab === 'week' && weekDot));
@@ -244,7 +244,7 @@ window.BB = window.BB || {};
     let h = nReady ? `<div class="claimall"><button class="primary big" id="btnClaimAll">🎁 보상 모두 받기 (${nReady}개)</button></div>` : '';
     h += `<div class="msec"><h3>📅 오늘의 미션`;
     h += ` <span class="dim">${esc(ds.date)} · 도장·랭크 경기에서 진행 · 매일 바뀜</span></h3><div class="dgrid">`;
-    for (const k of ds.picks) {
+    for (const k of CR.myPicks(ds)) {
       const M = CR.DAILY[k], p = ds.prog[k] || 0, done = p >= M.n, cl = ds.claimed.indexOf(k) >= 0;
       h += `<div class="dcard ${cl ? 'claimed' : done ? 'ready' : ''}"><b>${esc(M.t)}</b><div class="pbar"><i style="width:${Math.min(100, p / M.n * 100)}%"></i></div><div class="dim">${p} / ${M.n}</div>
         <div class="rw">${rewardText(CR.DAILY_REWARD)}</div>${cl ? '<span class="dim">✔ 받음</span>' : `<button class="mini ${done ? 'primary' : ''}" data-daily="${k}" ${done ? '' : 'disabled'}>받기</button>`}</div>`;
@@ -282,7 +282,7 @@ window.BB = window.BB || {};
     h += `</div><button class="primary big" id="btnAttend" ${a.claimedToday ? 'disabled' : ''}>${a.claimedToday ? '오늘 출석 완료! 내일 또 와요' : '오늘 출석하기'}</button><div class="msg">${esc(cv.msg)}</div>
       <div class="dim small">날짜는 이 기기 시계 기준이에요. 미션 '출석'도 함께 올라가요.</div></div>`;
     B.innerHTML = h;
-    $('btnAttend').addEventListener('click', () => { const r = CR.claimAttend(); say(r ? '출석 보상을 받았어요!' : ''); });
+    $('btnAttend').addEventListener('click', () => { const r = CR.claimAttend(); say(r ? ['출석 보상을 받았어요!', r.levelUps.length ? `레벨 업! Lv ${r.levelUps[r.levelUps.length - 1]}` : ''].concat(r.unlocks).filter(Boolean).join(' · ') : ''); });
   }
 
   // ── 상점(아이템: 토큰 / 소모품: 코인) ──────────────────

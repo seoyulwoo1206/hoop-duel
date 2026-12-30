@@ -295,7 +295,7 @@ window.BB = window.BB || {};
     char: chosen('jun', CHARS), superKind: chosen('meteor', SUP), kit: chosen('classic', KIT), item: (v, bad) => (v === '' ? '' : chosen('', ITEM)(v, bad)), items: counts(3), cons: counts(),
     rank: I.obj({ tier: I.num(0, 0, TIERS.length - 1, true), div: I.num(3, 1, 3, true), rp: I.num(0, 0, BIG), best: cnt, streak: I.num(0, -BIG, BIG, true), games: cnt, n: cnt, reached: flags(), top: I.or(null, I.num(null, 0, STEP_N - 1, true)),
       hist: I.list(I.obj({ w: I.bool(false), s: I.str('', 12), d: I.num(0, -BIG, BIG) }), 8), season: I.or(null, I.obj({ pts: I.num(0, 0, SEASON_N * PT_WIN, true), log: I.list(I.str(undefined, /^[WOL]$/), SEASON_N) }, ['pts', 'log'], () => null)) }),
-    daily: I.obj({ date: I.str('', DATE), picks: I.list(one(() => DAILY), 3), prog: counts(), claimed: I.list(one(() => DAILY), 3), bonus: I.bool(false) }, ['date', 'picks', 'prog', 'claimed', 'bonus']), // 한 칸이라도 어긋나면 오늘 것을 새로 뽑음
+    daily: I.obj({ date: I.str('', DATE), picks: I.list(I.str(undefined, NAME), 3), prog: counts(), claimed: I.list(I.str(undefined, NAME), 3), bonus: I.bool(false) }, ['date', 'picks', 'prog', 'claimed', 'bonus']), // 한 칸이라도 어긋나면 오늘 것을 새로 뽑음. 이름은 다음 버전의 것일 수 있어 모르는 것도 남기고, 쓰는 쪽(myPicks)에서 거른다
     attend: I.obj({ last: I.str('', DATE), days: cnt }),
     weekly: I.obj({ week: I.str('', DATE), pts: cnt, games: cnt, wins: cnt, last: I.or(null, I.obj({ week: I.str('', DATE), rank: I.num(30, 1, 99, true), pts: cnt, coins: I.num(0, 0, 1000, true), tokens: I.num(0, 0, 100, true), claimed: I.bool(true) }, ['week', 'rank', 'coins', 'tokens', 'claimed'], () => null)) }),
     stats: statShape(), story: I.obj({ seen: flags() }), migrated: I.bool(undefined), seenV2: I.bool(undefined),
@@ -393,7 +393,9 @@ window.BB = window.BB || {};
     return out;
   }
   // 데일리도 지금 할 수 없는 것은 뽑지 않는다: 랭크(Lv 5 전), 도장 별(거의 다 모음)
+  const myPicks = (ds) => ds.picks.filter((k) => Object.prototype.hasOwnProperty.call(DAILY, k)); // 이 버전이 아는 것만
   function dailyPossible(k, d) {
+    if (!Object.prototype.hasOwnProperty.call(DAILY, k)) return true; // 다음 버전의 미션: 건드리지 않음
     if (DAILY[k].old) return false;
     if (k === 'rank1') return d.level >= RANK_LEVEL;
     if (k === 'star2') return (d.stats.starsTotal | 0) + (d.stats.hstarsTotal | 0) <= ALL_STAGES.length * 6 - 2;
@@ -531,7 +533,7 @@ window.BB = window.BB || {};
   function dailyAdd(d, key, n) {
     if (!n) return;
     const ds = dailyState();
-    for (const k of ds.picks) if (DAILY[k].key === key) ds.prog[k] = Math.min(DAILY[k].n, (ds.prog[k] || 0) + n);
+    for (const k of myPicks(ds)) if (DAILY[k].key === key) ds.prog[k] = Math.min(DAILY[k].n, (ds.prog[k] || 0) + n);
   }
 
   // ── 경기 결과 반영 → 보고서 ─────────────────────────
@@ -658,7 +660,7 @@ window.BB = window.BB || {};
       rep.weekly = { gain, pts: w.pts, rank: after.rank, prev: before.rank, size: WEEK_SIZE };
     }
     const ds = dailyState();
-    rep.daily = ds.picks.map((k) => ({ t: DAILY[k].t, n: DAILY[k].n, p: ds.prog[k] || 0, done: (ds.prog[k] || 0) >= DAILY[k].n, claimed: ds.claimed.indexOf(k) >= 0 }));
+    rep.daily = myPicks(ds).map((k) => ({ t: DAILY[k].t, n: DAILY[k].n, p: ds.prog[k] || 0, done: (ds.prog[k] || 0) >= DAILY[k].n, claimed: ds.claimed.indexOf(k) >= 0 }));
     d.matchNo++;
 
     d.coins += coins; d.tokens += tokens; rep.xp = xp; rep.coins = coins; rep.tokens = tokens;
@@ -748,7 +750,7 @@ window.BB = window.BB || {};
   // ── 데일리·미션·출석 보상 받기 ────────────────────────
   function claimDaily(k) {
     const d = load(), ds = dailyState();
-    if (ds.picks.indexOf(k) < 0 || ds.claimed.indexOf(k) >= 0 || (ds.prog[k] || 0) < DAILY[k].n) return null;
+    if (myPicks(ds).indexOf(k) < 0 || ds.claimed.indexOf(k) >= 0 || (ds.prog[k] || 0) < DAILY[k].n) return null;
     ds.claimed.push(k);
     const rep = { levelUps: [], unlocks: [] };
     d.coins += DAILY_REWARD.coins; d.tokens += DAILY_REWARD.tokens; addXp(d, rep, DAILY_REWARD.xp);
@@ -772,7 +774,7 @@ window.BB = window.BB || {};
   // [사용자 요청 2026-12-21] "미션 보상 모두 받기" → 받을 수 있는 데일리·보너스·미션(여러 단계가 쌓였으면 전부)을 한 번에
   function claimableCount() {
     const ds = dailyState();
-    let n = ds.picks.filter((k) => ds.claimed.indexOf(k) < 0 && (ds.prog[k] || 0) >= DAILY[k].n).length;
+    let n = myPicks(ds).filter((k) => ds.claimed.indexOf(k) < 0 && (ds.prog[k] || 0) >= DAILY[k].n).length;
     const dailyAll = ds.claimed.length + n === ds.picks.length;
     if (!ds.bonus && dailyAll) n++;
     const d = load();
@@ -800,7 +802,7 @@ window.BB = window.BB || {};
     d.attend.last = day; d.attend.days++; d.stats.attendDays = d.attend.days;
     const rep = { levelUps: [], unlocks: [] };
     d.coins += R.coins || 0; d.tokens += R.tokens || 0; if (R.xp) addXp(d, rep, R.xp);
-    save(); return R;
+    save(); return Object.assign({}, R, rep); // rep: 오른 레벨과 새로 열린 것(화면에 알림)
   }
 
   // ── 상점·장착 ─────────────────────────────────────
@@ -831,7 +833,7 @@ window.BB = window.BB || {};
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, hardOf, hardStatus, hardStars, HARD_HEAD, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, goalsLive, finish, dailyState, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, dailyState, myPicks, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };

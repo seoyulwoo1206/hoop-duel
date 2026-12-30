@@ -68,12 +68,11 @@ window.BB = window.BB || {};
   const ARM_NAME = { base: '원래 스타일', drive: '대시 돌파', shoot: '외곽 슛', trick: '크로스오버·스텝백', post: '골밑 공략', tight: '바짝 붙는 수비', sag: '물러서서 블록', mid: '기본 수비', gamble: '스틸 노리기' };
   function freshArms(keys) { const o = {}; for (const k of keys) o[k] = [0, 0]; return o; } // [횟수, 점수 합]
   function freshProf() { return { games: 0, shots: [0, 0, 0], fakes: 0, poss: 0, dashes: 0, stealTries: 0, closeT: 0, aiFakes: 0, bites: 0, aiShots: 0, blockJumps: 0, gapSum: 0, gapN: 0, off: freshArms(Object.keys(OFF_ARMS)), def: freshArms(Object.keys(DEF_ARMS)) }; }
-  let memProf = null; // 저장소를 못 쓸 때만(검사 도구, 저장이 막힌 브라우저)
+  let memProf = null; // 저장 도구(store.js)가 없는 검사에서만. 게임에서는 box가 저장에 실패한 기록도 이 창에서 들고 있는다
   function learnShape(o, bad) { const I = BB.Store.is, n = I.num(0, 0, 1e9), pair = (v, b) => { const L = I.list(I.num(0, -1e9, 1e9), 2)(v, b); if (L.length === 2) return L; b(); return undefined; }, S = {}; for (const k of Object.keys(freshProf())) S[k] = k === 'off' || k === 'def' ? I.map(pair) : k === 'shots' ? I.list(n, 3, () => [0, 0, 0]) : n; return I.obj(S)(o, bad); }
+  let learnBox = null; const kept = () => (BB.Store ? (learnBox = learnBox || BB.Store.box(LEARN_KEY, '학습형 AI', (o, bad) => learnShape(o || {}, bad))) : null);
   function loadLearn() {
-    let p = null;
-    if (BB.Store) p = BB.Store.load(LEARN_KEY, '학습형 AI', (o, bad) => (o ? learnShape(o, bad) : null)); // 없으면(검사 도구) 메모리에만
-    if (!p && memProf) p = JSON.parse(JSON.stringify(memProf));
+    const p = kept() ? kept().all() : memProf;
     const f = freshProf();
     if (!p || typeof p !== 'object') return f;
     for (const k of Object.keys(f)) {
@@ -92,9 +91,10 @@ window.BB = window.BB || {};
       for (const k of Object.keys(p)) if (k === 'games') p.games = now.games; else if (k === 'shots') p.shots = p.shots.map((v, i) => plus(now.shots[i], v, was.shots[i])); else if (k === 'off' || k === 'def') { for (const a of Object.keys(p[k])) p[k][a] = [plus(now[k][a][0], p[k][a][0], was[k][a][0]), now[k][a][1] + p[k][a][1] - was[k][a][1]]; } else p[k] = plus(now[k], p[k], was[k]);
     }
     p.games++; ai.prof0 = null;
-    memProf = BB.Store && BB.Store.write(LEARN_KEY, p) ? null : JSON.parse(JSON.stringify(p)); // 저장 못 해도 이번 경기 학습은 유지
+    keepLearn(p);
   }
-  function resetLearn() { memProf = null; try { window.localStorage && localStorage.removeItem(LEARN_KEY); } catch (e) { /* 괜찮음 */ } }
+  function keepLearn(p) { p = JSON.parse(JSON.stringify(p)); if (!kept()) { memProf = p; return; } Object.assign(kept().d, p); kept().save(); } // 저장 못 해도 이번 경기 학습은 유지
+  function resetLearn() { keepLearn(freshProf()); }
   // 기록 → 비율(표본이 적을 때는 보통 값으로 끌어당김)
   function rates(p) {
     const n = p.shots[0] + p.shots[1] + p.shots[2];

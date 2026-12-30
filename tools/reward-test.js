@@ -19,6 +19,9 @@ const M = (CR, a, b, more) => Object.assign(CR.newMatchStats(), { won: a > b, po
   const CR = boot(), out = []; let n = 0; for (let p = 0; p <= 900 && n < 6; p += 37) { CR.load().weekly.pts = p; CR.load().weekly.games = 1; const a = CR.weeklyBoard(); if (a.me.rank === 1 || a.toNext <= 0) continue; n++; CR.load().weekly.pts = p + a.toNext; const b = CR.weeklyBoard().me.rank; CR.load().weekly.pts = p + a.toNext - 1; const c = CR.weeklyBoard().me.rank; out.push([b < a.me.rank, c === a.me.rank]); }
   is('가상 주간 순위: 적힌 점수를 더 얻으면 오르고, 1점 모자라면 그대로', out, Array(n).fill([true, true]));
 }
+{ // 출석 보상으로 레벨이 오르면 알 수 있어야 함
+  const CR = boot(), d = CR.load(); d.level = 7; d.xp = CR.xpNeed(7) - 50; d.attend.days = 3; const r = CR.claimAttend(); is('출석으로 레벨이 오르면 오른 레벨과 열린 특수기를 돌려줌', [r.xp, r.levelUps, r.unlocks.length > 0], [100, [8], true]); is('두 번은 못 받음', CR.claimAttend(), null);
+}
 { // 연장 패(career-test는 연장 패를 안 만듦)
   const CR = boot(); CR.load().level = 10; for (const [a, b, ot] of [[5, 7, true], [5, 7, false], [9, 7, false]]) rank(CR, a, b, { ot }); is('랭크: 연장 패 1점, 패 0점, 승 3점', [CR.load().rank.season.pts, CR.load().rank.season.log], [4, ['O', 'L', 'W']]);
 }

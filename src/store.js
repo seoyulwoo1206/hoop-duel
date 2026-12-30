@@ -40,7 +40,7 @@ window.BB = window.BB || {};
   //  await 앞에서 꺼낸 안쪽 값(목록의 한 줄 등)은 옛것일 수 있으니, await 뒤에는 다시 꺼내 쓴다
   function box(k, name, fix) {
     let D = null; const cur = () => { if (!D || changed(k)) D = load(k, name, fix); return D; };
-    return { d: new Proxy({}, { get: (_, p) => cur()[p], set: (_, p, v) => { cur()[p] = v; return true; }, has: (_, p) => p in cur() }), save: () => write(k, cur()) };
+    return { d: new Proxy({}, { get: (_, p) => cur()[p], set: (_, p, v) => { cur()[p] = v; return true; }, has: (_, p) => p in cur() }), save: () => write(k, cur()), all: () => cur() }; // all() = 안쪽 값 그대로(통째로 옮겨 적을 때)
   }
 
   // ── 값의 모양: 각 칸은 (값, bad) → 쓸 수 있는 값. 없는 칸은 기본값을 채우기만 하고(옛 버전 기록), 어긋난 칸은 고치면서 bad() ──

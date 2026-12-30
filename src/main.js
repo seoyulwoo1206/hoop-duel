@@ -442,7 +442,7 @@ window.BB = window.BB || {};
       if (app.careerOpp.kind !== 'rank') { detail.innerHTML = BB.Story.resultLine(app.careerOpp, win === 0, storyMe()) + detail.innerHTML; BB.Screens.portraits(detail); }
       app.nextPlay = app.careerOpp.kind === 'rank' ? null : CR.nextPlay(app.careerOpp.id, app.careerOpp.hard);
       // 마지막 장 관장을 처음 이기면 엔딩
-      if (!app.nextPlay && !app.careerOpp.hard && app.careerOpp.boss && app.careerOpp.ci === CR.CHAPTERS.length - 1 && app.report.promoted) app.nextPlay = { ending: true };
+      if (!app.careerOpp.hard && app.careerOpp.boss && app.careerOpp.ci === CR.CHAPTERS.length - 1 && app.report.promoted) app.nextPlay = { ending: true };
       const nb = $('btnNextStage'); nb.classList.toggle('hidden', !app.nextPlay);
       if (app.nextPlay) nb.textContent = app.nextPlay.ending ? '🏁 엔딩 보기 (Enter)' : `${BB.Story.queueFor(app.nextPlay.stage).length ? '📖' : '▶'} ${app.nextPlay.why}: ${app.nextPlay.stage.title} (Enter)`;
       btns.again.textContent = app.nextPlay ? '커리어로 (Esc)' : '커리어로 (Enter)'; btns.again.classList.toggle('primary', !app.nextPlay);
@@ -504,6 +504,7 @@ window.BB = window.BB || {};
   }
   function togglePause() {
     if (app.screen !== 'match') return;
+    if (app.mode === 'career' && app.state && app.state.phase === 'over') return; // 이미 끝난 경기: 곧 결과 화면이 나온다(여기서 나가면 승리와 보상이 사라졌다)
     if (app.mode === 'watch') { BB.Party.leaveWatch(); return; }
     if (app.mode === 'online' && app.online.ser) { if (confirm('경기를 멈추고 모임방으로 돌아갈까요? (이 판은 처음부터 다시 해요)' + leagueWarn())) serLeave(); return; }
     if (app.mode === 'online') { if (confirm('온라인 경기를 나갈까요?' + leagueWarn())) { onlineLeave(); go('online'); } return; }

@@ -16,7 +16,8 @@ window.BB = window.BB || {};
     for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > MAX) throw new Error('big'); out.push(value); } // 엉뚱하게 부풀어 오르는 코드 막기
     return new Uint8Array(await new Blob(out).arrayBuffer());
   }
-  function pack() { BB.Career.save(); return JSON.stringify({ g: 'hoop-duel', v: 1, at: day(), career: BB.Career.load(), train: get(TRAIN) || {} }); }
+  const lessons = () => (BB.Train && BB.Train.all ? BB.Train.all() : get(TRAIN) || {}); // 저장이 안 되는 중이어도 이 창에서 끝낸 기술까지
+  function pack() { BB.Career.save(); return JSON.stringify({ g: 'hoop-duel', v: 1, at: day(), career: BB.Career.load(), train: lessons() }); }
   async function code() {
     const j = pack(), u = new TextEncoder().encode(j), z = typeof CompressionStream === 'function' ? await pipe(u, new CompressionStream('deflate')) : null;
     const body = z ? 'z' + b64(z) : 'p' + b64(u); return `HD1.${body}.${sum(body)}`;
@@ -57,7 +58,7 @@ window.BB = window.BB || {};
   }
   const brief = (c) => { const L = (v) => Math.max(0, Math.floor(+v || 0)); return { level: Math.min(50, Math.max(1, L(c.level) || 1)), stars: Object.values(c.stars || {}).reduce((a, b) => a + (b | 0), 0), coins: L(c.coins), tokens: L(c.tokens), games: L(c.stats && c.stats.games) }; };
   function put(career, train) { localStorage.setItem(CAREER, JSON.stringify(career)); localStorage.setItem(TRAIN, JSON.stringify(train)); BB.Career.reload(); }
-  function apply(d) { const keep = { career: BB.Career.load(), train: get(TRAIN) || {} }; localStorage.setItem(UNDO, JSON.stringify(keep)); try { put(d.career, d.train); } catch (e) { put(keep.career, keep.train); throw e; } }
+  function apply(d) { const keep = { career: BB.Career.load(), train: lessons() }; localStorage.setItem(UNDO, JSON.stringify(keep)); try { put(d.career, d.train); } catch (e) { put(keep.career, keep.train); throw e; } }
   function undo() { const k = get(UNDO); if (!k || !k.career) return false; put(k.career, k.train || {}); localStorage.removeItem(UNDO); return true; }
   BB.Backup = { day, code, pack, read, apply, undo, brief, canUndo: () => !!get(UNDO) };
 })();

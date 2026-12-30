@@ -1,0 +1,14 @@
+// 커리어 화면 검사(진짜 브라우저): 끝난 경기를 나가기로 버리지 않는지, 옛 저장에서도 엔딩이 나오는지. 실행: node tools/browser/career.js
+const K = require('./kit.js');
+(async () => {
+  let bad = 0; const is = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${n}${ok ? '' : ` | 나온 값 ${JSON.stringify(g)} | 바란 값 ${JSON.stringify(w)}`}`); };
+  const S = await K.site(), B = await K.browser('chrome'), ctx = await B.newContext({ viewport: { width: 800, height: 480 } }); await K.guard(ctx); const p = await ctx.newPage(), err = []; K.errors(p, err);
+  const boot = async (save) => { await p.goto(`http://127.0.0.1:${S.port}/package.json`); await p.evaluate((s) => { localStorage.clear(); localStorage.hd_visit = '1'; if (s) localStorage.hd_career_v2 = s; }, save ? JSON.stringify(save) : ''); await p.goto(`http://127.0.0.1:${S.port}/?3d=0`); await p.waitForFunction(() => window.BB && BB.AppApi); await p.evaluate(() => { BB.Patch.show(); BB.Patch.hide(); BB.Patch.show = () => {}; }); };
+  const win = async (id) => { await p.evaluate((id) => { const st = id ? BB.Career.stageById(id) : BB.Career.nextStage(); BB.AppApi.careerStart(st, true); }, id); await p.waitForFunction(() => BB.App.screen === 'match' && BB.App.state && BB.App.state.phase === 'play', null, { timeout: 20000 }); await p.evaluate(() => { BB.App.state.score[0] = 12; BB.App.state.clock = 0.02; }); await p.waitForFunction(() => BB.App.state && BB.App.state.phase === 'over', null, { timeout: 15000, polling: 10 }); };
+  await boot(null); await win(''); await p.evaluate(() => document.getElementById('btnPause').click()); is('종료 버저 뒤에는 일시정지가 안 열림', await p.evaluate(() => [BB.App.paused, document.getElementById('pause').classList.contains('hidden')]), [false, true]);
+  await p.waitForFunction(() => BB.App.screen === 'result', null, { timeout: 8000 }).catch(() => {}); is('그대로 결과 화면이 나오고 승리가 기록됨', await p.evaluate(() => [BB.App.screen, BB.Career.load().stats.wins]), ['result', 1]);
+  // 지역이 여섯 곳이던 때의 저장: 월드 투어까지 열려 있고, 뒤에 새로 생긴 도장은 안 깬 상태
+  const old = { v: 2, level: 30, chars: ['jun', 'yuna', 'tae'], wins: {}, stars: {}, chapterDone: {} }; for (const c of ['street', 'city', 'region', 'nation', 'champ']) { old.chapterDone[c] = true; for (const n of [1, 2, 3, 4, 5]) { old.wins[c + '-' + n] = 1; old.stars[c + '-' + n] = 3; } } for (const n of [1, 2, 3, 4, 6, 7]) { old.wins['world-' + n] = 1; old.stars['world-' + n] = 3; }
+  await boot(old); await win('world-5'); await p.waitForFunction(() => BB.App.screen === 'result', null, { timeout: 8000 }); is('옛 저장으로 월드 투어 관장을 처음 이겨도 엔딩 단추가 나옴', await p.evaluate(() => document.getElementById('btnNextStage').textContent), '🏁 엔딩 보기 (Enter)');
+  is('화면 오류 없음', err, []); await B.close(); S.close(); console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
