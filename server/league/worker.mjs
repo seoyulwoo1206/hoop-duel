@@ -59,27 +59,29 @@ async function open(db, b, now, fresh) {
   if (fresh) await db.prepare('INSERT INTO matches (id, pair, week, a, b, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (id) DO NOTHING').bind(mid, A < B ? A + B : B + A, weekOf(now).key, A, B, now).run();
   return { me, side, mid, s };
 }
-// 24시간 안의 횟수(kind 여러 개면 합)
-const count = async (db, id, kinds, now) => (await db.prepare(`SELECT COUNT(*) AS n FROM marks WHERE id = ?1 AND at > ?2 AND kind IN (${kinds.join()})`).bind(id, now - DAY).first()).n;
 const uniq = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const mark = (db, id, kind, now) => db.prepare('INSERT INTO marks (id, at, kind, n) VALUES (?1, ?2, ?3, ?4)').bind(id, now, kind, uniq()).run();
-// 결과를 정해 순위에 더한다. 한 묶음(트랜잭션)이고 state가 0일 때만 더하고 1로 바꾼다 → 같은 결과가 동시에 두 번 와도 한 번만 더해진다. 못 더했으면 false
-// ff: 1 나가서 몰수 / 2 끊겨서 몰수 / 3 끊겨서 몰수인데 이긴 쪽은 한도를 채워 아무것도 안 더함(진 쪽만 기록)
+// 결과를 정해 순위에 더한다. 하루 한도를 세는 것부터 더하는 것까지 모두 한 묶음(트랜잭션)이고, state가 0일 때만 더하고 1로 바꾼다
+//  → 같은 결과가 동시에 두 번 와도 한 번만, 여러 경기의 결과가 동시에 와도 한도를 넘지 않는다. 한도를 넘었으면 state 3
+//  (전에는 먼저 세어 본 다음 더해서, 세는 것과 더하는 것 사이에 다른 경기가 끼어들면 하루 45점을 넘을 수 있었다)
+// ff: 1 나가서 몰수 / 2 끊겨서 몰수 / 3 끊겨서 몰수인데 이긴 쪽은 한도를 채워 아무것도 안 더함(진 쪽만 기록. 2로 부르면 여기서 가려 냄)
 async function settle(db, m, sa, sb, ot, ff, now) {
-  if (gaveUp(m, sa > sb ? 0 : 1)) { await close(db, m.id, 6); return false; } // 버린 경기에서는 이길 수 없다
-  const c = await db.prepare('SELECT COUNT(*) AS n FROM matches WHERE pair = ?1 AND at > ?2 AND state = 1').bind(m.pair, now - DAY).first();
+  if (gaveUp(m, sa > sb ? 0 : 1)) { await close(db, m.id, 6); return; } // 버린 경기에서는 이길 수 없다
   const P = await db.prepare('SELECT id, at FROM players WHERE id IN (?1, ?2)').bind(m.a, m.b).all(), isNew = (id) => P.results.some((p) => p.id === id && m.at - p.at < DAY);
-  const [win, lose] = sa > sb ? [m.a, m.b] : [m.b, m.a], room = async (id, foe) => (await count(db, id, [WIN, WIN_NEW], now)) < DAY_MAX && (!isNew(foe) || (await count(db, id, [WIN_NEW], now)) < NEW_MAX);
-  const half = ff === 3;
-  if (c.n >= PAIR_MAX || (!half && !(await room(win, lose)))) { await close(db, m.id, 3); return false; }
-  if (ot && (gaveUp(m, sa > sb ? 1 : 0) || !(await room(lose, win)))) ot = 2; // 연장에서 졌지만 하루 한도를 채웠거나 버린 경기: 승점 없이 기록만
+  const [win, lose] = sa > sb ? [m.a, m.b] : [m.b, m.a], from = now - DAY; if (gaveUp(m, sa > sb ? 1 : 0) && ot) ot = 2; // 버린 경기는 연장에서 져도 승점 없음
+  // 승점을 얻는 판의 한도가 찼나(?2 = 사람, ?3 = 24시간 전). 새 참가자에게서 얻는 판은 따로도 센다
+  const full = (foe) => `((SELECT COUNT(*) FROM marks k WHERE k.id = ?2 AND k.at > ?3 AND k.kind IN (${WIN}, ${WIN_NEW})) >= ${DAY_MAX}${isNew(foe) ? ` OR (SELECT COUNT(*) FROM marks k WHERE k.id = ?2 AND k.at > ?3 AND k.kind = ${WIN_NEW}) >= ${NEW_MAX}` : ''})`;
   const add = (col, sf, sg) => ['m.week', "'all'"].map((wk) => db.prepare(`INSERT INTO standings (week, id, p, gd, w, g)
-    SELECT ${wk}, m.${col}, CASE WHEN m.${sf} > m.${sg} THEN 3 WHEN m.ot = 1 THEN 1 ELSE 0 END, m.${sf} - m.${sg}, m.${sf} > m.${sg}, 1 FROM matches m WHERE m.id = ?1 AND m.state = 0
+    SELECT ${wk}, m.${col}, CASE WHEN m.${sf} > m.${sg} THEN 3 WHEN m.ot = 1 THEN 1 ELSE 0 END, m.${sf} - m.${sg}, m.${sf} > m.${sg}, 1 FROM matches m WHERE m.id = ?1 AND m.state = 0 AND NOT (m.ff = 3 AND m.${sf} > m.${sg})
     ON CONFLICT (week, id) DO UPDATE SET p = p + excluded.p, gd = gd + excluded.gd, w = w + excluded.w, g = g + 1`).bind(m.id));
-  const note = (id, foe) => db.prepare('INSERT INTO marks (id, at, kind, n) SELECT ?2, ?3, ?4, ?5 FROM matches WHERE id = ?1 AND state = 0').bind(m.id, id, now, isNew(foe) ? WIN_NEW : WIN, uniq());
+  const note = (id, kind, when) => db.prepare(`INSERT INTO marks (id, at, kind, n) SELECT ?2, ?3, ?4, ?5 FROM matches WHERE id = ?1 AND state = 0 AND ${when}`).bind(m.id, id, now, kind, uniq());
   await db.batch([db.prepare('UPDATE matches SET sa = ?2, sb = ?3, ot = ?4, ff = ?5 WHERE id = ?1 AND state = 0').bind(m.id, sa, sb, ot, ff),
-    ...(half && win === m.a ? [] : add('a', 'sa', 'sb')), ...(half && win === m.b ? [] : add('b', 'sb', 'sa')), ...(half ? [] : [note(win, lose)]), ...(ot === 1 ? [note(lose, win)] : []), db.prepare('UPDATE matches SET state = 1 WHERE id = ?1 AND state = 0').bind(m.id)]);
-  cache.clear(); return true;
+    ...(ff === 2 ? [db.prepare(`UPDATE matches SET ff = 3 WHERE id = ?1 AND state = 0 AND EXISTS (SELECT 1 FROM marks k WHERE k.id = ?2 AND k.at > ?3 AND k.kind = ${CUT_WIN})`).bind(m.id, win, from)] : []),
+    db.prepare(`UPDATE matches SET state = 3 WHERE id = ?1 AND state = 0 AND ((SELECT COUNT(*) FROM matches q WHERE q.pair = matches.pair AND q.at > ?3 AND q.state = 1) >= ${PAIR_MAX} OR (ff <> 3 AND ${full(lose)}))`).bind(m.id, win, from),
+    ...(ot === 1 ? [db.prepare(`UPDATE matches SET ot = 2 WHERE id = ?1 AND state = 0 AND ${full(win)}`).bind(m.id, lose, from)] : []), // 연장에서 졌지만 하루 한도를 채운 사람: 승점 없이 기록만
+    ...add('a', 'sa', 'sb'), ...add('b', 'sb', 'sa'), note(win, isNew(lose) ? WIN_NEW : WIN, 'ff <> 3'), ...(ot === 1 ? [note(lose, isNew(win) ? WIN_NEW : WIN, 'ot = 1')] : []), ...(ff === 2 ? [note(win, CUT_WIN, 'ff = 2')] : []),
+    db.prepare('UPDATE matches SET state = 1 WHERE id = ?1 AND state = 0').bind(m.id)]);
+  cache.clear();
 }
 const close = (db, mid, state) => db.prepare('UPDATE matches SET state = ?2 WHERE id = ?1 AND state = 0').bind(mid, state).run();
 const forfeit = (db, m, quitter, now, ff) => settle(db, m, quitter ? FF : 0, quitter ? 0 : FF, 0, ff || 1, now);
@@ -89,14 +91,17 @@ async function decide(db, m, now) {
   return m.cside >= 2 ? settle(db, m, m.sa, m.sb, m.ot, 0, now) : forfeit(db, m, 1 - m.cside, now);
 }
 const behind = (s) => (s[0] === s[1] ? -1 : s[0] < s[1] ? 0 : 1); // 지고 있던 쪽(동점은 -1)
-// 둘 다 끊겼다고 한 경기에서 T가 지는 것으로 정함. 상대가 오늘 끊김으로 이미 이겼으면 T의 패배만 기록(일부러 끊어 승점을 모으지 못하게)
-async function cutLoss(db, m, T, now) { const id = [m.a, m.b][1 - T], used = await count(db, id, [CUT_WIN], now); if (await forfeit(db, m, T, now, used ? 3 : 2) && !used) await mark(db, id, CUT_WIN, now); }
+// 둘 다 끊겼다고 한 경기에서 T가 지는 것으로 정함. 상대가 오늘 끊김으로 이미 이겼으면 T의 패배만 기록(일부러 끊어 승점을 모으지 못하게. settle이 가려 냄)
+const cutLoss = (db, m, T, now) => forfeit(db, m, T, now, 2);
 // 둘 다 끊겼다고 한 경기를 먼저 알린 사람 x의 점수로 본다
 async function cut(db, m, x, now) {
   const T = behind(x.s), id = [m.a, m.b], put = (state, claim) => db.prepare('UPDATE matches SET state = ?2, sa = ?3, sb = ?4, claim = ?5, cside = ?6 WHERE id = ?1 AND state = 0').bind(m.id, state, x.s[0], x.s[1], claim, 6 + x.side).run();
-  // 지던 쪽이 오늘 이미 한 번 무효로 넘어갔으면 상대의 말을 들어 보고(없으면 CLAIM_MS 뒤) 몰수패
-  if (T >= 0 && (await count(db, id[T], [CUT_USED], now))) return put(0, now);
-  if ((await put(4, null)).meta.changes && T >= 0) await mark(db, id[T], CUT_USED, now);
+  if (T < 0) return put(4, null);
+  // 지던 쪽의 첫 끊김이면 '무효를 씀'을 적고 무효로 닫는다(한 묶음: 두 경기가 동시에 끊겨도 한 번만 무효)
+  const n = uniq(), used = `EXISTS (SELECT 1 FROM marks k WHERE k.id = ?2 AND k.at > ?3 AND k.kind = ${CUT_USED}`;
+  const r = await db.batch([db.prepare(`INSERT INTO marks (id, at, kind, n) SELECT ?2, ?4, ${CUT_USED}, ?5 FROM matches WHERE id = ?1 AND state = 0 AND NOT ${used})`).bind(m.id, id[T], now - DAY, now, n),
+    db.prepare(`UPDATE matches SET state = 4, sa = ?5, sb = ?6, claim = NULL, cside = ?7 WHERE id = ?1 AND state = 0 AND ${used} AND k.n = ?4)`).bind(m.id, id[T], now - DAY, n, x.s[0], x.s[1], 6 + x.side)]);
+  if (!r[1].meta.changes) await put(0, now); // 오늘 이미 한 번 무효로 넘어갔으면 상대의 말을 들어 보고(없으면 CLAIM_MS 뒤) 몰수패
 }
 // 끊긴 경기에 두 번째 사람의 점수가 왔다. 누가 지고 있었는지가 다르면 무효이고, 둘 다 한 번씩 쓴 것으로 친다
 async function cutAgain(db, m, x, now) {
