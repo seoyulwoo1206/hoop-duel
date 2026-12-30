@@ -25,3 +25,4 @@ for (let g = 0; g < games; g++) {
   if (S[0].desync || S[1].desync || S[0].state.score.join() !== S[1].state.score.join()) bad++;
 }
 console.log(`한쪽 ${base}ms 흔들림 ${jit} 막힘 ${spike}: 제자리 ${(tot.still / tot.ticks * 100).toFixed(1)}% | 최장 멈춤 ${Math.round(tot.run)}ms | 경기 속도 ${(tot.slow / games * 100).toFixed(1)}% | 최대 롤백 ${tot.rb} | 틱 평균 ${(tot.ms / tot.ticks).toFixed(2)}ms 최대 ${tot.maxMs.toFixed(0)}ms | 어긋남 ${bad}`);
+process.exit(bad || !(tot.ticks > 0) || !(tot.slow / games > 0.95) ? 1 : 0); // 두 화면이 어긋나거나 경기가 5% 넘게 느려지면 실패

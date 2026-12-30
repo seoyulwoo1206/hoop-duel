@@ -123,6 +123,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
+| `npm test` | 아래 검사를 모두 돌림(약 1분 반). 하나라도 틀리면 실패로 끝남. `npm test -- league`는 이름에 league가 든 것만 |
 | `npm run bump` | 배포 전에 캐시 버전 `?v=`를 모두 1 올림. `npm run bump -- 80`은 80으로, `npm run bump -- check`는 확인만 |
 | `npm run build3d` | `src3d/`를 고친 뒤 3D 파일 묶기(처음에는 `npm install`) |
 | `node tools/pack-models.js` | `models_src/`의 GLB를 게임 전용 형식으로 묶기 |

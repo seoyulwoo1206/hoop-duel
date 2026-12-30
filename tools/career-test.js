@@ -12,6 +12,7 @@ for (const f of ['config.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(f
 const BB = ctx.BB, CR = BB.Career;
 CR.reset();
 const myLevel = process.argv[2] || 'hard', N = +process.argv[3] || 300;
+let bad = 0;
 function play(o, n) {
   const set = CR.matchSetup(o);
   const s = BB.Sim.createMatch({ seed: 9000 + n, supers: set.supers, perks: set.perks, items: set.items, superStart: set.superStart });
@@ -19,6 +20,7 @@ function play(o, n) {
   const m = CR.newMatchStats();
   let t = 0;
   while (s.phase !== 'over' && t < 60 * 240) { BB.Sim.step(s, [BB.AI.think(ais[0], s), BB.AI.think(ais[1], s)]); CR.countEvents(m, s.events, 0); t++; }
+  if (s.phase !== 'over') { bad++; console.log('✗ 끝나지 않은 경기 #' + n); }
   m.points = s.score[0]; m.allowed = s.score[1]; m.won = s.winner === 0;
   return { rep: CR.finish(o, m, set.goals), m };
 }
@@ -52,3 +54,7 @@ const d = CR.load(), R = CR.rankInfo(d.rank);
 console.log(marks.join('\n'));
 const stars = Object.values(d.stars).reduce((a, b) => a + b, 0);
 console.log(`\n총 ${N}경기(${fakeDay}일) | ${d.stats.wins}승 ${d.stats.losses}패 | Lv${d.level} (${d.xp}/${CR.xpNeed(d.level)}) | 별 ${stars}/${CR.ALL_STAGES.length * 3} | 지역 ${Object.keys(d.chapterDone).length}/${CR.CHAPTERS.length} | 랭크 ${R.label} ${R.pts}점/${R.log.length}판 | 코인 ${d.coins} 토큰 ${d.tokens} | 선수 ${d.chars.length} 특수기 ${d.supers.length}`);
+// 숫자가 깨지거나(NaN, 음수, 최대 레벨 초과) 다시 불러왔을 때 달라지면 실패
+for (const [k, v] of Object.entries({ 레벨: d.level, 경험치: d.xp, 코인: d.coins, 토큰: d.tokens, 별: stars })) if (!Number.isInteger(v) || v < 0) { bad++; console.log('✗ 이상한 값', k, v); }
+if (d.level > 50 || stars > CR.ALL_STAGES.length * 3 || d.stats.wins + d.stats.losses !== N) { bad++; console.log('✗ 레벨·별·경기 수가 맞지 않음'); }
+process.exit(bad ? 1 : 0);

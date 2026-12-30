@@ -21,7 +21,9 @@ const markers = [0.3, 0.45, 0.52, 0.57, 0.6, 0.65, 0.7, 0.73, 0.78, 0.85, 1.0];
 const dists = [1.6, 2.2, 2.8, 3.5, 4.7, 6.5];
 console.log('점프슛 성공률(%) — 행: 게이지 위치, 열: 림까지 거리(m)');
 console.log('marker ' + dists.map((d) => String(d).padStart(6)).join(''));
+let good = 0;
 for (const m of markers) {
   const row = dists.map((d) => { let ok = 0; for (let t = 0; t < 40; t++) ok += shoot(m, d, 1000 + t, 1); return String(Math.round(ok / 40 * 100)).padStart(6); });
-  console.log(String(m).padEnd(7) + row.join(''));
+  good = Math.max(good, +row[0]); console.log(String(m).padEnd(7) + row.join(''));
 }
+process.exit(good >= 50 ? 0 : 1); // 재는 도구: 코앞에서 딱 맞춰 쏴도 반이 안 들어가면 계산이 깨진 것

@@ -28,3 +28,4 @@ for (let g = 0; g < 45; g++) {
 const avg = (a) => (a.reduce((x, y) => x + y, 0) / (a.length || 1));
 console.log(`슛 ${shots}개 | 성공 ${makes}(그중 림에 닿고 들어감 ${makeTouched}) | 빗나감 ${misses}`);
 console.log(`빗나간 슛 1개당 림·백보드 충돌 평균 ${avg(missHits).toFixed(2)}회, 3회 이상 튄 비율 ${(over3 / (misses || 1) * 100).toFixed(0)}%, 림 근처에 머문 시간 평균 ${avg(hang).toFixed(2)}초`);
+process.exit(shots > 0 && makes > 0 && misses > 0 && [...missHits, ...hang].every(Number.isFinite) ? 0 : 1); // 재는 도구: 슛이 아예 없거나 숫자가 깨지면 실패
