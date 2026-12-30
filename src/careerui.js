@@ -299,7 +299,7 @@ window.BB = window.BB || {};
     }
     h += `</div></div><div class="msec"><h3>🧃 소모품 <span class="dim">코인으로 · 도장·랭크 경기에 자동으로 쓰임</span></h3><div class="cgrid">`;
     for (const [k, c] of Object.entries(CR.CONSUMABLES)) {
-      h += `<div class="ccard"><span class="ci">${c.icon}</span><div><b>${esc(c.name)}</b><div class="dim">${esc(c.desc)}</div><div class="dim">가진 것: ${d.cons[k] | 0}${k.endsWith('Boost') ? '경기' : '개'}</div></div><button class="mini primary" data-cbuy="${k}">${coin(c.price)}</button></div>`;
+      h += `<div class="ccard"><span class="ci">${c.icon}</span><div><b>${esc(c.name)}</b><div class="dim">${esc(c.desc)}</div><div class="dim">가진 것: ${d.cons[k] | 0}${k.endsWith('Boost') ? '경기' : '개'}</div></div>${k === 'xpBoost' && d.level >= CR.MAX_LEVEL ? '<button class="mini" disabled>최고 레벨</button>' : `<button class="mini primary" data-cbuy="${k}">${coin(c.price)}</button>`}</div>`;
     }
     h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
     B.innerHTML = h;

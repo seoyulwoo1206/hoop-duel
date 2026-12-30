@@ -92,7 +92,7 @@ window.BB = window.BB || {};
     const c = T[kind]; if (c && (c.busy || (!force && Date.now() - c.at < 15000))) return; const k = kind, t = T; t[k] = Object.assign({}, c, { busy: true, at: Date.now() });
     sync().then(() => call(`/table?week=${k}${D.id ? '&id=' + D.id : ''}`)).then((d) => { t[k] = { at: Date.now(), d }; if (t === T) last = d.last; }, (e) => { t[k] = { at: Date.now(), d: c && c.d, err: why(e) }; }).then(draw);
   }
-  const claimable = () => (last && last.g > 0 && D.got !== last.week && BB.Career.WEEK_REWARDS.find((r) => last.r <= r.upto)) || null;
+  const claimable = () => (last && last.g > 0 && last.week > D.got && BB.Career.WEEK_REWARDS.find((r) => last.r <= r.upto)) || null;
   const rw = (r) => `+${r.coins}코인${r.tokens ? ` · +${r.tokens}🎟` : ''}`;
   function draw() { for (const el of boxes) if (el.isConnected && el.offsetParent) paint(el); else if (!el.isConnected) boxes.delete(el); }
   function render(el) { if (!el.__lg) { el.__lg = true; el.addEventListener('click', click); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.lgname) { e.target.parentNode.querySelector('button').click(); } }); } boxes.add(el); load(); paint(el); }

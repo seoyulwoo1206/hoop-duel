@@ -9,13 +9,13 @@ function storage(map, wins, me) { // 다른 창이 바꾸면 'storage' 이벤트
 }
 function machine(S) {
   const map = new Map(), wins = [];
-  const open = (files, search) => {
+  const open = (files, search, patch) => { // patch(BB, 파일): 파일 하나를 켤 때마다 부름(다음 버전 흉내)
     const me = { on: [] }; wins.push(me);
     const doc = { getElementById: () => null, addEventListener() {}, querySelectorAll: () => [] };
     const c = { console, Math, JSON, Object, Array, Date, Promise, Map, Set, Uint8Array, Uint32Array, TextEncoder, TextDecoder, URLSearchParams, AbortController, crypto: globalThis.crypto, setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {}, document: doc, confirm: () => true, navigator: {},
       location: { hostname: 'localhost', search: search || '', origin: 'http://localhost:8765', pathname: '/' }, localStorage: storage(map, wins, me), sessionStorage: storage(new Map(), [], me),
       fetch: (u, o) => S.fetch(new Request(u, o ? { method: o.method, body: o.body } : {})), addEventListener: (t, f) => { if (t === 'storage') me.on.push(f); } };
-    c.window = c; vm.createContext(c); for (const f of files) if (fs.existsSync(path.join(__dirname, '..', 'src', f))) vm.runInContext(read(f), c, { filename: f }); return c.BB;
+    c.window = c; vm.createContext(c); for (const f of files) if (fs.existsSync(path.join(__dirname, '..', 'src', f))) { vm.runInContext(patch ? patch(f, read(f)) : read(f), c, { filename: f }); } return c.BB;
   };
   return { map, open, get: (k) => JSON.parse(map.get(k)) };
 }
@@ -36,6 +36,15 @@ const tick = () => new Promise((r) => setImmediate(r)); // 진짜 창 둘은 같
     const X = M.open(CORE.concat('backup.js')); await tick(); X.Career.load(); await tick(); A.Career.addReward({ coins: 1000 }); const now = M.get('hd_career_v2').coins; await tick(); X.Backup.pack(); await tick(); await tick(); is('커리어: 켜 둔 창에서 내보내기를 해도 새 기록을 안 덮고, 내보낸 것도 새 기록', [M.get('hd_career_v2').coins, JSON.parse(X.Backup.pack()).career.coins], [now, now]);
     A.Career.reset(); await tick(); B.Career.addReward({ coins: 3 }); await tick(); is('커리어: 다른 창에서 처음부터 다시 시작했으면 옛 기록이 되살아나지 않음', M.get('hd_career_v2').coins, 3);
   }
+  { // 다음 버전에서 새로 생긴 것을, 아직 옛 버전인 창이 지우지 않아야 한다
+    const M = machine(S), next = (f, t) => (f === 'career.js' ? t.replace('const PERK_PRICE = {', 'const PERK_PRICE = { hook: 100,') : f === 'sim.js' ? t.replace('const ITEMS = (BB.ITEMS = {', "const ITEMS = (BB.ITEMS = { net: { name: '그물', icon: '🥅' },").replace('const SUPERS = (BB.SUPERS = {', "const SUPERS = (BB.SUPERS = { wind: { name: '바람', color: '#fff' },") : t).replace("const ITEM_PRICE = {", 'const ITEM_PRICE = { net: 5,'), O = M.open(CORE); O.Career.load(); O.Career.addReward({ coins: 1000, tokens: 50 }); await tick();
+    const N = M.open(CORE, '', next); is('새 버전 흉내가 됨', [N.Career.buyPerk('hook'), N.Career.buyItem('net'), N.Career.setItem('net')], [true, true, true]); N.Career.load().supers.push('wind'); N.Career.save(); await tick();
+    O.Career.load(); await tick(); O.Career.addReward({ coins: 1 }); await tick(); const d = N.Career.load(); is('옛 버전 창이 저장해도 새 버전에서 산 카드·아이템·특수기가 남음', [d.perks.includes('hook'), d.items.net, d.supers.includes('wind'), d.coins], [true, 1, true, 901]);
+    is('옛 버전 창이 멀쩡한 새 기록을 깨졌다고 하지 않음', [O.Store.notes.length, M.map.has('hd_broken')], [0, false]); is('옛 버전 창에는 모르는 것이 안 나옴', [O.Career.load().perks, Object.keys(O.Career.load().items), O.Career.load().supers], [[], ['shoes'], ['meteor']]); }
+  { // 학습형 AI 기록: 두 창에서 한 경기가 모두 남고, 지운 기록이 되살아나지 않음
+    const M = machine(S), A = M.open(CORE), B = M.open(CORE), play = (W) => W.AI.createAI(1, 'slasher', 3, 'genius'), a = play(A); a.prof.poss += 10; a.prof.shots[0] += 4; await tick(); for (let k = 0; k < 3; k++) { const b = play(B); b.prof.poss += 5; B.AI.saveLearn(b); await tick(); } const mid = M.get('hd_learn_v1').poss; A.AI.saveLearn(a); await tick();
+    const L = M.get('hd_learn_v1'); is('학습형 AI: 늦게 끝난 창이 다른 창의 경기를 덮지 않음', [L.games, Math.abs(L.poss - (mid + 10)) < 1e-9, L.shots[0] >= 4], [4, true, true]);
+    B.AI.resetLearn(); await tick(); is('학습형 AI: 한 창에서 지우면 다른 창에서도 지워짐', A.AI.loadLearn().games, 0); }
   { // 기술 배우기: 끝낸 순간에 다시 읽고 쓴다
     const M = machine(S), F = CORE.concat('train.js'), A = M.open(F), B = M.open(F), done = (W, id) => { const s = W.Sim.createMatch({ seed: 1 }), T = W.Train.begin(id, s); T.n = T.L.goal - 1; const orig = T.L.count; T.L.count = () => true; s.events = [{ type: 'x' }]; W.Train.update(T, s); T.L.count = orig; };
     A.Career.load(); await tick(); B.Career.load(); const L = A.Train.LESSONS; done(A, L[0].id); await tick(); done(B, L[1].id); await tick(); done(A, L[2].id); await tick();
@@ -60,6 +69,8 @@ const tick = () => new Promise((r) => setImmediate(r)); // 진짜 창 둘은 같
     // 지난주 보상: 두 창에서 한 번만
     const wk = '2026-12-21'; t = Date.UTC(2026, 11, 30, 3); S.env.DB.raw.exec(`INSERT INTO standings VALUES ('${wk}', '${id}', 9, 5, 3, 3)`); const C = op(), E = op(); const before = () => (M.map.has('hd_career_v2') ? M.get('hd_career_v2').coins : 0), c0 = before(); for (const W of [C, E]) { await click(W, { lgk: 'this' }); } await click(C, { lg: 'claim' }); await click(E, { lg: 'claim' });
     is('리그: 지난주 보상을 두 창에서 두 번 못 받음', [before() - c0, M.get('hd_league').got], [300, wk]);
+    { // 오래 켜 둔 창이 이미 지난 주의 보상을 다시 받지 못함
+      const W = op(); await click(W, { lgk: 'this' }); const s = M.get('hd_league'); s.got = '2026-12-28'; M.map.set('hd_league', JSON.stringify(s)); const c1 = before(); S.fetch0 = S.fetch; S.fetch = async () => { throw new Error('인터넷 끊김'); }; await click(W, { lg: 'claim' }); S.fetch = S.fetch0; is('리그: 더 새 주의 보상을 받았으면 옛 주의 보상은 못 받음', [before() - c1, M.get('hd_league').got], [0, '2026-12-28']); s.got = wk; M.map.set('hd_league', JSON.stringify(s)); }
     await click(C, { lg: 'leave' }); is('리그: 한 창에서 나가면 다른 창도 나간 것으로 봄', [E.League.id, S.env.DB.raw.prepare('SELECT COUNT(*) n FROM players').get().n], ['', 0]); E.League.matchStart({ seed: 5, side: 0, opp }); await E.League._.flush(); is('리그: 나간 뒤 켜 둔 창이 옛 열쇠를 되살리지 않음', [M.get('hd_league').tok, M.get('hd_league').id, S.env.DB.raw.prepare('SELECT COUNT(*) n FROM players').get().n], ['', '', 0]);
   }
   console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

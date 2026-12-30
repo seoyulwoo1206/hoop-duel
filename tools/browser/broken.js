@@ -7,7 +7,7 @@ const [N, FROM] = [+process.argv[2] || 3000, +process.argv[3] || 0], KIND = proc
   const S = await K.site(), B = await K.browser(KIND), why = {}; let next = FROM, bad = 0, noted = 0, t0 = Date.now();
   const tour = async (i) => {
     const wait = () => new Promise((r) => setTimeout(r, 0)), seen = [], A = BB.AppApi, $ = (id) => document.getElementById(id), note = () => !$('saveNote') || $('saveNote').classList.contains('hidden');
-    const look = (w) => { const t = document.body.innerText, m = /.{0,20}(NaN|undefined|\[object|Infinity|\bnull\b).{0,20}/.exec(t); if (m) seen.push(w + ' 화면 글자: ' + m[0].replace(/\s+/g, ' ')); };
+    const look = (w) => { const nm = BB.App.name, t = nm ? document.body.innerText.split(nm).join('') : document.body.innerText /* 이름을 'null'로 지은 것은 깨진 글자가 아님 */, m = /.{0,20}(NaN|undefined|\[object|Infinity|\bnull\b).{0,20}/.exec(t); if (m) seen.push(w + ' 화면 글자: ' + m[0].replace(/\s+/g, ' ')); };
     await wait(); await wait(); let notes = 0; while (!note() && notes < 9) { look('알림'); notes++; $('snOk').click(); await wait(); }
     A.go('menu'); look('첫'); A.go('quick'); look('빠른 경기'); A.go('career'); for (const b of document.querySelectorAll('[data-ctab]')) { b.click(); look('커리어 ' + b.dataset.ctab); }
     A.go('online'); for (const t of ['fr', 'code', 'lg']) { BB.Party.setTab(t); A.go('online'); look('온라인 ' + t); } A.go('train'); look('기술 배우기');

@@ -143,8 +143,8 @@ window.BB = window.BB || {};
 
   // 완료 기록
   const count = BB.Store.is.map(BB.Store.is.num(undefined, 0, 1e9, true));
-  function load() { return BB.Store.load(KEY, '기술 배우기', (o, bad) => count(o || {}, bad)); }
-  function saveDone(d) { BB.Store.write(KEY, d); }
+  // 저장에 실패해도 이 창에서는 완료로 남는다(box가 들고 있음). 전에는 매번 저장소에서 읽어서, 저장이 안 되면 첫 완료 코인을 되풀이해 줬다
+  const done = BB.Store.box(KEY, '기술 배우기', (o, bad) => count(o || {}, bad)), load = () => done.d, saveDone = () => done.save();
 
   function doPlace(T, s) { T.L.place(s); T.owner = s.ball.holder; T.botT = 0; T.botPhase = 0; T.placedAt = s.tick; }
   function begin(id, s, demo) {

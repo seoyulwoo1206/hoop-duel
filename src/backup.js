@@ -30,8 +30,8 @@ window.BB = window.BB || {};
     if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v).slice(0, 500)) if (SAFE.test(k) && k !== '__proto__') { const x = clean(v[k], d + 1); if (x !== undefined) o[k] = x; } return o; }
     return undefined;
   }
-  function known(c) { // 이 버전에 없는 선수·특수기 등은 뺀다
-    const pick = (k, list) => { if (Array.isArray(c[k])) c[k] = [...new Set(c[k])].filter((x) => list.includes(x)); };
+  function known(c) { // 이 버전에 없는 선수·특수기 등: 이름 모양이면 남겨 두고(career.js의 later가 맡아 둠) 이상한 것만 뺀다
+    const pick = (k, list) => { if (Array.isArray(c[k])) c[k] = [...new Set(c[k])].filter((x) => list.includes(x) || (typeof x === 'string' && /^[A-Za-z]\w{0,23}$/.test(x))); };
     const chars = Object.keys(BB.Career.CHAR_KEYS || (BB.AppR && BB.AppR.CHARS) || {});
     if (chars.length) { pick('chars', chars); if (!chars.includes(c.char)) delete c.char; }
     pick('supers', Object.keys(BB.SUPERS)); if (!BB.SUPERS[c.superKind]) delete c.superKind;

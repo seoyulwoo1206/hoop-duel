@@ -273,20 +273,33 @@ window.BB = window.BB || {};
   // 저장 값의 모양(store.js의 is). 어긋난 칸만 처음 값으로 돌리고, 나머지는 그대로 쓴다. 규칙에 맞추는 일(장착 칸 수 등)은 아래 repair가 한다
   const I = ST.is, BIG = 1e9, cnt = I.num(0, 0, BIG, true), known = (T) => (k) => typeof k === 'string' && (!T() || Object.prototype.hasOwnProperty.call(T(), k));
   const DATE = /^(\d{4}-\d\d-\d\d)?$/, yes = I.bool(true), one = (T) => I.str(undefined, known(T)), CHARS = () => BB.CHAR_NAMES, SUP = () => BB.SUPERS, PERK = () => PERK_PRICE, KIT = () => KIT_PRICE, ITEM = () => ITEM_PRICE;
+  // 모르는 이름(다음 버전에서 새로 생긴 카드 등)은 깨진 것이 아니다: d.later에 따로 두었다가, 그것을 아는 버전이 읽을 때 되돌린다
+  //  (옛 버전 창을 켜 둔 채 새 버전에서 산 것을 옛 창이 지우지 않게)
+  const NAME = /^[A-Za-z]\w{0,23}$/, isName = (x) => typeof x === 'string' && NAME.test(x);
+  function part(o) {
+    const L = o.later && typeof o.later === 'object' ? o.later : {}, later = {}, put = (k, x) => { (later[k] = later[k] || []).includes(x) || later[k].push(x); };
+    const out = Object.assign({}, o), T = { chars: CHARS, supers: SUP, perks: PERK, kits: KIT };
+    for (const k in T) { const know = known(T[k]), old = Array.isArray(L[k]) ? L[k].filter(isName) : []; if (Array.isArray(o[k])) out[k] = o[k].filter((x) => know(x) || !isName(x) || put(k, x)); for (const x of old) if (!know(x)) put(k, x); else if (Array.isArray(out[k]) && !out[k].includes(x)) out[k] = out[k].concat(x); }
+    if (Array.isArray(o.equipped)) out.equipped = o.equipped.filter((x) => known(PERK)(x) || !isName(x));
+    const it = o.items && typeof o.items === 'object' && !Array.isArray(o.items) ? Object.assign({}, o.items) : null, li = Object.assign({}, L.items && typeof L.items === 'object' && !Array.isArray(L.items) ? L.items : {}), lv = (x) => Number.isInteger(x) && x > 0 && x <= 9;
+    if (it) { for (const k of Object.keys(it)) if (k !== '__proto__' && isName(k) && !known(ITEM)(k) && lv(it[k])) { li[k] = it[k]; delete it[k]; } for (const k of Object.keys(li)) if (!isName(k) || !lv(li[k])) delete li[k]; else if (known(ITEM)(k)) { if (!it[k]) it[k] = li[k]; delete li[k]; } out.items = it; }
+    if (Object.keys(li).length) later.items = li; if (Object.keys(later).length) out.later = later; else delete out.later; return out;
+  }
+  const chosen = (def, T) => (v, bad) => (v === undefined || (isName(v) && !known(T)(v)) ? def : I.str(def, known(T))(v, bad)); // 고른 것이 모르는 이름이면 처음 것으로
   const uniq = (f) => (v, bad) => { const L = f(v, bad), U = [...new Set(L)]; if (U.length !== L.length) bad(); return U; };
   const statShape = () => I.map(I.num(0, 0, BIG)), counts = (max) => I.map(I.num(undefined, 0, max || BIG, true)), flags = () => I.map(yes);
   const shape = (o, bad) => I.obj({
     v: I.num(2, 0, 99), cv: I.num(undefined, 0, 99), xp: cnt, level: I.num(1, 1, MAX_LEVEL, true), coins: cnt, tokens: cnt, matchNo: cnt, goalSeed: I.num(0, 0, 1e15),
     stars: counts(3), hstars: counts(3), wins: counts(), hwins: counts(), chapterDone: flags(), opened: flags(), missions: counts(99),
     chars: uniq(I.list(one(CHARS), 200, () => START_CHARS.slice())), supers: uniq(I.list(one(SUP), 200, () => ['meteor'])), perks: uniq(I.list(one(PERK), 200)), equipped: uniq(I.list(one(PERK), 200)), kits: uniq(I.list(one(KIT), 200, () => ['classic'])),
-    char: I.str('jun', known(CHARS)), superKind: I.str('meteor', known(SUP)), kit: I.str('classic', known(KIT)), item: I.str('', (k) => k === '' || known(ITEM)(k)), items: counts(3), cons: counts(),
+    char: chosen('jun', CHARS), superKind: chosen('meteor', SUP), kit: chosen('classic', KIT), item: (v, bad) => (v === '' ? '' : chosen('', ITEM)(v, bad)), items: counts(3), cons: counts(),
     rank: I.obj({ tier: I.num(0, 0, TIERS.length - 1, true), div: I.num(3, 1, 3, true), rp: I.num(0, 0, BIG), best: cnt, streak: I.num(0, -BIG, BIG, true), games: cnt, n: cnt, reached: flags(), top: I.or(null, I.num(null, 0, STEP_N - 1, true)),
       hist: I.list(I.obj({ w: I.bool(false), s: I.str('', 12), d: I.num(0, -BIG, BIG) }), 8), season: I.or(null, I.obj({ pts: I.num(0, 0, SEASON_N * PT_WIN, true), log: I.list(I.str(undefined, /^[WOL]$/), SEASON_N) }, ['pts', 'log'], () => null)) }),
     daily: I.obj({ date: I.str('', DATE), picks: I.list(one(() => DAILY), 3), prog: counts(), claimed: I.list(one(() => DAILY), 3), bonus: I.bool(false) }, ['date', 'picks', 'prog', 'claimed', 'bonus']), // 한 칸이라도 어긋나면 오늘 것을 새로 뽑음
     attend: I.obj({ last: I.str('', DATE), days: cnt }),
     weekly: I.obj({ week: I.str('', DATE), pts: cnt, games: cnt, wins: cnt, last: I.or(null, I.obj({ week: I.str('', DATE), rank: I.num(30, 1, 99, true), pts: cnt, coins: I.num(0, 0, 1000, true), tokens: I.num(0, 0, 100, true), claimed: I.bool(true) }, ['week', 'rank', 'coins', 'tokens', 'claimed'], () => null)) }),
     stats: statShape(), story: I.obj({ seen: flags() }), migrated: I.bool(undefined), seenV2: I.bool(undefined),
-  })(o, bad);
+  })(part(o), bad);
   function save() { load(); return ST.write(KEY, D); } // load(): 바로 앞에서 부르지 않았고 다른 창이 바꿨으면 새 기록을 쓴다
   function reset() { D = fresh(); repair(D); ST.write(KEY, D); return D; }
   function reload() { D = null; load(); save(); return D; } // 불러오기(backup.js) 뒤: 저장소에서 다시 읽고 고칠 것을 고침
@@ -544,6 +557,7 @@ window.BB = window.BB || {};
       rep.goals.push({ key: k, t: GOALS[k].t, ok });
       if (ok && GOALS[k].n > 1) { goalsOk++; add(GOALS[k].n + '점 차 이상 승리', 15, 8); d.stats.goals++; } // 승리 자체의 보상은 위에서 이미 줌
     }
+    if (isRank) for (const n of STAR_LEAD) if (n > 1 && GOALS['lead' + n].ok(m)) { goalsOk++; d.stats.goals++; } // 랭크전은 점수 차 보상은 없지만 '큰 점수 차 승리' 미션과 주간 포인트에는 센다
     if (repeatK < 1) rep.lines.push({ label: prevStars >= 3 ? '별 3개를 다 모은 도장이라 기본 보상 ×0.4' : '이미 이긴 도장이라 기본 보상 ×0.7', xp: 0, coins: 0, note: true });
 
     // 도장: 별 ★1 승리, ★2 3점 차, ★3 6점 차. 새로 얻은 별만 보상
@@ -620,7 +634,8 @@ window.BB = window.BB || {};
       rep.rank = { before: B0.label, after: rankInfo(r).label, gain, k, shielded, msg: promoMsg, end, from, to: stepIdx(r), info: S0 };
     }
     // 소모품: 부스터
-    if (d.cons.xpBoost > 0) { const b = Math.round(xp * 0.5); if (b) add('📘 XP 부스터', b, 0); d.cons.xpBoost--; }
+    if (d.cons.xpBoost > 0 && d.level < MAX_LEVEL) { // 최고 레벨에서는 효과가 없으니 쓰지 않는다
+      const b = Math.round(xp * 0.5); if (b) add('📘 XP 부스터', b, 0); d.cons.xpBoost--; }
     if (d.cons.coinBoost > 0) { const b = Math.round(coins * 0.5); if (b) add('💰 코인 부스터', 0, b); d.cons.coinBoost--; }
 
     // 기록·데일리
@@ -719,7 +734,7 @@ window.BB = window.BB || {};
     const b = boardFor(w.week, frac, w.pts);
     const [y, mo, da] = w.week.split('-').map(Number), end = new Date(y, mo - 1, da + 7);
     const above = b.rows[b.me.rank - 2];
-    return { week: w.week, rows: b.rows, me: b.me, games: w.games, wins: w.wins, endsIn: end - now, toNext: above ? above.pts - b.me.pts + 1 : 0, last: w.last };
+    return { week: w.week, rows: b.rows, me: b.me, games: w.games, wins: w.wins, endsIn: end - now, toNext: above ? above.pts - b.me.pts : 0, last: w.last };
   }
   function claimWeekly() {
     const d = load(); weeklyState();
@@ -796,7 +811,7 @@ window.BB = window.BB || {};
   function upgradeItem(k) { const d = load(); const lv = d.items[k] | 0; if (!lv || lv >= 3 || d.tokens < ITEM_UP[lv]) return false; d.tokens -= ITEM_UP[lv]; d.items[k] = lv + 1; save(); return true; }
   function setItem(k) { const d = load(); if (k && !d.items[k]) return false; d.item = k || ''; save(); return true; }
   function buyCons(k, stage) {
-    const d = load(), c = CONSUMABLES[k]; if (!c || d.coins < c.price) return false;
+    const d = load(), c = CONSUMABLES[k]; if (!c || d.coins < c.price || (k === 'xpBoost' && d.level >= MAX_LEVEL)) return false;
     d.coins -= c.price;
     d.cons[k] += c.uses;
     save(); return true;

@@ -13,11 +13,11 @@ window.BB = window.BB || {};
   function changed(k) { if (checked[k]) return false; hold(k); const t = raw(k); return t !== undefined && t !== seen[k]; }
 
   // ── 알림: 화면이 준비되면(main.js) 하나씩 보여 준다 ──
-  const notes = []; let onNote = null, full = false;
+  const notes = []; let onNote = null; const full = new Set(); // full = 지금 저장이 안 되는 칸들
   function tell(n) { notes.push(n); if (onNote) onNote(); }
-  // 저장 실패: 한 번 알리고, 다시 저장되면 그 뒤의 실패를 또 알린다
+  // 저장 실패: 처음 한 번 알리고, 안 되던 칸이 모두 다시 저장된 뒤에 또 실패하면 다시 알린다
   function put(k, t) {
-    try { localStorage.setItem(k, t); seen[k] = t; hold(k); full = false; return true; } catch (e) { if (!full) { full = true; tell({ kind: 'full' }); } return false; }
+    try { localStorage.setItem(k, t); seen[k] = t; hold(k); full.delete(k); return true; } catch (e) { if (!full.size) tell({ kind: 'full' }); full.add(k); return false; }
   }
   const write = (k, o) => put(k, JSON.stringify(o));
 

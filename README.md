@@ -137,6 +137,8 @@
 | `node tools/cup-test.js` | 모임방 대진표 |
 | `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
 | `node tools/browser/online.js 50` | 진짜 브라우저 두 개로 온라인 경기(지연, 끊김, 새로고침, 재대전), 두 화면과 리그 기록이 같은지. 한 판에 1분 15초쯤 |
+| `node tools/browser/room.js` | 친구·모임방 경기: 남이 방을 닫음, 새로고침 취소, 한참 잠들었다 깨어남 |
+| `node tools/reward-test.js` | 커리어 보상이 화면에 적힌 약속과 같은지 |
 | `node tools/browser/shots.js 폴더` | 휴대폰·태블릿 크기의 화면을 찍고 겹침·잘림을 찾음 |
 | `node tools/browser/tabs.js` | 위의 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
 | `node tools/store-test.js` | 멀쩡한 기록은 안 건드리는지, 깨진 기록은 원본을 남기고 알리는지, 저장 실패를 알리는지 |

@@ -5,9 +5,9 @@ const FILES = ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js', 'train.j
 function boot(save, o) {
   const m = new Map(Object.entries(save)), noop = () => {}, st = Object.assign({ full: 0 }, o);
   const c = { console, Math, JSON, Object, Array, Date, Promise, URLSearchParams, crypto: globalThis.crypto, setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, addEventListener: noop, document: { getElementById: () => null }, fetch: () => new Promise(noop), location: { hostname: 'localhost', search: '?league=8787', origin: '', pathname: '/' }, sessionStorage: { getItem: () => null, setItem: noop, removeItem: noop },
-    localStorage: { getItem: (k) => { if (st.dead) throw new Error('막힘'); return m.has(k) ? m.get(k) : null; }, setItem: (k, v) => { if (st.dead || st.full && String(v).length > st.full) throw new Error('꽉 참'); m.set(k, String(v)); }, removeItem: (k) => m.delete(k) } };
+    localStorage: { getItem: (k) => { if (st.dead) throw new Error('막힘'); return m.has(k) ? m.get(k) : null; }, setItem: (k, v) => { if (st.dead || st.only === k || st.full && String(v).length > st.full) throw new Error('꽉 참'); m.set(k, String(v)); }, removeItem: (k) => m.delete(k) } };
   c.window = c; vm.createContext(c); for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f });
-  const all = () => { c.BB.Career.load(); c.BB.Train.load(); c.BB.AI.loadLearn && c.BB.AI.loadLearn(); void c.BB.Friends.code; void c.BB.League.id; }; all(); return { BB: c.BB, m, st, notes: () => c.BB.Store.notes.map((n) => [n.kind, n.name, n.all, n.kept].filter((x) => x !== undefined)), all };
+  const all = () => { c.BB.Career.load(); void c.BB.Train.load().shoot; c.BB.AI.loadLearn && c.BB.AI.loadLearn(); void c.BB.Friends.code; void c.BB.League.id; }; all(); return { BB: c.BB, m, st, notes: () => c.BB.Store.notes.map((n) => [n.kind, n.name, n.all, n.kept].filter((x) => x !== undefined)), all };
 }
 const tick = () => new Promise((r) => setImmediate(r)), brokenOf = (W) => JSON.parse(W.m.get('hd_broken') || '[]');
 (async () => {
@@ -26,6 +26,9 @@ const tick = () => new Promise((r) => setImmediate(r)), brokenOf = (W) => JSON.p
   { const t = one((o) => { o.coins = null; }), W = boot({ hd_career_v2: t }, { full: 10 }); is('원본을 남길 자리가 없으면 덮어쓰지 않고, 못 남겼다고 알림', [W.m.get('hd_career_v2') === t, W.notes()], [true, [['broken', '커리어', false, false]]]); }
   { const W = boot({}, { full: 10 }), C = W.BB.Career; C.addReward({ coins: 5 }); await tick(); C.addReward({ coins: 5 }); is('저장 실패: 한 번만 알리고 이 창에서는 이어짐', [W.notes(), C.load().coins], [[['full']], 10]); await tick(); W.st.full = 0; C.addReward({ coins: 1 }); await tick(); W.st.full = 10; C.addReward({ coins: 1 }); is('저장 실패: 다시 저장된 뒤 또 실패하면 다시 알림', [W.notes(), JSON.parse(W.m.get('hd_career_v2')).coins, C.load().coins], [[['full'], ['full']], 11, 12]); }
   { const W = boot({}, { dead: true }), C = W.BB.Career; C.addReward({ coins: 5 }); await tick(); C.addReward({ coins: 5 }); is('저장소를 아예 못 쓰는 브라우저: 알리고, 이 창에서는 이어짐', [W.notes(), C.load().coins], [[['full']], 10]); }
+  { // 기술 배우기 저장만 실패(커리어는 글자 수가 안 늘어 저장됨): 첫 완료 보상은 한 번만
+    const W = boot({}), C = W.BB.Career, T = W.BB.Train, set = W.st; C.addReward({ coins: 100 }); set.only = 'hd_train_v1'; const L = T.LESSONS[0]; for (let k = 0; k < 3; k++) { const s = W.BB.Sim.createMatch({ seed: 1 }), t = T.begin(L.id, s); t.n = t.L.goal - 1; const o = t.L.count; t.L.count = () => true; s.events = [{ type: 'x' }]; T.update(t, s); t.L.count = o; await tick(); }
+    is('기술 배우기 저장이 실패해도 첫 완료 보상은 한 번만, 이 창에서는 완료로 남음', [C.load().coins, T.load()[L.id], W.notes().map((n) => n[0])], [130, 3, ['full']]); }
   console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);
 })();
 function sort(o) { return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, sort(o[k])])) : o; }
