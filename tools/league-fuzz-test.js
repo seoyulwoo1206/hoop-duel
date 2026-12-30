@@ -55,7 +55,7 @@ async function one(no) {
 }
 if (!isMainThread) (async () => { const { from, to } = workerData, out = { bad: [], games: 0, top: 0, n: 0 }; for (let i = from; i < to; i++) { const q = await one(i); out.n++; if (q.why) out.bad.push(q); else { out.games += q.n; out.top = Math.max(out.top, q.top); } } parentPort.postMessage(out); })();
 else (async () => {
-  const N = +process.argv[2] || 10000, FROM = +process.argv[3] || 0, W = Math.min(4, N), t0 = Date.now(); console.error = () => {};
+  const N = +process.argv[2] || 10000, FROM = +process.argv[3] || 0, W = Math.min(+process.env.JOBS || 4, N), t0 = Date.now(); console.error = () => {};
   const R = await Promise.all(Array.from({ length: W }, (_, w) => new Promise((ok, no) => new Worker(__filename, { stderr: true, workerData: { from: FROM + Math.floor(N * w / W), to: FROM + Math.floor(N * (w + 1) / W) } }).on('message', ok).on('error', no))));
   const bad = R.flatMap((x) => x.bad), kinds = {}; for (const b of bad) { const k = b.why.replace(/\d{4}-\d\d-\d\d|[0-9a-f.]{30,}/g, '').replace(/나온 값.*/, ''); (kinds[k] = kinds[k] || []).push(b); }
   for (const [k, L] of Object.entries(kinds).sort((a, b) => b[1].length - a[1].length)) { console.log(`실패 ${L.length}번 · ${L[0].why} · 번호 ${L.slice(0, 5).map((x) => x.no)}`); console.log(L.sort((a, b) => a.trail.length - b.trail.length)[0].trail.map((x) => '     ' + x).join('\n')); }

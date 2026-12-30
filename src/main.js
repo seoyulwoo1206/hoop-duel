@@ -241,16 +241,19 @@ window.BB = window.BB || {};
     $('lessonList').innerHTML = L.map((l, k) => `<button class="lesson${done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="st">${done[l.id] ? '✓ 완료' : '+' + BB.Train.REWARD + '코인'}</span><b>${k + 1}. ${l.icon} ${esc(l.name)}</b><small>${esc(BB.keyText(l.how))}</small></button>`).join('');
     document.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => trainStart(b.dataset.lesson)));
   }
+  // 설명 상자의 아랫변이 경기장 그림(1280×720)의 어디쯤인가 → 도움말 말풍선을 그 아래에 그린다
+  function hudY() { const a = $('trainHud').getBoundingClientRect(), c = canvas.getBoundingClientRect(); return a.height && c.height ? (a.bottom - c.top) / c.height * 720 : 0; }
+  window.addEventListener('resize', () => { app.trainShown = ''; });
   function trainHud() {
-    const T = app.train; if (!T) return;
+    const T = app.train; if (!T) return; if (app.view && app.trainShown) app.view.hudY = app.hudY;
     const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0) + (app.demo ? 'demo' : '');
     if (key === app.trainShown) return; app.trainShown = key;
     $('thName').textContent = T.L.icon + ' ' + T.L.name;
     $('thHow').textContent = BB.keyText(T.L.how);
-    if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = BB.touch ? '화면을 누르면 다음으로 넘어가요' : 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); return; }
+    if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = BB.touch ? '화면을 누르면 다음으로 넘어가요' : 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); app.hudY = hudY(); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
-    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0);
+    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0); app.hudY = hudY();
   }
   function trainEnd() {
     if (app.screen !== 'match') return;

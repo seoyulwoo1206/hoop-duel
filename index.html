@@ -125,7 +125,7 @@
     .ttabs { display:flex; gap:8px; margin-top:10px; } .ttabs button { flex:1; padding:8px 10px; text-align:left; } .ttabs button b { display:block; font-size:16px; } .ttabs button small { display:block; font-size:11.5px; opacity:0.8; font-weight:400; }
   .ttabs button.on { border-color:var(--gold); background:var(--surf2); }
   .lessons { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; text-align:left; }
-  button.lesson { padding:10px 12px; text-align:left; position:relative; } button.lesson b { font-weight:800; font-size:19px; display:block; }
+  button.lesson { padding:10px 12px; text-align:left; position:relative; } button.lesson b { font-weight:800; font-size:19px; display:block; padding-right:52px; word-break:keep-all; }
   button.lesson small { display:block; font-weight:400; font-size:12.5px; opacity:0.85; margin-top:3px; line-height:1.35; }
   button.lesson .st { position:absolute; right:10px; top:9px; font-size:12px; font-weight:900; color:var(--gold); } button.lesson.done { border-color:#7dff8a; } button.lesson.done .st { color:#7dff8a; }
   #hlNav { position:absolute; inset:0; pointer-events:none; z-index:6; } #hlNav.hidden { display:none; } #hlNav button { pointer-events:auto; }
@@ -382,7 +382,7 @@
   #tBtns [data-btn="SUP"], #tBtns [data-btn="ITEM"] { width:54px; height:54px; font-size:14px; background:linear-gradient(to top, #7a4fd0 var(--p,0%), rgba(38,43,74,0.95) var(--p,0%)); border-color:rgba(255,255,255,0.4); } #tBtns [data-btn="ITEM"] { background:linear-gradient(to top, #2f8a5a var(--p,0%), rgba(38,43,74,0.95) var(--p,0%)); font-size:20px; }
   #tBtns .ready { border-color:var(--gold) !important; box-shadow:none; }
   body.touch #introSkip { position:fixed; left:auto; right:6px; top:8px; width:calc(var(--gut) - 12px); padding:8px 2px; font-size:13px; line-height:1.3; white-space:normal; }
-  body.touch #trainHud { top:19%; padding:4px 14px 5px; width:auto; min-width:0; max-width:92%; } body.touch #trainHud .th-name { display:inline; font-size:15px; margin-right:8px; } body.touch #trainHud .th-how { display:inline; font-size:13px; } body.touch #trainHud .th-prog { font-size:12px; margin:2px 0 0; letter-spacing:0; } body.touch #trainHud .th-msg { font-size:12px; min-height:0; margin:0; }
+  body.touch #trainHud { top:19%; padding:4px 14px 5px; width:max-content; min-width:0; max-width:92%; box-sizing:border-box; } body.touch #trainHud .th-name { display:inline; font-size:15px; margin-right:8px; } body.touch #trainHud .th-how { display:inline; font-size:13px; } body.touch #trainHud .th-prog { font-size:12px; margin:2px 0 0; letter-spacing:0; } body.touch #trainHud .th-msg { font-size:12px; min-height:0; margin:0; }
   @media (max-height:360px) { #tBtns { gap:5px; } #tBtns [data-btn="UP"] { width:80px; height:80px; } #tBtns button { width:62px; height:62px; } #tBtns [data-btn="SUP"], #tBtns [data-btn="ITEM"] { width:52px; height:52px; } }
   /* 전체 화면이 아닌 휴대폰(주소창이 자리를 차지해 높이 220~270): 양옆이 넓게 남으므로 단추를 두 줄로, 위 단추는 가로로 */
   @media (max-height:270px) {
@@ -407,6 +407,10 @@
     body.touch .big { font-size:36px; margin:0; } body.touch .cbody button.big { font-size:16px; padding:10px 6px; } body.touch .mapside { max-height:calc((100vh - 10px) / 0.8 - 112px); max-height:calc((100dvh - 10px) / 0.8 - 112px); } body.touch #resultScore { font-size:30px; } body.touch #result .card { padding:6px 14px 8px; } body.touch #result button { padding:8px 12px; font-size:14px; } body.touch #resultBtns { position:sticky; bottom:-8px; margin-top:8px !important; padding:6px 0 8px; background:rgb(18,20,38); }
     body.touch .lessons { grid-template-columns:repeat(2,1fr); }
   }
+  /* 좁은 화면: 지도의 보통·하드 단추가 장 이름을 가리던 것(아이폰 SE 첫 세대, 아이패드 세로), 랭크 티어 설명이 몇 글자씩 세로로 서던 것 */
+  @media (max-width:640px) and (max-height:500px) { body.touch .mapwrap { grid-template-columns:1fr 250px; } body.touch .hmode { right:266px; top:auto; bottom:10px; } body.touch .hmode .tab { padding:4px 8px; font-size:12px; } }
+  @media (max-width:900px) and (min-height:501px) { body.touch .hmode { top:auto; bottom:10px; } }
+  @media (max-width:900px) { body.touch .ladder .lrow { grid-template-columns:30px 1fr auto; } body.touch .ladder .lrow > .dim { grid-column:2 / 4; grid-row:2; } }
 </style>
 </head>
 <body>

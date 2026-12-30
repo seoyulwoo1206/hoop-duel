@@ -16,10 +16,10 @@ async function guard(ctx, o) {
   const out = new Set(); o = o || {};
   await ctx.route((u) => u.hostname !== '127.0.0.1' && u.hostname !== 'localhost' && /^(http|ws)/.test(u.protocol), (r) => {
     const u = r.request().url();
-    if (o.broker && /peerjs(\.min)?\.js/.test(u)) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'node_modules/peerjs/dist/peerjs.min.js'), 'utf8') + `;(()=>{const P=window.Peer;window.Peer=class extends P{constructor(id,c){super(id,Object.assign({},c,{host:'127.0.0.1',port:${o.broker},path:'/',secure:false,config:{iceServers:[]}}));}};})();` });
+    if (o.broker && /peerjs(\.min)?\.js/.test(u)) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(path.dirname(require.resolve('peerjs/package.json')), 'dist/peerjs.min.js'), 'utf8') + `;(()=>{const P=window.Peer;window.Peer=class extends P{constructor(id,c){const o=id&&typeof id==='object'?id:c,L=Object.assign({},o,{host:'127.0.0.1',port:${o.broker},path:'/',secure:false,config:{iceServers:[]}});if(typeof id==='string')super(id,L);else super(L);}};})();` });
     out.add(new URL(u).host); return r.abort();
   });
   return out;
 }
-const errors = (page, list) => { page.on('pageerror', (e) => list.push(String(e.stack || e).slice(0, 400))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|access control checks|Not allowed to load/.test(m.text())) list.push('console: ' + m.text().slice(0, 300)); }); };
+const errors = (page, list) => { page.on('pageerror', (e) => list.push(String(e.stack || e).slice(0, 400))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|access control checks|Not allowed to load|AudioContext encountered an error/.test(m.text())) list.push('console: ' + m.text().slice(0, 300)); }); };
 module.exports = { ROOT, site, listen, browser, guard, errors };

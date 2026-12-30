@@ -1055,7 +1055,7 @@ window.BB = window.BB || {};
     }
 
     // 기술 배우기: 내 선수 머리 위 '지금 누를 키' 말풍선(키캡 크게 + 짧은 설명). now면 초록으로 통통 튐
-    function drawCoach(s, c) {
+    function drawCoach(s, c, low) { // low = 위쪽 설명 상자(#trainHud)의 아랫변. 휴대폰에서는 상자가 커서 그 아래로 내려 그린다
       const p = s.players[0];
       const keys = c.k || [], now = !!c.now;
       const bob = now ? Math.abs(Math.sin(time * 9)) * 6 : 0;
@@ -1064,7 +1064,7 @@ window.BB = window.BB || {};
       const tw = g.measureText(c.t || '').width;
       const keysW = keys.reduce((a, k) => a + kw(k) + 8, 0) - (keys.length ? 8 : 0);
       const w = Math.max(keysW, tw) + 28, hh = (keys.length ? 58 : 0) + (c.t ? 30 : 4);
-      const cx = clamp(sx(p.x), w / 2 + 10, W - w / 2 - 10), top = clamp(sy(p.y) - 262 - hh - bob, 112, H); // 기술 이름 글자(페이크! 등)보다 위
+      const cx = clamp(sx(p.x), w / 2 + 10, W - w / 2 - 10), top = clamp(sy(p.y) - 262 - hh - bob, Math.max(112, (low || 0) + 8), H); // 기술 이름 글자(페이크! 등)보다 위
       // 말풍선
       g.fillStyle = now ? 'rgba(14,40,22,0.92)' : 'rgba(10,10,34,0.86)'; rr(cx - w / 2, top, w, hh, 14); g.fill();
       g.strokeStyle = now ? '#7dff8a' : 'rgba(201,207,245,0.7)'; g.lineWidth = now ? 3 : 2; rr(cx - w / 2, top, w, hh, 14); g.stroke();
@@ -1079,7 +1079,7 @@ window.BB = window.BB || {};
         kx += w2 + 8;
       }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 15px ${FONT_UI}`; g.fillStyle = now ? '#b9ffc2' : '#ffffff';
-      g.fillText(c.t || '', cx, top + hh - 16);
+      g.fillText(c.t || '', cx, top + hh - 16); return top;
     }
     function drawShadowOf(p, idx, view) {
       const x = sx(p.x), h = Math.max(0, p.y), k = 1 - Math.min(0.6, h / 3.5);
@@ -2290,7 +2290,7 @@ window.BB = window.BB || {};
         g.globalAlpha = 1 - fx.magnetT / 0.9; bolt(sx(b.x), sy(b.y), sx(mp.x) + (mp.facing || 1) * 30, sy(mp.y) - 100, '#c08bff', 4); g.globalAlpha = 1;
       }
       drawParticles();
-      if (view.coach) drawCoach(s, view.coach); else drawBlockCue(s, view);
+      if (view.coach) view.coachTop = drawCoach(s, view.coach, view.hudY); else drawBlockCue(s, view);
       // 게이지
       for (let i = 0; i < 2; i++) {
         const p = s.players[i], fr = fx.frozen[i];
@@ -2318,7 +2318,7 @@ window.BB = window.BB || {};
       drawBanners(view.paused ? 0 : dt);
       if (view.replay) drawReplayBars(view.replay);
       if (view.goals && view.goals.length && !view.replay) drawGoals(view.goals);
-      if (view.demo) { if (view.demo.hold) { drawDemoCard(view.demo.hold, s); if (view.coach) drawCoach(s, view.coach); } drawDemoBars(view.demo); }
+      if (view.demo) { if (view.demo.hold) { drawDemoCard(view.demo.hold, s); if (view.coach) drawCoach(s, view.coach, view.hudY); } drawDemoBars(view.demo); }
       // 득점 후 화면 전환(어두워졌다 밝아짐)
       let fade = 0;
       if (s.phase === 'scored' && !(s.clock <= 0 || s.overtime)) fade = clamp((s.phaseT - (C.scoreDelay - 0.3)) / 0.3, 0, 1);

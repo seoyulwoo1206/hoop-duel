@@ -124,7 +124,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | 아래 검사를 모두 돌림(약 1분 반). 하나라도 틀리면 실패로 끝남. `npm test -- league`는 이름에 league가 든 것만 |
+| `npm test` | 아래 검사를 모두 돌림(약 1분 반). 하나라도 틀리면 실패로 끝남. `npm test -- league`는 이름에 league가 든 것만, `JOBS=2 npm test`는 두 개까지만 함께(천천히, 덜 뜨겁게) |
 | `npm run bump` | 배포 전에 캐시 버전 `?v=`를 모두 1 올림. `npm run bump -- 80`은 80으로, `npm run bump -- check`는 확인만 |
 | `npm run build3d` | `src3d/`를 고친 뒤 3D 파일 묶기(처음에는 `npm install`) |
 | `node tools/pack-models.js` | `models_src/`의 GLB를 게임 전용 형식으로 묶기 |
@@ -136,9 +136,11 @@
 | `node tools/stall-test.js` | '연결 기록 복사'의 "기다리느라 멈춤" 값이 맞는지 |
 | `node tools/cup-test.js` | 모임방 대진표 |
 | `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
+| `node tools/browser/online.js 50` | 진짜 브라우저 두 개로 온라인 경기(지연, 끊김, 새로고침, 재대전), 두 화면과 리그 기록이 같은지. 한 판에 1분 15초쯤 |
+| `node tools/browser/shots.js 폴더` | 휴대폰·태블릿 크기의 화면을 찍고 겹침·잘림을 찾음 |
 | `node tools/browser/tabs.js` | 위의 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
 | `node tools/store-test.js` | 멀쩡한 기록은 안 건드리는지, 깨진 기록은 원본을 남기고 알리는지, 저장 실패를 알리는지 |
-| `node tools/broken-test.js` | 무작위로 망가뜨린 저장 3,000개. 진짜 브라우저로 켜 보는 것은 `node tools/browser/broken.js`(약 30분) |
+| `node tools/broken-test.js` | 무작위로 망가뜨린 저장 3,000개. 진짜 브라우저로 켜 보는 것은 `node tools/browser/broken.js 600 0`처럼 나눠서 |
 | `node tools/league-fuzz-test.js` | 리그 서버를 무작위 순서로 1만 번 두드려 하루 한도, 두 번 더하기, 남는 기록을 봄 |
 | `node tools/league-test.js`, `league-local.js` | 주간 리그 서버 규칙 검사, 내 컴퓨터에서 켜는 시험 서버 |
 

@@ -1,7 +1,8 @@
 // 깨진 저장으로 진짜 게임을 켜 본다: 켜기, 저장 알림, 첫 화면·빠른 경기·커리어 탭 9개·온라인·기술 배우기, 커리어 경기 시작까지. 오류나 깨진 글자(NaN 등)가 보이면 실패
-// 실행: node tools/browser/broken.js [개수=3000] [첫 번호=0] [chrome|webkit] [창 수=4]
+// 실행: node tools/browser/broken.js [개수=3000] [첫 번호=0] [chrome|webkit] [창 수=1]
+//  한 번에 0.5초쯤 걸린다. 오래 걸리니 나눠서(예: 600 0, 600 600 …) 돌리고, 30분마다 쉬게 한다
 const K = require('./kit.js'), { make } = require('../broken-saves.js');
-const [N, FROM] = [+process.argv[2] || 3000, +process.argv[3] || 0], KIND = process.argv[4] || 'chrome', W = +process.argv[5] || 4;
+const [N, FROM] = [+process.argv[2] || 3000, +process.argv[3] || 0], KIND = process.argv[4] || 'chrome', W = +process.argv[5] || 1;
 (async () => {
   const S = await K.site(), B = await K.browser(KIND), why = {}; let next = FROM, bad = 0, noted = 0, t0 = Date.now();
   const tour = async (i) => {
@@ -24,6 +25,7 @@ const [N, FROM] = [+process.argv[2] || 3000, +process.argv[3] || 0], KIND = proc
         await p.goto(`http://127.0.0.1:${S.port}/package.json`, { waitUntil: 'commit' }); await p.evaluate((s) => { localStorage.clear(); sessionStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); }, save);
         await p.goto(`http://127.0.0.1:${S.port}/?3d=0${i % 2 ? '&league=65000' : ''}`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.BB && BB.AppApi, null, { timeout: 8000, polling: 5 }); const r = await p.evaluate(tour, i); err.push(...r.seen); if (r.notes) noted++;
       } catch (e) { err.push('멈춤: ' + String(e.message).slice(0, 300)); }
+      if ((i - FROM + 1) % 100 === 0) console.log(`  … ${i - FROM + 1}개째, 오류 ${bad}개, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
       if (err.length) { bad++; const k = err[0].split('\n').slice(0, 2).join(' ').replace(/http:\/\/[^ ]*\/src\//g, '').slice(0, 260); (why[k] = why[k] || []).push(`${i}(${hit})`); }
     }
   }));

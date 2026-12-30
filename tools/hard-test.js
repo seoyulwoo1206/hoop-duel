@@ -67,7 +67,7 @@ if (!isMainThread) {
 } else {
   let bad = rules(); const games = process.argv[2] === undefined ? 14 : +process.argv[2];
   if (!games) process.exit(bad ? 1 : 0);
-  const W = Math.max(1, Math.floor(os.cpus().length / 2)), T = {}; let left = W;
+  const W = Math.max(1, +process.env.JOBS || Math.floor(os.cpus().length / 2)), T = {}; let left = W;
   for (let w = 0; w < W; w++) new Worker(__filename, { workerData: { hard: true, w, W, games } }).on('error', (e) => { console.error(e); process.exit(1); }).on('message', (rows) => {
     for (const [k, ci, r] of rows) { const a = ((T[k] = T[k] || [])[ci] = T[k][ci] || { n: 0, win: 0, big: 0, open: 0 }); a.n++; for (const q in r) a[q] += r[q]; }
     if (--left) return;
