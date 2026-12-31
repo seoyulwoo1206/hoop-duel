@@ -6,6 +6,7 @@
 D="$1"; B="${2:-/g/내 드라이브/후프듀얼_백업}"; S="$(cd "$(dirname "$0")/.." && pwd)"; F="$B/파일"
 hash() { sha256sum < "$1" 2>/dev/null | cut -c1-64; }
 [ -n "$D" ] || { echo "쓰는 법: bash tools/restore.sh <새 폴더> [백업폴더] [목록 이름]"; exit 1; }
+[ -d "$B" ] && B="$(cd "$B" && pwd)" && F="$B/파일" # 상대 경로로 줘도 되게(아래에서 새 폴더로 옮겨 가서 검사함)
 [ -e "$D" ] && { [ ! -d "$D" ] || [ -n "$(ls -A "$D")" ]; } && { echo "NG 비어 있지 않은 폴더입니다: $D"; exit 1; }
 if [ -n "$3" ]; then L="$B/목록/$3"; else L=$(find "$B/목록" -name '목록_*.txt' 2>/dev/null | sort | tail -1); fi
 [ -s "$L" ] || { echo "NG 백업 목록이 없습니다: ${L:-$B/목록}"; exit 1; }

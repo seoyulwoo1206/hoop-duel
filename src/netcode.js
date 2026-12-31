@@ -25,6 +25,8 @@ window.BB = window.BB || {};
       rollbackFrom: Infinity,
       rollbacks: 0, maxRollback: 0, rolled: 0, stalls: 0, ticks: 0, // rolled = 되감아 다시 계산한 프레임 합, ticks = tick을 부른 횟수(멈춘 틱 포함)
       hashesMine: {}, hashesPeer: {}, desync: null, hashedUpTo: -1,
+      shown: [],              // 화면·소리로 이미 내보낸 사건 { k: 종류, f: 프레임, gone: 되감아서 다시 확인하는 중 }
+      later: [],              // 되감다가 찾았지만 상대 입력이 아직 안 온 구간의 사건 { e, f }: 확정되면 내보낸다(아니었던 일의 소리가 나지 않게)
       sendBuf: [], lead: 0,   // lead = 내가 상대보다 실제로 앞선 프레임 수(부드럽게 평균)
     };
     for (let f = 0; f < delay; f++) { S.inp[0][f] = 0; S.inp[1][f] = 0; }
@@ -34,20 +36,29 @@ window.BB = window.BB || {};
       for (let k = Math.min(f, S.remLatest); k >= 0; k--) if (S.inp[rem][k] !== undefined) return S.inp[rem][k];
       return 0;
     }
-    function simOne(f, collect) {
+    // 되감아 다시 계산하면 상대의 사건(스틸·슛·대시 등)이 그때 처음 나타난다. [버그 수정 2026-12-31] 전에는 이것을 버려서 핑이 높으면 상대의 소리와 글자가 절반 가까이 안 나왔다
+    //  → 이미 내보낸 것(최대로 되감는 20틱 안의 같은 사건)과 짝지어 보고, 짝이 없는 새 사건만 한 번 내보낸다
+    function show(e, f, out, again) {
+      const k = [e.type, e.who, e.team, e.pts, e.grade, e.beat].join(); let hit = null;
+      for (const o of S.shown) if (o.gone && o.k === k && Math.abs(o.f - f) <= maxAhead && (!hit || Math.abs(o.f - f) < Math.abs(hit.f - f))) hit = o;
+      if (hit) { hit.gone = false; hit.f = f; } else if (again && f > S.remConfirmed) S.later.push({ e, f }); else { S.shown.push({ k, f, gone: false }); out.push(e); }
+    }
+    function simOne(f, out, again) {
       S.snaps[f] = clone(S.state);
       const r = S.inp[rem][f] !== undefined ? S.inp[rem][f] : lastKnownRemote(f);
       S.used[f] = r;
       const ins = me === 0 ? [S.inp[0][f] | 0, r] : [r, S.inp[1][f] | 0];
       BB.Sim.step(S.state, ins);
-      if (collect) for (const e of S.state.events) collect.push(e);
+      for (const e of S.state.events) show(e, f, out, again);
     }
-    function doRollback() {
+    function doRollback(events) {
       if (S.rollbackFrom === Infinity) return;
       const from = S.rollbackFrom; S.rollbackFrom = Infinity;
       if (!S.snaps[from]) return;
       S.state = clone(S.snaps[from]);
-      for (let f = from; f < S.frame; f++) simOne(f, null);
+      S.shown = S.shown.filter((o) => o.f > S.frame - 90); for (const o of S.shown) if (o.f >= from) o.gone = true;
+      S.later = S.later.filter((x) => x.f < from);
+      for (let f = from; f < S.frame; f++) simOne(f, events, true);
       S.rollbacks++; S.rolled += S.frame - from; S.maxRollback = Math.max(S.maxRollback, S.frame - from);
     }
     function checkHashes() {
@@ -80,7 +91,8 @@ window.BB = window.BB || {};
     function tick(localBits) {
       const events = [];
       S.ticks++;
-      doRollback();
+      doRollback(events);
+      if (S.later.length) { const L = S.later; S.later = []; for (const x of L) if (x.f <= S.remConfirmed) show(x.e, x.f, events); else S.later.push(x); }
       // 내 입력을 delay 프레임 뒤로 예약하고 전송(최근 6프레임을 겹쳐 보내 끊김에 대비)
       const lf = S.frame + delay;
       if (S.inp[me][lf] === undefined) S.inp[me][lf] = localBits | 0;

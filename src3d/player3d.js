@@ -318,7 +318,7 @@ function loadModel(n) { // 경기에 나오는 선수 것만 그때 불러온다
   fetch('assets/models/' + id + '.hdm?v=4').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((ab) => {
     const u = new Uint8Array(ab); if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'HDM2') throw new Error('bad');
     loader.parse(unpack(inflateSync(new Uint8Array(unmix(u.subarray(4), n)))), '', (g) => { BASE[n] = g.scene; }, () => { BASE[n] = null; });
-  }).catch(() => { BASE[n] = null; });
+  }).catch(() => { BASE[n] = null; setTimeout(() => { LOAD[n] = false; }, 15000); }); // 잠깐 끊긴 것일 수 있으니 15초 뒤에는 다시 받아 본다
 }
 // 모델 준비 상태: ok(그릴 수 있음) / wait(받는 중, 안 받았으면 지금 시작) / fail(파일이 없거나 실패)
 function has(look) { return !!LOAD[modelName(look)]; } // 이미 받았거나 받는 중(새로 받기 시작하지 않음)

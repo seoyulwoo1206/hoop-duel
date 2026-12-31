@@ -116,7 +116,11 @@ window.BB = window.BB || {};
     const twice = {}; if (d) for (const r of d.rows) twice[r.n] = (twice[r.n] || 0) + 1; // 별명이 같은 사람은 번호로 구분
     if (d) for (const r of d.rows) h += `<div class="wrow ${r.id === D.id ? 'me' : ''} ${r.r <= 3 ? 'top' : ''}"><span class="wr">${['', '🥇', '🥈', '🥉'][r.r] || r.r}</span><canvas width="64" height="40" data-look="${BB.AppR.CHARS[r.l] ? r.l : 'jun'}" data-team="${r.id === D.id ? 0 : 1}"></canvas><span class="wn"><b>${esc(r.n)}</b>${r.id === D.id ? ' (나)' : twice[r.n] > 1 ? ` <span class="dim">#${esc(r.id.slice(0, 4))}</span>` : ''}<small class="dim">${r.w | 0}승 ${(r.g | 0) - (r.w | 0)}패 · 득실 ${r.gd > 0 ? '+' : ''}${r.gd | 0}</small></span><span class="wp">${r.p | 0}점</span></div>`;
     h += '</div></section></div>';
-    if (el.__h === h && el.firstChild) return; el.__h = h; el.innerHTML = h; BB.Screens.portraits(el);
+    if (el.__h === h && el.firstChild) return;
+    const f = el.__h && !joined() && el.firstChild && el.querySelector('[data-lgname]'), typing = f && (f === document.activeElement || f.value !== f.defaultValue);
+    if (typing) { const t = document.createElement('template'); t.innerHTML = h; el.querySelectorAll('section')[1].replaceWith(t.content.querySelectorAll('section')[1]); } // 별명을 쓰는 중이면 순위표 쪽만 바꾼다(쓰던 글자가 지워졌다)
+    else el.innerHTML = h;
+    el.__h = h; BB.Screens.portraits(el);
   }
   async function click(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;

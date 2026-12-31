@@ -2618,6 +2618,7 @@ window.BB = window.BB || {};
     // 메뉴 카드용 초상화
     function drawPortrait(cv, look, team, kit, face) {
       const stage = cv.dataset.stage === 'story'; // 스토리 장면: 네모난 조명 배경 없이 인물만, 아래쪽은 부드럽게 사라짐
+      const tok = cv.__r3dWait = (cv.__r3dWait || 0) + 1; // 같은 칸에 다른 얼굴을 그리면 앞 얼굴의 '잠시 뒤 다시 그리기'는 그만둔다(이야기에서 두 얼굴이 번갈아 나왔다)
       if (BB.use3d) { // 3D: 사람 모델 얼굴 사진(3D 파일·모델이 아직 준비 안 됐으면 2D로 그리고 잠시 뒤 다시)
         // [사용자 피드백] "캐릭터 화면도 예쁘게, 3D가 적용이 안 됨" → 팀 색 조명 무대 위에 사람 모델 얼굴 사진
         const T3 = kitColors(team, kit), big = Math.max(cv.width, cv.height) > 200;
@@ -2627,7 +2628,6 @@ window.BB = window.BB || {};
         if (ph) {
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height, sz = Math.max(h * 1.5, w * 0.58);
           c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
-          cv.__r3dWait = 0;
           if (stage) {
             const s2 = Math.max(w, h) * 1.12;
             c2.save(); if (team === 1) { c2.translate(w, 0); c2.scale(-1, 1); }
@@ -2651,9 +2651,9 @@ window.BB = window.BB || {};
           const c2 = cv.getContext('2d'), w = cv.width, h = cv.height; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, w, h);
           if (!stage) { const sp = c2.createRadialGradient(w / 2, h, 4, w / 2, h * 0.9, Math.max(w, h) * 0.75); sp.addColorStop(0, hexA(T3.light, 0.6)); sp.addColorStop(0.5, hexA(T3.main, 0.3)); sp.addColorStop(1, hexA(T3.dark, 0)); c2.fillStyle = sp; c2.fillRect(0, 0, w, h); }
           c2.globalAlpha = 0.55; silhouette(c2, w / 2, h * 0.56, h * 0.56, T3); c2.globalAlpha = 1;
-          const tok = cv.__r3dWait = (cv.__r3dWait || 0) + 1; setTimeout(() => { if (cv.isConnected && cv.__r3dWait === tok) drawPortrait(cv, look, team, kit, face); }, 150); return;
+          setTimeout(() => { if (cv.isConnected && cv.__r3dWait === tok) drawPortrait(cv, look, team, kit, face); }, 150); return;
         }
-        if (!cv.__r3dTry || cv.__r3dTry < 150) { cv.__r3dTry = (cv.__r3dTry || 0) + 1; setTimeout(() => { if (cv.isConnected) drawPortrait(cv, look, team, kit, face); }, 400); }
+        if (!cv.__r3dTry || cv.__r3dTry < 150) { cv.__r3dTry = (cv.__r3dTry || 0) + 1; setTimeout(() => { if (cv.isConnected && cv.__r3dWait === tok) drawPortrait(cv, look, team, kit, face); }, 400); }
       }
       const prev = g; g = cv.getContext('2d');
       const w = cv.width, h = cv.height;

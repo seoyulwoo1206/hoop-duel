@@ -32,8 +32,8 @@ window.BB = window.BB || {};
   app.use3d = /[?&]3d=0/.test(location.search) ? false : /[?&]3d=1/.test(location.search) || (store('hd_3d') !== '0' && glOK);
   function load3d() {
     if (BB.R3D || document.getElementById('r3dScript')) return;
-    const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=78';
-    sc.onerror = () => { app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
+    BB.r3dFail = false; const sc = document.createElement('script'); sc.id = 'r3dScript'; sc.src = 'src/player3d.bundle.js?v=78';
+    sc.onerror = () => { sc.remove(); /* 3D 단추를 다시 누르면 새로 받는다 */ app.use3d = false; BB.use3d = false; BB.r3dFail = true; if (app.view) app.view.use3d = false; $('btn3d').classList.add('off'); };
     sc.onload = () => { refreshPortraits(); preload3d(); };
     document.head.appendChild(sc);
   }
@@ -291,7 +291,7 @@ window.BB = window.BB || {};
   function bgSync() {
     const need = document.hidden && app.mode === 'online' && app.screen === 'match' && !!app.net;
     if (need && !bg) { try { bg = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)']))); bg.onmessage = () => { if (document.hidden && app.mode === 'online' && app.screen === 'match' && app.net) step(performance.now()); }; } catch (e) { bg = null; } }
-    else if (!need && bg) { bg.terminate(); bg = null; }
+    else if (!need && bg) { bg.terminate(); bg = null; if (app.screen === 'match') R.reset(); } // 안 보는 동안 쌓인 먼지·불꽃을 한꺼번에 보여 주지 않는다
   }
   document.addEventListener('visibilitychange', () => { BB.Input.clear(); bgSync(); }); setInterval(bgSync, 500);
   function frame(now) { requestAnimationFrame(frame); touchSync(); step(now); }

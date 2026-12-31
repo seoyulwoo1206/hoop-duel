@@ -4,11 +4,19 @@ window.BB = window.BB || {};
   let ctx = null, muted = false;
   function ensure() {
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx && ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } // 'suspended'와 아이폰의 'interrupted'(전화 등)
     return ctx;
   }
+  // 아이폰·사파리는 화면을 누를 때만 소리를 켤 수 있다. 온라인 경기는 상대의 신호로 시작하므로, 그 전에 아무 데나 누를 때 켜 둔다
+  for (const k of ['touchend', 'click', 'keydown']) window.addEventListener(k, ensure, { capture: true, passive: true });
+  // 지금 소리를 낼 수 있나. 꺼져 있는 동안의 소리는 버린다(쌓였다가 켜지는 순간 한꺼번에 나왔다). 막 켜는 중(0.3초)은 봐준다
+  let offAt = 0;
+  function live() {
+    const c = ensure(); if (!c || muted) return null; if (c.state === 'running') { offAt = 0; return c; }
+    if (!offAt) offAt = Date.now(); return Date.now() - offAt < 300 ? c : null;
+  }
   function tone(freq, dur, type, vol, slide) {
-    const c = ensure(); if (!c || muted) return;
+    const c = live(); if (!c) return;
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
@@ -16,7 +24,7 @@ window.BB = window.BB || {};
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
   }
   function noise(dur, vol, hp) {
-    const c = ensure(); if (!c || muted) return;
+    const c = live(); if (!c) return;
     const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -25,7 +33,7 @@ window.BB = window.BB || {};
   }
   // 관중 함성: 대역 필터를 거친 잡음이 부풀었다 잦아듦
   function crowd(dur, vol) {
-    const c = ensure(); if (!c || muted) return;
+    const c = live(); if (!c) return;
     const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;

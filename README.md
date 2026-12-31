@@ -69,7 +69,7 @@
 
 - **주간 순위**: 온라인 대전으로 진짜 사람들과 겨루는 주간 리그입니다(아래 '주간 리그'). 월요일 0시에 마감하고 순위에 따라 커리어 코인·토큰을 줍니다.
 - **성장**: 최고 Lv 50. 능력치를 올리지 않고 고를 수 있는 것(능력 카드 12종, 아이템 8종, 특수기, 선수, 유니폼)을 늘립니다.
-- **저장**: 이 브라우저에만 저장됩니다. '📊 기록' 탭에서 코드나 파일로 내보내 다른 기기에서 불러올 수 있습니다. 불러오면 그 기기의 기록을 덮어쓰지만, 바로 전 기록으로 한 번 되돌릴 수 있습니다.
+- **저장**: 이 브라우저에만 저장됩니다. '📊 기록' 탭에서 코드나 파일로 내보내 다른 기기에서 불러올 수 있습니다. 불러오면 그 기기의 기록을 덮어쓰지만, 불러오기 전 기록이 세 벌까지 남아서 골라 되돌릴 수 있습니다.
 
 ## 상대 AI
 
@@ -142,10 +142,12 @@
 | `node tools/browser/career.js` | 끝난 경기를 나가기로 버리지 않는지, 옛 저장에서도 엔딩이 나오는지, 랭크전에서 지다가 나가면 패배로 남는지, 불러오기 전 기록 되돌리기 |
 | `node tools/rules-test.js` | 들어간 슛이 반드시 득점되는지, 몸이 순간이동하지 않는지, 끊긴 동작이 남지 않는지 |
 | `node tools/lesson-test.js` | 기술 배우기: 배운 대로 해야 성공으로 세는지, 말풍선대로 하면 되는지, 터치 설명 글 |
+| `node tools/net-events-test.js` | 핑이 높거나 흔들려도 상대의 소리·글자가 빠지지 않는지 |
+| `node tools/sound-test.js` | 화면을 누르면 소리가 켜지는지(아이폰), 꺼진 동안의 소리가 쌓이지 않는지 |
 | `node tools/party-test.js` | 모임방 진행: 하던 경기에서 끌려 나오지 않는지, 알림 쪽지 |
 | `node tools/reward-test.js` | 커리어 보상이 화면에 적힌 약속과 같은지 |
 | `node tools/browser/shots.js 폴더` | 휴대폰·태블릿 크기의 화면을 찍고 겹침·잘림을 찾음 |
-| `node tools/browser/tabs.js` | 위의 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
+| `node tools/browser/tabs.js` | `tabs-test.js`가 보는 것을 진짜 Chrome과 WebKit 창으로(처음 한 번 `npm install`, `npx playwright install webkit`) |
 | `node tools/store-test.js` | 멀쩡한 기록은 안 건드리는지, 깨진 기록은 원본을 남기고 알리는지, 저장 실패를 알리는지 |
 | `node tools/broken-test.js` | 무작위로 망가뜨린 저장 3,000개. 진짜 브라우저로 켜 보는 것은 `node tools/browser/broken.js 600 0`처럼 나눠서 |
 | `node tools/league-fuzz-test.js` | 리그 서버를 무작위 순서로 1만 번 두드려 하루 한도, 두 번 더하기, 남는 기록을 봄 |

@@ -1,0 +1,19 @@
+// 온라인에서 핑이 높아도 상대의 소리·글자가 빠지지 않는지: 두 사람의 경기를 지연을 넣어 돌리고, 화면에 내보낸 사건과 실제로 일어난 사건을 견준다. 실행: node tools/net-events-test.js
+const fs = require('fs'), path = require('path'), vm = require('vm'); let bad = 0; const is = (name, ok, more) => { if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${more ? ' · ' + more : ''}`); };
+const ctx = { console, Math, JSON, Object, Array, Infinity, Number }; ctx.window = ctx; vm.createContext(ctx); for (const f of ['config.js', 'sim.js', 'ai.js', 'netcode.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx, { filename: f }); const BB = ctx.BB, KIND = Object.keys(BB.SUPERS), ITEM = Object.keys(BB.ITEMS);
+const WATCH = ['jump', 'shot', 'steal', 'block', 'dash', 'item', 'super', 'score', 'slam', 'fake', 'broke', 'ankle', 'dunk', 'putback'];
+function match(seed, base, jit, delay, spike) {
+  const setup = { seed, supers: [KIND[seed % KIND.length], KIND[(seed * 3 + 1) % KIND.length]], items: [{ k: ITEM[seed % ITEM.length], lv: 3 }, { k: ITEM[(seed + 3) % ITEM.length], lv: 3 }] }, N = [0, 1].map((me) => BB.Netcode.createSession({ me, setup: JSON.parse(JSON.stringify(setup)), delay })), ai = [0, 1].map((i) => BB.AI.createAI(i, ['slasher', 'shooter', 'trickster'][(seed + i) % 3], seed + i, 'hard'));
+  let r = seed * 7919 + 1; const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; }; const q = [], last = [0, 0], shown = [[], []]; let t = 0; const over = (n) => n.state.phase === 'over' && n.S.remConfirmed > n.S.frame - 2;
+  while (t < 3e5 && !(over(N[0]) && over(N[1]))) { t += 1000 / 60; for (let k = 0; k < q.length;) if (q[k][0] <= t) { N[q[k][1]].receive(q[k][2]); q.splice(k, 1); } else k++;
+    for (const i of [0, 1]) { const o = N[i].tick(BB.AI.think(ai[i], N[i].state)); for (const e of o.events) shown[i].push([e.type, e.who, N[i].S.frame]); const slow = spike && Math.floor(t / 4000) % 3 === i ? 300 : 0; for (const m of N[i].drain()) { const at = Math.max(t + base + rnd() * jit + slow, last[i]); last[i] = at; q.push([at, 1 - i, JSON.parse(JSON.stringify(m))]); } } }
+  const end = Math.min(N[0].S.frame, N[1].S.frame), s = BB.Sim.createMatch(JSON.parse(JSON.stringify(setup))), real = []; for (let f = 0; f < end; f++) { BB.Sim.step(s, [N[0].S.inp[0][f] | 0, N[0].S.inp[1][f] | 0]); for (const e of s.events) real.push([e.type, e.who, f + 1]); }
+  // 실제 사건마다 40틱 안에 화면에 나온 같은 사건 하나를 짝짓는다. 남은 실제 사건 = 빠진 것, 짝 없이 남은 화면 사건 = 헛것·겹친 것
+  let miss = 0, extra = 0, n = 0, late = 0; for (const L of shown) { const left = L.filter((x) => WATCH.includes(x[0])); for (const e of real) { if (!WATCH.includes(e[0])) continue; n++; let b = -1; left.forEach((x, k) => { if (x[0] === e[0] && x[1] === e[1] && Math.abs(x[2] - e[2]) <= 40 && (b < 0 || Math.abs(x[2] - e[2]) < Math.abs(left[b][2] - e[2]))) b = k; }); if (b < 0) miss++; else { late = Math.max(late, left[b][2] - e[2]); left.splice(b, 1); } } extra += left.length; }
+  return { n, miss, extra, late, same: BB.Sim.hash(N[0].state) === BB.Sim.hash(N[1].state) || N[0].S.frame !== N[1].S.frame, sync: N[0].S.desync == null && N[1].S.desync == null, over: N[0].state.phase === 'over' };
+}
+for (const [name, base, jit, delay, spike] of [['보통(한쪽 40ms)', 40, 10, 4], ['흔들리는 와이파이(40+40ms)', 40, 40, 4], ['먼 곳(100+30ms)', 100, 30, 6], ['가끔 0.3초씩 막힘', 60, 20, 5, true]]) {
+  const T = { n: 0, miss: 0, extra: 0, late: 0 }; let ok = true; for (let k = 1; k <= 5; k++) { const m = match(k * 11, base, jit, delay, spike); for (const x of ['n', 'miss', 'extra']) T[x] += m[x]; T.late = Math.max(T.late, m.late); ok = ok && m.over && m.sync; }
+  is(`${name}: 빠진 소리·글자가 없음`, ok && T.n > 300 && T.miss === 0, `사건 ${T.n}개 중 빠진 것 ${T.miss}개, 가장 늦은 것 ${T.late}틱`); is(`${name}: 헛것이나 두 번 나온 것이 드묾(1% 아래)`, T.extra < T.n * 0.01, `${T.extra}개`);
+}
+console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

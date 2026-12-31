@@ -36,7 +36,7 @@ for (let k = 0; k < 6; k++) {
   // 같은 프레임끼리 비교: 양쪽이 모두 계산한 확정 프레임들의 해시가 전부 같아야 함
   const common = Object.keys(res.a.hashesMine).filter((f) => res.b.hashesMine[f] !== undefined);
   const allSame = common.every((f) => res.a.hashesMine[f] === res.b.hashesMine[f]);
-  n++; const same = allSame && common.length > 0 && res.a.state.score.join() === res.b.state.score.join() && res.a.state.winner === res.b.state.winner;
+  n++; const same = allSame && common.length > 0 && res.a.state.phase === 'over' && res.b.state.phase === 'over' /* 멈춘 채 0:0으로 같은 것은 성공이 아님 */ && res.a.state.score.join() === res.b.state.score.join() && res.a.state.winner === res.b.state.winner;
   if (same && !res.a.desync && !res.b.desync) ok++;
   console.log(`경기${k + 1}: ${res.a.state.score.join(':')} vs ${res.b.state.score.join(':')} | 확정 프레임 해시 ${common.length}개 ${allSame ? '모두 일치' : '불일치'} | 롤백 ${res.a.rollbacks}/${res.b.rollbacks}회(최대 ${Math.max(res.a.maxRollback, res.b.maxRollback)}프레임) 멈춤 ${res.a.stalls}/${res.b.stalls} 틱 | 중간 해시 비교 ${Object.keys(res.a.hashesPeer).length}회 desync=${res.a.desync ?? res.b.desync ?? '없음'} | ${res.secs}s`);
 }
