@@ -48,7 +48,7 @@ window.BB = window.BB || {};
       b.classList.toggle('dot', (b.dataset.ctab === 'mission' && missionDot) || (b.dataset.ctab === 'attend' && !at.claimedToday) || (b.dataset.ctab === 'week' && weekDot));
     });
     const B = $('cbody');
-    const keepScroll = cv.tab === 'map' && $('cmap') ? $('cmap').scrollLeft : null;
+    const keepScroll = cv.tab === 'map' && $('cmap') && $('cmap').offsetParent ? $('cmap').scrollLeft : null /* 숨겨져 있을 때는 늘 0이라 믿지 않는다(경기 뒤 지도가 1장으로 돌아갔다) */;
     B.innerHTML = '';
     if (d.migrated && !d.seenV2) {
       B.insertAdjacentHTML('beforeend', `<div class="newseason">🎉 <b>커리어가 새로 바뀌었어요!</b> 도장깨기 지도·별·랭크 리그·데일리 미션·출석·아이템이 생겼어요. 모은 선수·특수기·카드·유니폼은 그대로, 레벨은 새 기준으로 다시 계산했고 깨 둔 리그만큼 지도가 열려 있어요. 환영 토큰 10개를 드렸어요. <button class="mini" id="btnSeen">확인</button></div>`);
@@ -286,6 +286,7 @@ window.BB = window.BB || {};
   }
 
   // ── 상점(아이템: 토큰 / 소모품: 코인) ──────────────────
+  let paidAt = 0; const paid = (ok) => { if (ok) paidAt = Date.now(); return ok; }; // 구매를 두 번 누르면 그 자리에 생긴 강화까지 눌리지 않게
   function renderShop(B, d) {
     const CR = BB.Career;
     let h = `<div class="msec"><h3>🎒 아이템 <span class="dim">토큰 🎟으로 사고 강화 · 경기 중 C 키 · 레벨이 오르면 충전만 빨라져요(효과는 같음) · 지고 있으면 더 빨리 참</span></h3><div class="igrid">`;
@@ -303,8 +304,8 @@ window.BB = window.BB || {};
     }
     h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
     B.innerHTML = h;
-    B.querySelectorAll('[data-ibuy]').forEach((b) => b.addEventListener('click', () => say(CR.buyItem(b.dataset.ibuy) ? `${BB.ITEMS[b.dataset.ibuy].name} 획득! 장착하면 경기에서 C로 써요` : '토큰이 부족해요(데일리 미션·출석·미션·별 3개로 모아요)')));
-    B.querySelectorAll('[data-iup]').forEach((b) => b.addEventListener('click', () => say(CR.upgradeItem(b.dataset.iup) ? '강화 완료! 충전이 빨라졌어요' : '토큰이 부족해요')));
+    B.querySelectorAll('[data-ibuy]').forEach((b) => b.addEventListener('click', () => say(paid(CR.buyItem(b.dataset.ibuy)) ? `${BB.ITEMS[b.dataset.ibuy].name} 획득! 장착하면 경기에서 C로 써요` : '토큰이 부족해요(데일리 미션·출석·미션·별 3개로 모아요)')));
+    B.querySelectorAll('[data-iup]').forEach((b) => b.addEventListener('click', () => { if (Date.now() - paidAt < 500) return; say(paid(CR.upgradeItem(b.dataset.iup)) ? '강화 완료! 충전이 빨라졌어요' : '토큰이 부족해요'); }));
     B.querySelectorAll('[data-ieq]').forEach((b) => b.addEventListener('click', () => { CR.setItem(b.dataset.ieq); rerender(); }));
     B.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => say(CR.buyCons(b.dataset.cbuy) ? `${CR.CONSUMABLES[b.dataset.cbuy].name}을(를) 샀어요` : '코인이 부족해요')));
   }
@@ -355,7 +356,7 @@ window.BB = window.BB || {};
         <div id="bkMsg"></div>${undoHTML()}</div>
       <div class="row" style="margin-top:12px"><button class="mini" id="btnCReset">커리어 처음부터</button></div>`;
     backupUI(d);
-    $('btnCReset').addEventListener('click', () => { if (confirm('커리어를 처음부터 다시 시작할까요? 레벨·코인·토큰·해금·별·랭크가 모두 지워져요.')) { BB.Career.reset(); cv.sel = null; cv.scroll = null; rerender(); } });
+    $('btnCReset').addEventListener('click', () => { if (confirm('커리어를 처음부터 다시 시작할까요? 레벨·코인·토큰·해금·별·랭크가 모두 지워져요.')) { BB.Career.reset(); cv.sel = null; cv.scroll = null; cv.hard = false; rerender(); } });
   }
 
   // 내보내기·불러오기(backup.js). 불러오기는 두 기록을 나란히 보여 주고, 덮어쓴다는 것을 알린 다음에만 한다
@@ -373,7 +374,7 @@ window.BB = window.BB || {};
         msg(`<b>⚠️ 지금 기록을 덮어써요</b><div class="bkcmp"><div><small>지금 기록 (사라져요)</small>${line(K.brief(BB.Career.load()))}</div><div><small>불러올 기록${x.at ? ' · ' + esc(x.at) + '에 내보냄' : ''}</small>${line(K.brief(x.career))}</div></div>
           <div class="row"><button class="mini primary" id="bkGo">덮어쓰고 불러오기</button><button class="mini" id="bkNo">그만두기</button></div>`);
         $('bkNo').addEventListener('click', () => msg(''));
-        $('bkGo').addEventListener('click', () => { try { K.apply(x); } catch (e) { msg('저장하지 못했어요. 지금 기록은 그대로예요', true); return; } cv.sel = null; cv.scroll = null; rerender(); $('bkMsg').innerHTML = '<div class="bkmsg">불러왔어요! 잘못 불러왔다면 아래 \'불러오기 전 기록\'에서 되돌리세요</div>'; });
+        $('bkGo').addEventListener('click', () => { try { K.apply(x); } catch (e) { msg('저장하지 못했어요. 지금 기록은 그대로예요', true); return; } cv.sel = null; cv.scroll = null; cv.hard = false; rerender(); $('bkMsg').innerHTML = '<div class="bkmsg">불러왔어요! 잘못 불러왔다면 아래 \'불러오기 전 기록\'에서 되돌리세요</div>'; });
       } catch (e) { msg(esc(e.message), true); }
     }
     $('bkCopy').addEventListener('click', async () => {
@@ -387,7 +388,7 @@ window.BB = window.BB || {};
     $('bkOpen').addEventListener('click', () => { $('bkIn').classList.toggle('hidden'); msg(''); });
     $('bkRead').addEventListener('click', () => check($('bkText').value));
     $('bkFile').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 200000) { msg('너무 큰 파일이에요. 후프 듀얼에서 저장한 파일이 맞는지 확인해 주세요', true); return; } check(await f.text()); e.target.value = ''; });
-    document.querySelectorAll('[data-undo]').forEach((b) => b.addEventListener('click', () => { if (!confirm('이 기록으로 되돌릴까요? 지금 기록은 사라져요.')) return; if (K.undo(+b.dataset.undo)) { cv.sel = null; cv.scroll = null; rerender(); } else msg('되돌리지 못했어요. 지금 기록은 그대로예요', true); }));
+    document.querySelectorAll('[data-undo]').forEach((b) => b.addEventListener('click', () => { if (!confirm('이 기록으로 되돌릴까요? 지금 기록은 사라져요.')) return; if (K.undo(+b.dataset.undo)) { cv.sel = null; cv.scroll = null; cv.hard = false; rerender(); } else msg('되돌리지 못했어요. 지금 기록은 그대로예요', true); }));
   }
 
   // ── 커리어 경기 결과 ──────────────────────────────

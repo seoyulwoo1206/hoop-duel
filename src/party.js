@@ -23,6 +23,7 @@ window.BB = window.BB || {};
   }
   function drawNotes() {
     const t = Date.now(), busy = BUSY.includes(app.screen);
+    for (const n of notes) if (n.kind === 'invite' && t - n.at >= n.ttl && !(F.room && F.room.id === n.rid)) F.refuse(n.code, n.rid); // 1분 동안 답이 없으면 거절로 알린다(신청한 사람이 끝없이 기다리지 않게)
     notes = notes.filter((n) => t - n.at < n.ttl && !(n.kind === 'req' && !F.inbox.some((q) => q.c === n.code)));
     const seeing = app.screen === 'online' && !$('otFr').classList.contains('hidden');
     put($('frNotes'), notes.filter((n) => (!busy || n.kind === 'next') && !(seeing && n.kind === 'req')) // 친구 목록을 보고 있으면 요청은 목록에 있으니 쪽지는 숨김
@@ -86,14 +87,16 @@ window.BB = window.BB || {};
 
   const nameOf = (r, c) => { const m = r.members.find((x) => x.c === c) || (r.names && r.names[c]); return m ? m.n : '?'; };
   const faceOf = (r, c) => { const m = r.members.find((x) => x.c === c) || (r.names && r.names[c]); return m ? m.l : 'jun'; };
+  // 접속이 안 됐을 때의 까닭(다른 창에서 접속 중이면 이 창으로 옮기는 단추)
+  const netBar = () => (F.net === 'on' ? '' : `<div class="netstatus ${F.net === 'wait' ? 'wait' : 'err'}">${esc(F.netText || '접속하지 않음')}${F.net === 'tab' ? ' <button class="mini" data-f="take">이 창에서 접속</button>' : ''}</div>`);
   function renderRoom() {
     const r = F.room, el = $('rmBody');
     if (!r) {
-      if (F.joining) { put(el, '<div class="netstatus wait">모임방에 들어가는 중…</div><div class="row"><button data-f="leave">그만두기</button></div>'); return; }
+      if (F.joining) { put(el, netBar() + '<div class="netstatus wait">모임방에 들어가는 중…</div><div class="row"><button data-f="leave">그만두기</button></div>'); return; }
       put(el, `<div class="rmintro"><b>친구를 최대 8명까지 모아서 겨뤄요</b><div>🏆 <b>토너먼트</b> 지면 탈락, 끝까지 이기면 우승</div><div>📋 <b>풀리그</b> 모두 한 번씩 붙어서 순위 정하기</div><div>⚔️ <b>친선전</b> 둘이서 몇 판 몇 선승</div><div class="dim small">쉬는 사람은 다른 친구의 경기를 관전할 수 있어요</div></div><div class="row"><button class="primary" data-f="new">모임방 만들기</button></div>`); return;
     }
     const host = F.isHost(), me = F.code, gone = !host && !F.linked(r.host);
-    let h = gone ? '<div class="netstatus err">방장과 연결이 끊겼어요. 돌아오기를 기다리는 중…</div>' : '';
+    let h = netBar() + (gone ? '<div class="netstatus err">방장과 연결이 끊겼어요. 돌아오기를 기다리는 중…</div>' : '');
     if (r.phase === 'room') {
       const md = r.members.length < 3 ? 'duel' : r.mode === 'duel' ? 'cup' : r.mode;
       h += `<div class="flabel">참가자 ${r.members.length}/${Cup.MAX}</div><div class="rmem">${r.members.map((m) => `<div class="mchip ${m.on ? '' : 'off'}">${face(m.l)}<b>${m.c === r.host ? '👑 ' : ''}${esc(m.n)}</b>${m.on ? '' : '<small>연결 끊김</small>'}${host && m.c !== me ? `<button class="mini x" data-f="kick" data-c="${m.c}" title="내보내기">✕</button>` : ''}</div>`).join('')}</div>`;
@@ -115,7 +118,7 @@ window.BB = window.BB || {};
         const opp = my.a === me ? my.b : my.a, k = keyOf(r, my), left = auto && auto.key === k ? Math.max(0, Math.ceil((auto.at - Date.now()) / 1000)) : 0, there = F.linked(opp);
         h += `<div class="mymatch"><b>${Cup.roundName(C, my.r)} · 상대 ${esc(nameOf(r, opp))}</b><span>${my.a === me ? my.wa : my.wb} : ${my.a === me ? my.wb : my.wa}</span>` +
           (F.owes(my.id) ? '<div class="dim">결과를 방장에게 보내는 중…</div>' : inMe === k ? `<div class="dim">${there ? '상대가 입장하기를 기다리는 중…' : '상대와 연결하는 중…'}</div>` : `<button class="primary" data-f="enter">입장${left ? ` (${left}초 뒤 자동)` : ''}</button>`) + '</div>';
-      } else h += `<div class="netstatus">${C.out.includes(me) || (C.mode === 'cup' && C.ms.some((m) => m.s === 'done' && !m.bye && (m.a === me || m.b === me) && m.w !== me)) ? '내 경기는 끝났어요. 다른 경기를 관전해 보세요!' : C.ps.includes(me) ? '다음 상대를 기다리는 중이에요. 그동안 관전할 수 있어요!' : '이번 대회는 구경 중이에요'}</div>`;
+      } else h += `<div class="netstatus">${C.out.includes(me) || (C.mode === 'league' && C.ps.includes(me) && !C.ms.some((m) => m.s !== 'done' && (m.a === me || m.b === me))) || (C.mode === 'cup' && C.ms.some((m) => m.s === 'done' && !m.bye && (m.a === me || m.b === me) && m.w !== me)) ? '내 경기는 끝났어요. 다른 경기를 관전해 보세요!' : C.ps.includes(me) ? '다음 상대를 기다리는 중이에요. 그동안 관전할 수 있어요!' : '이번 대회는 구경 중이에요'}</div>`;
       h += C.mode === 'league' ? leagueHTML(r, C) : bracketHTML(r, C);
       h += `<div class="row rmbtn">${r.phase === 'done' && host ? '<button class="primary" data-f="again">한 번 더</button>' : ''}<button data-f="leave">${host ? '방 닫기' : '나가기'}</button></div>${r.phase === 'done' && !host ? '<div class="dim small">방장이 한 번 더 시작할 수 있어요</div>' : ''}`;
     }

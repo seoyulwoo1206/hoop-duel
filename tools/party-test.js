@@ -27,6 +27,10 @@ function semi() {
 { const x = semi(); x.over(); x.said(); x.app.screen = 'result'; x.other(); x.gone(); x.wait(2); x.Cup.drop(x.r.cup, x.Cup.matchOf(x.r.cup, ME).a === ME ? x.Cup.matchOf(x.r.cup, ME).b : x.Cup.matchOf(x.r.cup, ME).a); x.cb.room(x.r); x.wait(60); is('결과 화면에서 상대에 이어 다음 상대까지 빠지면 모임방으로 돌아감', x.app.screen, 'online'); }
 { const x = semi(); x.over(); x.F.room = null; x.cb.room(null, '방장이 방을 닫았어요'); x.over(); is('판이 끝난 직후 방이 닫혀도 "이 판까지만"과 단추가 맞음', [x.app.online.ser.done, x.app.online.ser.cut], [true, '방장이 방을 닫았어요']); x.app.screen = 'result'; x.log.length = 0; x.wait(25); is('방이 닫힌 뒤 다음 판을 저절로 누르지 않음', x.log.includes('다음 판'), false); }
 { const x = semi(); x.over(); x.said(); x.app.screen = 'result'; x.other(); x.wait(25); is('아무 일도 없으면 전처럼 20초 뒤 다음 판을 누름', [x.app.online.ser.done, x.log.includes('다음 판')], [false, true]); }
+{ // 풀리그에서 내 경기를 모두 끝낸 사람에게 '다음 상대를 기다리는 중'이라고 하지 않음
+  const x = boot(), cup = x.Cup.make('league', ['AAAA2222', 'CCCC2222', ME], 1), r = { id: 'R', host: 'AAAA2222', mode: 'league', need: 1, phase: 'play', members: ['AAAA2222', ME, 'CCCC2222'].map(mem), asked: [], cup, no: 1 }; for (let k = 0; k < 9; k++) { const m = x.Cup.matchOf(cup, ME) || (cup.ms.some((q) => q.s !== 'done' && (q.a === ME || q.b === ME)) ? x.Cup.live(cup)[0] : null); if (!m) break; x.Cup.report(cup, m.id, 0, 0, [5, 1]); }
+  x.app.screen = 'online'; x.F.pretty = (c) => c; x.F.net = 'on'; x.F.room = r; x.P.setTab('room'); x.cb.room(r); const t = x.els.rmBody.innerHTML; is('풀리그: 내 경기가 모두 끝났으면 그렇다고 알려 줌', [cup.ms.some((q) => q.s !== 'done'), /내 경기는 끝났어요/.test(t)], [true, true]);
+}
 { // 알림 쪽지: 친구 기능을 안 켠 사람(기본)에게도 사라져야 함
   const x = boot(); x.F.on = false; x.app.screen = 'career'; const shown = () => /패배로 기록/.test(x.els.frNotes.innerHTML); x.P.toast({ kind: 'info', once: 'rq', text: '랭크전 패배로 기록했어요' }); const a = shown(); x.app.screen = 'match'; x.wait(1); const b = shown(); x.app.screen = 'career'; x.wait(1); const c = shown(); x.wait(6); is('쪽지: 보임, 경기 중에는 숨김, 끝나면 다시 보임, 5초 뒤 사라짐', [a, b, c, shown()], [true, false, true, false]); }
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

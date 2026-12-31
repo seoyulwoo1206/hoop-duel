@@ -28,7 +28,7 @@ window.BB = window.BB || {};
   })());
 
   const cb = { change() {}, toast() {}, room() {}, me() { return { n: '친구', l: 'jun', s: 'menu' }; }, tunnel() {}, msg() {}, bye() {} };
-  const links = {}, tunnels = {}, inbox = [], nope = {};
+  const links = {}, tunnels = {}, inbox = [], nope = {}, crossed = {}; // crossed = 서로 동시에 신청했을 때 상대가 먼저 보낸 열쇠
   let peer = null, net = 'off', netText = '', reTry = 0, tick = null, bc = null, myS = '', room = null, want = null;
   const fr = (c) => D.friends.find((f) => f.c === c) || null;
   const change = () => cb.change();
@@ -54,7 +54,7 @@ window.BB = window.BB || {};
     try { await BB.Online.loadLib(); } catch (e) { setNet('err', e.message); again(); return; }
     if (peer || !D.on) return;
     const p = peer = new window.Peer(PRE + D.code, { debug: 0, token: D.tok, config: BB.Online.ICE });
-    p.on('open', () => { if (p !== peer) return; reTry = 0; p.was = true; setNet('on'); for (const f of D.friends) connect(f.c); for (const o of D.out) connect(o.c); restoreRoom(); upkeep(); });
+    p.on('open', () => { if (p !== peer) return; reTry = 0; p.was = true; if (want) want.t = now(); /* 다른 창에 있던 접속을 가져온 것이면 기다린 시간을 새로 잰다 */ setNet('on'); for (const f of D.friends) connect(f.c); for (const o of D.out) connect(o.c); restoreRoom(); upkeep(); });
     p.on('connection', (c) => { if (p === peer && String(c.peer).startsWith(PRE)) { const k = c.peer.slice(PRE.length); hit(link(k)); onMeta(k, c.metadata); wire(c, k, false); } });
     p.on('disconnected', () => { if (p !== peer) return; if (net === 'on') setNet('wait', '다시 접속하는 중…'); setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* 다음에 다시 */ } }, Math.min(20000, 1500 * 1.6 ** Math.min(6, reTry++)) + Math.random() * 1000); });
     p.on('error', (e) => {
@@ -98,7 +98,7 @@ window.BB = window.BB || {};
   // 쪽지에 적혀 온 친구 요청·수락·거절
   function onMeta(c, m) {
     if (!m || typeof m !== 'object') return; const L = link(c); if (!L.hi) { L.n = clean(m.n) || L.n || '친구'; L.l = String(m.l || 'jun').slice(0, 12); }
-    if (m.fq) gotReq(L, m.fq); if (m.fk) gotOk(L, m.fk); if (m.fn) gotNo(L, m.fn);
+    if (m.fq) gotReq(L, m.fq); if (m.fk) gotOk(L, m.fk); if (m.fn) gotNo(L, m.fn); if (m.fc) gotCancel(L, m.fc);
   }
   // 연결돼 있으면 바로, 아니면 쪽지로 보냄
   function tell(c, t, k) { if (linked(c) && send(c, { t, k })) return; const L = link(c); L.say = { [t]: k }; L.conns = L.conns.filter((x) => x.open); connect(c, 1); }
@@ -143,7 +143,7 @@ window.BB = window.BB || {};
       // 방장만 끊긴 줄 알았던 경우: 참가자는 다시 들어오기(pj)를 안 보내므로, 같은 방에 있다고 적혀 왔으면 다시 접속 중으로 본다(전에는 멀쩡히 이어진 사람을 60초 뒤 기권 처리했다)
       { const q = isHost() && room.id === m.id ? mem(c) : null; if (q && !q.on) { q.on = true; q.off = 0; push(); } }
       const f = fr(c); if (f) send(c, { t: 'au', h: await sha(f.k + String(m.r) + D.code) });
-      const o = D.out.find((q) => q.c === c); if (o && !f) send(c, { t: 'fq', k: o.k });
+      const o = D.out.find((q) => q.c === c); if (o) send(c, { t: 'fq', k: o.k }); // 내 목록에 있어도 상대가 나를 지웠으면 다시 신청할 수 있다
       if (first) { roomHi(c); change(); }
       return;
     }
@@ -155,24 +155,31 @@ window.BB = window.BB || {};
     if (m.t === 'fq') { gotReq(L, m.k); return; }
     if (m.t === 'fk') { gotOk(L, m.k); return; }
     if (m.t === 'fn') { gotNo(L, m.k); return; }
+    if (m.t === 'fc') { gotCancel(L, m.k); return; }
     if (m.t === 'fd') { if (L.ok) { D.friends = D.friends.filter((f) => f.c !== c); L.ok = false; save(); change(); } return; }
     // 대전 신청(초대): 진짜 친구가 보낸 것만
     if (m.t === 'iv') { if (L.ok && typeof m.id === 'string') cb.toast({ kind: 'invite', code: c, rid: m.id.slice(0, 12), once: 'iv' + c, ttl: 60000, text: m.auto ? `${L.n} 님이 대전을 신청했어요 (${BB.Cup.needText(m.need | 0)})` : `${L.n} 님이 모임방에 초대했어요` }); return; }
-    if (m.t === 'in') { if (room && room.id === m.id) { cb.toast({ kind: 'info', text: `${L.n} 님은 지금 못 한대요` }); if (isHost() && room.asked) { room.asked = room.asked.filter((q) => q !== c); push(); } } return; }
+    if (m.t === 'in') { if (room && room.id === m.id) { cb.toast({ kind: 'info', text: `${L.n} 님은 지금 못 한대요` }); if (isHost() && room.auto && room.members.length < 2) endRoom(''); else if (isHost() && room.asked) { room.asked = room.asked.filter((q) => q !== c); push(); } } return; } // 1:1 신청이 거절되면 기다리는 방을 닫는다
     if (m.t === 'x') { const T = tunnels[c + '|' + m.i]; if (T) T.take(m.m); return; }
     if (roomMsg(L, m)) return;
     cb.msg(c, m);
   }
 
+  // 상대도 같은 열쇠를 갖고 있다 = 진짜 친구
+  function proved(L, k) { const f = fr(L.c); if (!f || f.k !== k) return false; if (linked(L.c) && !L.ok) { L.ok = true; change(); } return true; }
   function gotReq(L, key) {
     const c = L.c, k = String(key || '').slice(0, 40); if (k.length < 12 || nope[c] === k) return;
-    const f = fr(c); if (f && f.k === k) { tell(c, 'fk', k); return; }
+    const f = fr(c); if (proved(L, k)) { tell(c, 'fk', k); return; }
+    if (f && crossed[c] === k) { tell(c, 'fq', f.k); return; }
     const o = D.out.find((q) => q.c === c);
-    if (o) { addFriend(c, D.code < c ? o.k : k); return; } // 서로 동시에 신청 → 바로 친구(열쇠는 코드가 앞선 쪽 것)
+    // 서로 신청 → 바로 친구(열쇠는 코드가 앞선 쪽 것). 상대가 꺼져 있던 동안 신청한 것이면 상대는 내 열쇠를 아직 모르므로 보내 준다
+    //  [버그 수정 2026-12-31] 안 보내 줘서 한쪽만 친구가 되거나, 친구인데 늘 접속 안 함으로 보였다
+    if (o) { const mine = D.code < c; addFriend(c, mine ? o.k : k); if (mine && fr(c)) { crossed[c] = k; tell(c, 'fq', o.k); } return; }
     const old = inbox.find((q) => q.c === c); if (old) { old.k = k; return; } if (inbox.length >= 10) return;
     inbox.push({ c, k, n: L.n, l: L.l }); cb.toast({ kind: 'req', code: c, text: `${L.n} 님이 친구 요청을 보냈어요`, once: 'req' + c }); change();
   }
-  function gotOk(L, k) { const o = D.out.find((q) => q.c === L.c); if (o && o.k === k) addFriend(L.c, o.k); }
+  function gotOk(L, k) { const o = D.out.find((q) => q.c === L.c); if (o && o.k === k) addFriend(L.c, o.k); else if (!proved(L, k) && !o && !fr(L.c)) send(L.c, { t: 'fd' }); } // 이미 취소한 요청을 상대가 수락함: 아니라고 알려 준다
+  function gotCancel(L, k) { const i = inbox.findIndex((q) => q.c === L.c && q.k === k); if (i >= 0) { inbox.splice(i, 1); change(); } }
   function gotNo(L, k) { const o = D.out.find((q) => q.c === L.c); if (!o || (k && k !== o.k)) return; D.out = D.out.filter((q) => q !== o); save(); cb.toast({ kind: 'info', text: `${L.n || pretty(L.c)} 님이 친구 요청을 거절했어요` }); change(); }
 
   // ── 친구 추가·삭제 ────────────────────────────────
@@ -184,7 +191,7 @@ window.BB = window.BB || {};
   }
   function request(text) {
     const c = norm(text); if (c.length !== 8) return '친구 코드 8자리를 입력하세요'; if (c === D.code) return '내 코드예요. 친구의 코드를 입력하세요';
-    if (fr(c)) return '이미 친구예요'; delete nope[c];
+    if (fr(c) && (online(c) || !linked(c))) return '이미 친구예요'; delete nope[c]; // 이어져 있는데 상대가 나를 친구로 모르면(나를 지웠음) 다시 신청할 수 있다
     const i = inbox.find((q) => q.c === c); if (i) { accept(c); return ''; }
     if (!D.out.some((q) => q.c === c)) { if (D.out.length >= 20) return '기다리는 요청이 너무 많아요. 몇 개를 취소해 주세요'; D.out.push({ c, k: rand(20), t: now(), fresh: true }); save(); }
     const o = D.out.find((q) => q.c === c); if (linked(c)) send(c, { t: 'fq', k: o.k }); else { link(c).tryT = 0; connect(c); }
@@ -192,7 +199,7 @@ window.BB = window.BB || {};
   }
   function accept(c) { const q = inbox.find((x) => x.c === c); if (!q) return; addFriend(c, q.k); if (fr(c)) tell(c, 'fk', q.k); }
   function decline(c) { const i = inbox.findIndex((x) => x.c === c); if (i < 0) return; const k = inbox[i].k; inbox.splice(i, 1); nope[c] = k; tell(c, 'fn', k); change(); }
-  function cancel(c) { D.out = D.out.filter((q) => q.c !== c); save(); change(); }
+  function cancel(c) { const o = D.out.find((q) => q.c === c); D.out = D.out.filter((q) => q !== o); save(); if (o) tell(c, 'fc', o.k); change(); }
   function remove(c) { send(c, { t: 'fd' }); D.friends = D.friends.filter((f) => f.c !== c); const L = links[c]; if (L) L.ok = false; save(); change(); }
 
   // ── 모임방 ────────────────────────────────────────
