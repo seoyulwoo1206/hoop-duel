@@ -364,7 +364,7 @@ window.BB = window.BB || {};
     d.weekly = Object.assign({}, f.weekly, d.weekly);
     for (const k of ['pts', 'games', 'wins']) if (!Number.isFinite(d.weekly[k]) || d.weekly[k] < 0) d.weekly[k] = 0;
     if (d.weekly.last && typeof d.weekly.last !== 'object') d.weekly.last = null;
-    for (const k of Object.keys(d.items)) if (!BB.ITEMS || !BB.ITEMS[k]) delete d.items[k]; else d.items[k] = Math.max(1, Math.min(3, d.items[k] | 0));
+    for (const k of Object.keys(d.items)) if (!BB.ITEMS || !Object.prototype.hasOwnProperty.call(BB.ITEMS, k)) delete d.items[k]; else d.items[k] = Math.max(1, Math.min(3, d.items[k] | 0));
     if (!d.items.shoes) d.items.shoes = 1;
     if (d.item && !d.items[d.item]) d.item = '';
     for (const k of Object.keys(f.cons)) d.cons[k] = Math.max(0, d.cons[k] | 0);
