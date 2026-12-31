@@ -14,7 +14,7 @@ function boot() {
 // 네 명 토너먼트(2선승)의 준결승을 시작한 상태
 function semi() {
   const x = boot(), cup = x.Cup.make('cup', ['AAAA2222', 'CCCC2222', 'DDDD2222', ME], 2), r = { id: 'R', host: 'DDDD2222', mode: 'cup', need: 2, phase: 'play', members: ['AAAA2222', ME, 'CCCC2222', 'DDDD2222'].map(mem), asked: [], cup, no: 1 };
-  x.F.room = r; x.cb.room(r); x.m = x.Cup.matchOf(cup, ME); x.me = x.m.a === ME ? 0 : 1; x.P.enter(); x.cb.msg(x.me ? x.m.a : x.m.b, { t: 'rdy', k: 'R.1.' + x.m.id });
+  x.r = r; x.F.room = r; x.cb.room(r); x.m = x.Cup.matchOf(cup, ME); x.me = x.m.a === ME ? 0 : 1; x.P.enter(); x.cb.msg(x.me ? x.m.a : x.m.b, { t: 'rdy', k: 'R.1.' + x.m.id });
   x.other = () => { const o = x.Cup.live(cup).find((q) => q.id !== x.m.id); x.Cup.report(cup, o.id, 0, 0, [5, 1]); x.Cup.report(cup, o.id, 1, 0, [5, 1]); x.cb.room(r); };
   x.over = () => { x.P.gameOver(x.app.online.ser, { winner: x.me, score: [5, 3] }); }; x.said = () => { x.Cup.report(cup, x.m.id, 0, x.me, [5, 3]); x.cb.room(r); }; x.gone = () => { x.Cup.drop(cup, x.me ? x.m.a : x.m.b); x.cb.room(r); }; x.next = () => { x.app.screen = 'match'; x.app.online.ser.over = false; x.log.length = 0; };
   return x;
@@ -24,6 +24,7 @@ function semi() {
 { const x = semi(); x.gone(); is('상대가 빠졌는데 다음 상대가 아직 없어도 하던 판은 계속함', x.app.screen, 'match'); x.over(); is('그 판으로 끝나고 까닭을 앎(영영 안 올 다음 판을 기다리게 하지 않음)', [x.app.online.ser.done, !!x.app.online.ser.cut], [true, true]); x.app.screen = 'result'; x.log.length = 0; x.wait(60); is('다음 판을 저절로 누르지 않음', x.log.includes('다음 판'), false); }
 { const x = semi(); x.over(); x.gone(); is('판이 끝나고 결과가 나오기 전에 상대가 빠져도 그 판으로 끝남', [x.app.online.ser.done, !!x.app.online.ser.cut], [true, true]); }
 { const x = semi(); x.over(); x.said(); x.app.screen = 'result'; x.gone(); x.log.length = 0; x.wait(60); is('결과 화면에서 상대가 빠지고 다음 상대가 없으면 모임방으로 돌아가고 알려 줌', [x.app.screen, x.log.includes('다음 판')], ['online', false]); }
+{ const x = semi(); x.over(); x.said(); x.app.screen = 'result'; x.other(); x.gone(); x.wait(2); x.Cup.drop(x.r.cup, x.Cup.matchOf(x.r.cup, ME).a === ME ? x.Cup.matchOf(x.r.cup, ME).b : x.Cup.matchOf(x.r.cup, ME).a); x.cb.room(x.r); x.wait(60); is('결과 화면에서 상대에 이어 다음 상대까지 빠지면 모임방으로 돌아감', x.app.screen, 'online'); }
 { const x = semi(); x.over(); x.F.room = null; x.cb.room(null, '방장이 방을 닫았어요'); x.over(); is('판이 끝난 직후 방이 닫혀도 "이 판까지만"과 단추가 맞음', [x.app.online.ser.done, x.app.online.ser.cut], [true, '방장이 방을 닫았어요']); x.app.screen = 'result'; x.log.length = 0; x.wait(25); is('방이 닫힌 뒤 다음 판을 저절로 누르지 않음', x.log.includes('다음 판'), false); }
 { const x = semi(); x.over(); x.said(); x.app.screen = 'result'; x.other(); x.wait(25); is('아무 일도 없으면 전처럼 20초 뒤 다음 판을 누름', [x.app.online.ser.done, x.log.includes('다음 판')], [false, true]); }
 { // 알림 쪽지: 친구 기능을 안 켠 사람(기본)에게도 사라져야 함

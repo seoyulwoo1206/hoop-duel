@@ -169,9 +169,9 @@ window.BB = window.BB || {};
     }
     const x = cur();
     { // 상대가 대회에서 빠짐(기권 처리): 다음 상대가 아직 없어도 이 판이 마지막이다
-      const S = app.online.ser, old = S && !S.done && !S.cut && r.cup && S.no === r.no ? Cup.find(r.cup, S.mid) : null;
+      const S = app.online.ser, old = S && !S.done && r.cup && S.no === r.no ? Cup.find(r.cup, S.mid) : null;
       if (old && old.ff) {
-        if (['match', 'ceremony'].includes(app.screen) && app.mode === 'online') cutSeries(S, x ? '상대가 대회에서 빠져서 다음 상대가 정해졌어요' : '상대가 대회에서 빠졌어요');
+        if (['match', 'ceremony'].includes(app.screen) && app.mode === 'online') { if (!S.cut || S.over) cutSeries(S, x ? '상대가 대회에서 빠져서 다음 상대가 정해졌어요' : '상대가 대회에서 빠졌어요'); }
         else if (x) S.cut = '상대가 대회에서 빠져서 다음 상대가 정해졌어요'; // 결과 화면: 곧 다음 상대에게 넘어간다. 그 전에 둘이 다음 판을 시작했으면 그 판까지만
         else { const busy = ['result', 'replay'].includes(app.screen); A.leaveSeries(); toast({ kind: 'info', text: '상대가 대회에서 빠져서 경기가 끝났어요' }); if (busy) { tab = 'room'; A.go('online'); } }
       }

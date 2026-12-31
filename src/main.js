@@ -227,11 +227,12 @@ window.BB = window.BB || {};
     }
     let cap = D.pass === 1 ? '먼저 한 번 잘 보세요!' : '이번엔 천천히!';
     for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
+    const steal = app.lesson === 'steal'; // 터치에서 X를 '스틸'로 부르는 레슨
     const pk = keyLogView(D.klog, D.f).filter((p) => p.held || p.age < 0.35);
-    app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true } : null;
+    app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true, steal } : null;
     app.view.paused = !!D.hold;
-    if (D.hold) app.view.coach = D.hold.k.length ? { k: D.hold.k, t: D.hold.act || '', now: true, demo: true } : null;
-    app.view.demo = { hold: D.hold ? Object.assign({ no: D.si, of: P.stops.length, left: D.holdT / D.holdMax }, D.hold) : null, pass: D.pass, slow: !!D.slow, caption: D.hold ? D.hold.text : cap, presses: null, steal: app.lesson === 'steal', prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
+    if (D.hold) app.view.coach = D.hold.k.length ? { k: D.hold.k, t: D.hold.act || '', now: true, demo: true, steal } : null;
+    app.view.demo = { hold: D.hold ? Object.assign({ steal, no: D.si, of: P.stops.length, left: D.holdT / D.holdMax }, D.hold) : null, pass: D.pass, slow: !!D.slow, caption: D.hold ? D.hold.text : cap, presses: null, steal, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), CATS = BB.Train.CATS, cat = app.trainCat || 'basic', CT = CATS.find((c) => c.id === cat) || CATS[0];
