@@ -1059,7 +1059,8 @@ window.BB = window.BB || {};
       const p = s.players[0];
       const keys = c.k || [], now = !!c.now;
       const bob = now ? Math.abs(Math.sin(time * 9)) * 6 : 0;
-      const nm = BB.keyName || ((k) => k), kw = (k) => (nm(k).length > 1 ? 74 : 50);
+      const act = s.ball.holder === 1 ? '스틸' : '제자리'; if (BB.touch && c.t) c = Object.assign({}, c, { t: BB.keyText(c.t, act) }); // X는 공이 있으면 제자리 슛, 상대가 들고 있으면 스틸
+      const nm = (k) => (BB.keyName ? BB.keyName(k, act) : k), kw = (k) => (nm(k).length > 1 ? 74 : 50);
       g.font = `bold 15px ${FONT_UI}`;
       const tw = g.measureText(c.t || '').width;
       const keysW = keys.reduce((a, k) => a + kw(k) + 8, 0) - (keys.length ? 8 : 0);
@@ -2418,7 +2419,7 @@ window.BB = window.BB || {};
       if (line) out.push(line); return out;
     }
     function drawDemoCard(h, s) {
-      if (BB.touch) h = Object.assign({}, h, { text: BB.keyText(h.text), why: BB.keyText(h.why) });
+      if (BB.touch) h = Object.assign({}, h, { text: BB.keyText(h.text, s.ball.holder === 1 ? '스틸' : ''), why: BB.keyText(h.why, s.ball.holder === 1 ? '스틸' : '') });
       const p = s.players[h.who === 1 ? 1 : 0], px = sx(p.x), py = sy(p.y) - 85;
       g.save(); // 스포트라이트
       const sp = g.createRadialGradient(px, py, 105, px, py, 210); sp.addColorStop(0, 'rgba(5,3,20,0)'); sp.addColorStop(1, 'rgba(5,3,20,0.55)');
@@ -2439,7 +2440,7 @@ window.BB = window.BB || {};
       g.restore();
     }
     function drawDemoBars(dm) {
-      if (BB.touch) dm = Object.assign({}, dm, { caption: BB.keyText(dm.caption) });
+      if (BB.touch) dm = Object.assign({}, dm, { caption: BB.keyText(dm.caption, dm.steal ? '스틸' : '') });
       g.fillStyle = 'rgba(0,0,0,0.82)'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 70, W, 70);
       g.fillStyle = dm.slow ? '#ffd23f' : '#7dff8a'; g.beginPath(); g.moveTo(16, 7); g.lineTo(30, 15); g.lineTo(16, 23); g.closePath(); g.fill();
       g.font = `800 16px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';

@@ -52,7 +52,7 @@ window.BB = window.BB || {};
       return s.ball.holder === 0 ? { k: ['↑'], t: '꾹 눌러요', now: true } : { k: [], t: T.msg || '…' };
     }
     const near = Math.abs(op.x - me.x) < C.stealRange - 0.05;
-    return near ? { k: ['X'], t: '지금!', now: true } : { k: ['→'], t: '상대 앞으로' };
+    return near ? { k: ['X'], t: '지금!', now: true } : { k: [op.x < me.x ? '←' : '→'], t: '상대 앞으로' };
   }
   BB.Intro = { STEPS, STATS, begin, update, bot, coach };
 })();

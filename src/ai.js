@@ -120,7 +120,7 @@ window.BB = window.BB || {};
     if (p.gapN > 60 && r.gap < 0.85) out.push('수비할 때 바짝 붙음 → 대시로 제치고 골밑으로');
     if (p.poss >= 6 && r.dashRate > 0.5) out.push('대시 돌파가 잦음 → 대시 중엔 손을 안 뻗고 길목에서 기다림');
     const best = (arms, sign) => { let bk = null, bv = -1e9; for (const [k, [n, sum]] of Object.entries(arms)) if (n >= 3 && sign * sum / n > bv) { bv = sign * sum / n; bk = k; } return bk ? [bk, sign * bv, arms[bk][0]] : null; };
-    const bo = best(p.off, 1), bd = best(p.def, -1);
+    const bo = best(p.off, 1), bd = best(p.def, 1); // 수비 점수는 내준 점수를 빼서 쌓으므로 클수록 잘 막은 것
     if (bo) out.push(`당신에게 가장 잘 통한 공격: ${ARM_NAME[bo[0]]} (공격당 ${bo[1].toFixed(2)}점)`);
     if (bd) out.push(`당신을 가장 잘 막은 수비: ${ARM_NAME[bd[0]]} (공격당 ${(-bd[1]).toFixed(2)}점 내줌)`);
     return out;

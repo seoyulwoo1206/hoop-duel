@@ -119,13 +119,13 @@ window.BB = window.BB || {};
     }
     const lv = S.LEVEL_NAME[st.level];
     h += `<div class="sidetitle">${esc(st.title)} <span class="dim">${esc(R.CHARS[st.char].name)}</span></div>
-      <div class="meta">${st.head ? tag(`${st.head}점 뒤진 채 시작`, 'hottag') : ''}${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
+      <div class="meta">${st.head ? tag(`${st.head}점 뒤진 채 시작`, 'hottag') : ''}${tag(S.STYLE_NAME[st.style])}${tag(lv)}${st.perks.slice(0, 3).map((k) => tag(esc(BB.PERKS[k].name))).join('')}${st.item ? itemTag(st.item) : ''}${st.super ? tag('특수기 ' + esc(BB.SUPERS[st.super].name)) : ''}</div>
       <div class="hint">${esc(S.STYLE_HINT[st.style])}</div>
       <div class="starrules">${starsHTML(n, 20)}<div><div class="${n >= 1 ? 'ok' : ''}">★ 이기기</div><div class="${n >= 2 ? 'ok' : ''}">★★ ${CR.STAR_LEAD[1]}점 차 이상으로 이기기</div><div class="${n >= 3 ? 'ok' : ''}">★★★ ${CR.STAR_LEAD[2]}점 차 이상으로 이기기</div></div></div>`;
     if (hd && st.boss && !won) h += `<div class="bossrw">하드 관장 보상: ${rewardText(ch.reward)}${st.ci === CR.CHAPTERS.length - 1 ? ` · 유니폼 '${esc(BB.KITS.blaze.name)}'` : ''}</div>`;
     if (stt === 'needStars') h += `<div class="warn">관장에게 도전하려면 이 지역에서 별 ${CR.BOSS_STARS}개가 필요해요 (지금 ${CR.chapterStars(st.ci)}개). 앞 도장에서 별을 더 모으세요.</div>`;
     else {
-      if (!hd && st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'${d.kits.includes(Rw.kit) ? '(이미 있어서 150코인)' : ''}` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
+      if (!hd && st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'${d.kits.includes(Rw.kit) ? '(이미 있어서 150코인)' : ''}` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'${d.perks.includes(Rw.perk) ? '(이미 있어서 150코인)' : ''}` : ''}</div>`; }
     }
     const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
     const eq = d.equipped.slice(0, CR.slots(d.level));
@@ -194,7 +194,7 @@ window.BB = window.BB || {};
     </section><section class="ladder"><h3>티어 <span class="dim">(처음 도달하면 보상)</span></h3>`;
     CR.TIERS.slice().reverse().forEach((t) => {
       const idx = CR.TIERS.indexOf(t), got = d.rank.reached[idx], cur = idx === RI.tierIdx;
-      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}<br><b style="font-size:11px;color:#aeb6ff">${CR.SEASON[idx].up ? `10판 중 ${CR.SEASON[idx].up / 3}승이면 승급` : '최상위'}${idx ? ` · ${CR.SEASON[idx].stay / 3}승 잔류` : ''}</b></span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' : '')}</span></div>`;
+      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}<br><b style="font-size:11px;color:#aeb6ff">${CR.SEASON[idx].up ? `10판 중 ${CR.SEASON[idx].up / 3}승이면 승급` : '최상위'}${idx ? ` · ${CR.SEASON[idx].stay / 3}승 잔류` : ''}</b></span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' + (d.kits.includes(t.reward.kit) ? '(이미 있음)' : '') : '')}</span></div>`;
     });
     h += `</section></div>`;
     B.innerHTML = h;

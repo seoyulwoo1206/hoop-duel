@@ -50,7 +50,7 @@ window.BB = window.BB || {};
         { n: 7, char: 'zion', style: 'trickster', level: 'normal', perks: ['stepback'], title: '후드 쓴 녀석' },
         { n: 5, char: 'dre', style: 'slasher', level: 'normal', perks: ['dunker', 'battery'], item: 'shoes', title: '시티 관장 드레', boss: true },
       ] },
-    { id: 'region', name: '지역 대회', arena: 'region', icon: '🏆', desc: '체육관 토너먼트. 상대가 아이템을 쓰기 시작한다.',
+    { id: 'region', name: '지역 대회', arena: 'region', icon: '🏆', desc: '체육관 토너먼트. 아이템을 쓰는 상대도 나온다.',
       reward: { coins: 200, tokens: 5, super: 'tornado' },
       stages: [
         { n: 6, char: 'yuna', style: 'shooter', level: 'normal', perks: ['battery'], title: '예선 · 3점 대회 우승자' },
@@ -292,7 +292,7 @@ window.BB = window.BB || {};
     v: I.num(2, 0, 99), cv: I.num(undefined, 0, 99), xp: cnt, level: I.num(1, 1, MAX_LEVEL, true), coins: cnt, tokens: cnt, matchNo: cnt, goalSeed: I.num(0, 0, 1e15),
     stars: counts(3), hstars: counts(3), wins: counts(), hwins: counts(), chapterDone: flags(), opened: flags(), missions: counts(99),
     chars: uniq(I.list(one(CHARS), 200, () => START_CHARS.slice())), supers: uniq(I.list(one(SUP), 200, () => ['meteor'])), perks: uniq(I.list(one(PERK), 200)), equipped: uniq(I.list(one(PERK), 200)), kits: uniq(I.list(one(KIT), 200, () => ['classic'])),
-    char: chosen('jun', CHARS), superKind: chosen('meteor', SUP), kit: chosen('classic', KIT), item: (v, bad) => (v === '' ? '' : chosen('', ITEM)(v, bad)), items: counts(3), cons: counts(),
+    char: chosen('jun', CHARS), superKind: chosen('meteor', SUP), kit: chosen('classic', KIT), item: (v, bad) => (v === '' ? '' : chosen('shoes', ITEM)(v, bad)) /* ''는 일부러 뺀 것. 칸이 아예 없으면(처음 하는 사람) 로켓 운동화 */, items: counts(3), cons: counts(),
     rank: I.obj({ tier: I.num(0, 0, TIERS.length - 1, true), div: I.num(3, 1, 3, true), rp: I.num(0, 0, BIG), best: cnt, streak: I.num(0, -BIG, BIG, true), games: cnt, n: cnt, reached: flags(), top: I.or(null, I.num(null, 0, STEP_N - 1, true)),
       hist: I.list(I.obj({ w: I.bool(false), s: I.str('', 12), d: I.num(0, -BIG, BIG) }), 8), season: I.or(null, I.obj({ pts: I.num(0, 0, SEASON_N * PT_WIN, true), log: I.list(I.str(undefined, /^[WOL]$/), SEASON_N) }, ['pts', 'log'], () => null)) }),
     daily: I.obj({ date: I.str('', DATE), picks: I.list(I.str(undefined, NAME), 3), prog: counts(), claimed: I.list(I.str(undefined, NAME), 3), bonus: I.bool(false) }, ['date', 'picks', 'prog', 'claimed', 'bonus']), // 한 칸이라도 어긋나면 오늘 것을 새로 뽑음. 이름은 다음 버전의 것일 수 있어 모르는 것도 남기고, 쓰는 쪽(myPicks)에서 거른다

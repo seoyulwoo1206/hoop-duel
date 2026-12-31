@@ -17,15 +17,16 @@ window.BB = window.BB || {};
       count: (e, s, T) => e.type === 'dash' && e.who === 0 },
     { id: 'shot', cat: 'shot', icon: '🎯', name: '점프슛 초록 타이밍', goal: 3,
       how: '↑를 꾹 누르면 뛰어오르며 게이지가 차요. 막대가 초록 칸에 왔을 때 떼세요',
-      tip: '초록(퍼펙트)이면 골밑 근처 96%, 미들 80%, 3점 70% 정도 들어가요. 수비가 붙으면 떨어지고, 멀수록 초록 칸이 좁아져요.',
+      tip: '초록(퍼펙트)이면 골밑 근처 96%, 미들 80~90%, 3점 라인 80% 정도 들어가요. 수비가 붙으면 떨어지고, 멀수록 초록 칸이 좁아져요.',
       bot: 'away', place: (s) => setPos(s, RIM_ME() - 2.8, 1, 0),
-      count: (e, s, T) => e.type === 'shot' && e.who === 0 && e.grade === 'perfect',
-      fail: (e) => e.type === 'shot' && e.who === 0 && e.grade !== 'perfect' ? '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요') : null },
+      count: (e, s, T) => e.type === 'shot' && e.who === 0 && e.grade === 'perfect' && !e.set,
+      fail: (e) => e.type === 'shot' && e.who === 0 && e.set ? 'X가 아니라 ↑로 쏴요' : e.type === 'shot' && e.who === 0 && e.grade !== 'perfect' ? '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요') : null },
     { id: 'dunk', cat: 'basic', icon: '💥', name: '덩크', goal: 2,
-      how: '골대 가까이(림에서 약 1.4m 안)까지 달려간 뒤 ↑',
+      how: '골대 가까이(림에서 약 1.4m 안)까지 달려간 뒤, 꽂을 때까지 ↑를 꾹 누르기',
       tip: '덩크는 들어가기 쉽지만, 수비가 같이 뛰면 막힐 수 있어요.',
       bot: 'away', place: (s) => setPos(s, RIM_ME() - 4.0, 1, 0),
-      count: (e) => e.type === 'score' && e.team === 0 && e.dunk },
+      count: (e) => e.type === 'score' && e.team === 0 && e.dunk,
+      fail: (e, s, T) => e.type === 'shot' && e.who === 0 ? (T.wasDunk ? '↑를 일찍 뗐어요. 꽂을 때까지 꾹 누르기' : '조금 더 가까이 가서 ↑') : null },
     { id: 'oop', cat: 'move', icon: '🙌', name: '셀프 앨리웁', goal: 2,
       how: '공을 들고 골대 쪽으로 대시(→ → 또는 Shift+→)하다가, 림에서 1.4~4m 거리에서 ↑',
       tip: '공을 띄우는 동안 수비가 같이 뛰면 막혀요. 수비를 제친 뒤, 또는 수비가 멀리 있을 때 쓰세요.',
@@ -34,7 +35,7 @@ window.BB = window.BB || {};
       fail: (e, s) => e.type === 'shot' && e.who === 0 ? '대시하는 중에 ↑를 눌러야 앨리웁이 돼요' : e.type === 'block' && e.who === 1 ? '막혔어요! 수비가 없는 곳에서' : null },
     { id: 'fake', cat: 'basic', icon: '🙃', name: '펌프 페이크', goal: 2,
       how: '↓로 슛하는 척 → 수비가 속아 뛰어오르면 그때 ↑로 진짜 슛',
-      tip: '이 연습 상대는 슛 동작만 보이면 바로 뛰어요. 수비가 내려오는 동안 쏘면 견제를 받지 않아요.',
+      tip: '이 연습 상대는 슛 동작만 보이면 바로 뛰어요. 수비가 내려올 때 쏘면 막히지 않아요.',
       bot: 'biter', place: (s) => { setPos(s, RIM_ME() - 2.6, 1, 0); s.players[1].x = RIM_ME() - 1.85; s.players[1].facing = -1; },
       count: (e, s, T) => e.type === 'shot' && e.who === 0 && T.fakeAt >= 0 && s.tick - T.fakeAt < 100 && !s.players[1].onGround,
       fail: (e, s, T) => e.type === 'shot' && e.who === 0 ? (T.fakeAt >= 0 && s.tick - T.fakeAt < 100 ? '수비가 땅에 있을 때 쐈어요. 수비가 뜬 걸 보고 ↑' : '먼저 ↓로 페이크!') : null },
@@ -42,7 +43,8 @@ window.BB = window.BB || {};
       how: '수비를 달고 한쪽으로 달리다가, 수비가 따라올 때 반대 방향키를 누르세요',
       tip: '수비가 나와 같은 쪽으로 빠르게 뛰고 있을 때(1.3m 안) 반대로 꺾으면 50% 확률로 휘청해요. 한 번 시도하면 2.5초 쉬어요.',
       bot: 'shadow', place: (s) => { setPos(s, 5.0, 1, 0); s.players[1].x = 6.0; s.players[1].facing = -1; },
-      count: (e) => e.type === 'broke' && e.who === 1 },
+      count: (e) => e.type === 'broke' && e.who === 1 && !e.euro,
+      fail: (e) => e.type === 'broke' && e.euro ? '대시 중 ↓는 유로 스텝이에요. 반대 방향키로 꺾기' : null },
     { id: 'evade', cat: 'basic', icon: '🕺', name: '스틸 피하기', goal: 2,
       how: '수비가 손을 뻗으려 할 때 대시하거나 크로스오버(반대 방향키)',
       tip: '대시·크로스오버 중에는 스틸이 안 되고, 손을 뻗은 수비가 휘청거려요.',
@@ -87,7 +89,7 @@ window.BB = window.BB || {};
       fail: (e) => e.type === 'shot' && e.who === 0 ? (!e.set ? '↑가 아니라 X로 쏴요' : '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요')) : null },
     { id: 'three', cat: 'shot', icon: '🏹', name: '3점슛', goal: 2,
       how: '3점 라인(바닥의 선) 밖에서 ↑ 점프슛. 멀수록 초록 칸이 좁아요',
-      tip: '3점 라인 바로 밖에서 초록이면 약 70%, 노랑이면 약 42%예요. 더 멀어지면 확 떨어지니 라인 바로 밖에서 쏘세요.',
+      tip: '3점 라인 바로 밖에서 초록이면 약 77%, 초록 바로 옆 노랑이면 약 48%예요. 더 멀어지면 확 떨어지니 라인 바로 밖에서 쏘세요.',
       bot: 'away', place: (s) => setPos(s, RIM_ME() - (C.threeDist + 0.3), 1, 0),
       count: (e) => e.type === 'score' && e.team === 0 && e.pts === 3,
       fail: (e) => e.type === 'shot' && e.who === 0 && e.grade !== 'perfect' ? '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요') : null },
@@ -95,7 +97,7 @@ window.BB = window.BB || {};
       how: '↑로 점프슛 → 손을 떼는 순간 ↓를 누르고 있기 (림에서 1.2~4.6m)',
       tip: '백보드를 노리면 초록을 살짝 벗어나도 더 잘 들어가요. 들어가면 반드시 백보드를 맞고 들어가요.',
       bot: 'away', place: (s) => setPos(s, RIM_ME() - 2.8, 1, 0),
-      count: (e) => e.type === 'score' && e.team === 0 && e.bank,
+      count: (e, s, T) => e.type === 'score' && e.team === 0 && e.bank && T.bankAim, // ↓ 없이 우연히 백보드를 맞고 들어간 것은 안 셈
       fail: (e) => e.type === 'shot' && e.who === 0 ? (!e.bankAim ? '떼는 순간 ↓를 누르고 있어야 백보드를 노려요' : '조금 ' + (e.grade === 'early' ? '빨랐어요' : '늦었어요')) : null },
     { id: 'fade', cat: 'shot', icon: '↩️', name: '페이더웨이', goal: 2,
       how: '수비가 붙어 있을 때 골대 반대쪽 방향키(←)를 누른 채 ↑ → 뒤로 물러나며 쏘기',
@@ -111,11 +113,11 @@ window.BB = window.BB || {};
       fail: (e) => e.type === 'block' && e.who === 1 ? '막혔어요! 덩크 대신 조금 앞에서 X' : e.type === 'shot' && e.who === 0 && e.touch === 'floater' ? null : e.type === 'shot' && e.who === 0 ? '달리면서 X를 눌러야 플로터예요' : null },
     // ── ✨ 마무리 기술 ──
     { id: 'clutch', cat: 'move', icon: '🔄', name: '더블 클러치', goal: 2,
-      how: '골밑으로 달려가 ↑ 덩크 점프 → 올라가는 중에 ↓ → 공을 내렸다가 반대 손 레이업',
+      how: '골밑으로 달려가 ↑ 덩크 점프 → ↑를 누른 채 올라가는 중에 ↓ → 공을 내렸다가 반대 손 레이업',
       tip: '덩크를 막으려고 수비가 같이 뛰었을 때 공중에서 공 위치를 바꿔 피하는 기술이에요. 레이업은 약 68% 들어가요.',
       bot: 'rimguard', botDelay: 8, spot: () => RIM_ME() - 0.45, place: (s) => { setPos(s, RIM_ME() - 4.5, 1, 0); s.players[1].x = RIM_ME() - 0.45; s.players[1].facing = -1; },
       count: (e) => e.type === 'score' && e.team === 0 && e.touch === 'clutch',
-      fail: (e) => e.type === 'block' && e.who === 1 ? '막혔어요! 뛰어오르자마자 ↓' : e.type === 'slam' && e.who === 0 ? '덩크 점프 중에 ↓를 눌러야 해요' : null },
+      fail: (e, s, T) => e.type === 'block' && e.who === 1 ? '막혔어요! 뛰어오르자마자 ↓' : e.type === 'slam' && e.who === 0 ? '덩크 점프 중에 ↓를 눌러야 해요' : e.type === 'shot' && e.who === 0 && e.touch !== 'clutch' ? (T.wasDunk ? '↑를 놓으면 그냥 슛이 돼요. ↑를 누른 채 ↓' : '조금 더 가까이 가서 ↑') : null },
     { id: 'euro', cat: 'move', icon: '🐍', name: '유로 스텝', goal: 2,
       how: '골대 쪽으로 대시(→ → 또는 Shift+→)하다가 ↓ → 두 걸음으로 수비를 비켜 가서 마무리',
       tip: '앞을 막은 수비가 휘청할 수 있고, 0.9초 동안은 슛 견제도 받지 않아요. 유로 스텝 뒤 바로 덩크·슛·플로터로 마무리!',
@@ -164,6 +166,7 @@ window.BB = window.BB || {};
     for (const e of s.events) {
       if (e.type === 'fake' && e.who === 0) T.fakeAt = s.tick;
       if (e.type === 'euro' && e.who === 0) T.euroAt = s.tick;
+      if (e.type === 'shot' && e.who === 0) T.bankAim = !!e.bankAim;
       if (!T.done && L.count(e, s, T)) {
         T.n++; T.okT = 50; T.msg = T.n >= L.goal ? '완료!' : '좋아요!'; T.msgT = 70;
         if (T.n >= L.goal || T.demo) { T.done = true; T.finishedAt = s.tick; if (!T.demo) finish(T); }
@@ -177,6 +180,7 @@ window.BB = window.BB || {};
       if (T.resetAt < 0 && e.type === 'shot') T.resetAt = s.tick + 110;
       if (T.resetAt < 0 && e.type === 'super') T.resetAt = s.tick + 200;
     }
+    T.wasDunk = s.players[0].dunk; // 방금까지 덩크 중이었나(다음 틱의 슛이 '덩크하다 ↑를 뗀 것'인지 가림)
     // 공을 잃었거나(상대가 잡음·바닥에 굴러감) 득점 연출이 끝나면 다시 세움
     const b = s.ball;
     const owner = T.owner; // 이 레슨에서 공을 들고 시작하는 쪽
@@ -441,7 +445,16 @@ window.BB = window.BB || {};
     switch (T.L.id) {
       case 'dash': return me.dashCD > 0 ? { k: [], t: '대시 충전 중… 잠깐만' } : { k: ['→', '→'], t: '같은 방향키를 빠르게 두 번', now: true };
       case 'shot': if (!has) return { k: [], t: '공이 다시 올 때까지 기다리기' }; return me.charging ? shotTip() : { k: ['↑'], t: '꾹 누르기 (뛰어오르며 게이지가 차요)', now: true };
-      case 'dunk': if (!has) return { k: [], t: '잠깐 기다리기' }; return rim - me.x > C.dunkRange - 0.1 ? { k: ['→'], t: '골대 쪽으로 달리기' } : { k: ['↑'], t: '지금 덩크!', now: true };
+      case 'dunk': if (!has) return { k: [], t: '잠깐 기다리기' }; return rim - me.x > C.dunkRange - 0.1 ? { k: ['→'], t: '골대 쪽으로 달리기' } : me.dunk ? { k: ['↑'], t: '꽂을 때까지 꾹!', now: true } : { k: ['↑'], t: '지금 꾹 눌러 덩크!', now: true };
+      case 'oop': {
+        if (me.oop) return { k: [], t: '공중에서 잡아 내리꽂아요!' };
+        if (!has) return { k: [], t: '잠깐 기다리기' };
+        const d0 = rim - me.x;
+        if (me.dashT > 0) return d0 > C.dunkRange && d0 <= C.oopMax ? { k: ['↑'], t: '지금 ↑!', now: true } : { k: ['→'], t: '골대 쪽으로' };
+        if (d0 < 2.6) return { k: ['←'], t: '조금 물러나서 대시할 거리 만들기' };
+        if (d0 > C.oopMax + 1) return { k: ['→'], t: '골대 쪽으로 달리기' };
+        return me.dashCD > 0 ? { k: [], t: '대시 충전 중…' } : { k: ['→', '→'], t: '대시하고 바로 ↑', now: true };
+      }
       case 'fake':
         if (!has) return { k: [], t: '잠깐 기다리기' };
         if (me.charging) return shotTip();
@@ -499,9 +512,9 @@ window.BB = window.BB || {};
       }
       case 'clutch': {
         if (!has) return { k: [], t: '잠깐 기다리기' };
-        if (me.dunk && !me.onGround) return { k: ['↓'], t: '지금 ↓! 공을 내려요', now: true };
+        if (me.dunk && !me.onGround) return { k: ['↑', '↓'], t: '↑ 누른 채 지금 ↓!', now: true };
         if (me.act === 'clutch') return { k: [], t: '반대 손으로…' };
-        return rim - me.x > C.dunkRange - 0.1 ? { k: ['→'], t: '골밑까지 달리기' } : { k: ['↑'], t: '덩크 점프!', now: true };
+        return rim - me.x > C.dunkRange - 0.1 ? { k: ['→'], t: '골밑까지 달리기' } : { k: ['↑'], t: '꾹 눌러 덩크 점프!', now: true };
       }
       case 'euro': {
         if (!has) return { k: [], t: '잠깐 기다리기' };

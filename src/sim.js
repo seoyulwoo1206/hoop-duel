@@ -51,10 +51,10 @@ window.BB = window.BB || {};
   //  rc = 레벨 1·2·3의 충전 시간(초). 레벨은 충전 시간만 줄어든다(효과 크기는 같음).
   const ITEMS = (BB.ITEMS = {
     shoes: { name: '로켓 운동화', icon: '🚀', type: '스피드', desc: '3.5초 동안 달리기·대시가 20% 빨라짐', rc: [22, 19, 16] },
-    scope: { name: '조준경', icon: '🎯', type: '슈터', desc: '8초 안의 다음 슛 1번: 초록 띠 1.7배, 먼 거리도 초록이면 성공', rc: [26, 22, 19] },
+    scope: { name: '조준경', icon: '🎯', type: '슈터', desc: '8초 안의 다음 슛 1번: 초록 띠 1.7배, 먼 거리도 초록이면 성공(페이더웨이는 92%)', rc: [26, 22, 19] },
     glove: { name: '끈끈이 장갑', icon: '🧤', type: '수비', desc: '6초 안의 다음 스틸 1번: 성공률 +30%, 손 닿는 거리 +0.25m', rc: [20, 17, 14] },
     pad: { name: '보호대', icon: '🛡️', type: '버티기', desc: '5초 동안 어지러움·감전·얼음·날아감에 걸리지 않음', rc: [24, 20, 17] },
-    spring: { name: '스프링', icon: '🦘', type: '공중', desc: '6초 안의 다음 점프 1번: 20% 더 높이, 덩크 거리 +0.6m', rc: [22, 19, 16] },
+    spring: { name: '스프링', icon: '🦘', type: '공중', desc: '6초 안의 다음 점프 1번: 약 45% 더 높이, 덩크 거리 +0.6m', rc: [22, 19, 16] },
     battery: { name: '보조 배터리', icon: '🔋', type: '특수기', desc: '특수기 게이지 +35% 바로 충전', rc: [30, 26, 22] },
     wax: { name: '미끄럼 왁스', icon: '🧽', type: '함정', desc: '내 앞 바닥에 왁스(6초). 밟은 상대는 0.7초 미끄러져 멈춤', rc: [24, 20, 17] },
     megaphone: { name: '응원 메가폰', icon: '📣', type: '언더독', desc: '지고 있을 때만: 6초 동안 초록 밖 슛 +15%, 수비 견제 무시', rc: [18, 15, 12] },
@@ -202,7 +202,7 @@ window.BB = window.BB || {};
     let grade, prob;
     // [사용자 요청 2026-12-21] "농구 실제 비율(야투율) 고려, 게임이니까 실제보다 조금 더 잘 들어가게"
     //  → 위치(거리)별 성공률 표(C.fgDist·fgPerfect…)를 타이밍 등급마다 따로 두고 거리로 보간. 수비 거리에 따라 견제
-    //  불꽃 손·조준경·클러치(능력)는 예전처럼 '초록이면 무조건 성공'
+    //  불꽃 손·조준경·클러치(능력)는 예전처럼 '초록이면 무조건 성공'(페이더웨이만 92%)
     const onFire = p.fireT > 0, scoped = p.scopeOn;
     p.scopeOn = false;
     const sureGreen = onFire || scoped || (has(p, 'clutch') && s.clock <= 15 && !s.overtime);
@@ -267,6 +267,8 @@ window.BB = window.BB || {};
     const tx = rx + dir * offset;
     b.holder = -1; b.state = 'flight'; b.shooter = i; b.flightT = 0; b.touched = false; b.behind = false;
     b.dunk = false; b.superShot = false; b.noScore = !make; b.sure = make; b.rimHits = 0; b.bank = -1; b.banked = false; b.oop = -1; b.alley = false; b.floater = false;
+    // [버그 수정 2026-12-31] 뛰자마자 ↓를 누르면 낮은 데서 던져 공이 림 높이까지 못 올라가고, 들어간 슛인데 0점이었다 → 림을 넘을 만큼 띄운다
+    if (kind === 'clutch' && hp.y < C.rimY) T = Math.max(T, (0.7 + Math.sqrt(0.49 + 2 * C.ballGravity * (C.rimY - hp.y))) / C.ballGravity);
     b.x = hp.x; b.y = hp.y; b.vx = (tx - b.x) / T; b.vy = (C.rimY - b.y) / T + 0.5 * C.ballGravity * T;
     b.value = 2; b.lock[i] = Math.round(0.25 / C.dt); b.touchKind = kind; b.relAt = s.tick;
     fgAtt(s, i, zoneOf(dist, false));
@@ -276,6 +278,8 @@ window.BB = window.BB || {};
     emit(s, 'shot', { who: i, grade: kind, value: 2, touch: kind });
   }
 
+  // 대시를 여기서 끝낸다(남은 대시가 다음 동작의 몸을 밀지 않게). 빠르기도 달리기까지만 남긴다
+  function endDash(p) { if (p.dashT > 0) { const v = C.runSpeed * p.stats.speed; p.dashT = 0; p.vx = clamp(p.vx, -v, v); } }
   // 스프링: 다음 점프 1번만 높게
   function springK(p) { if (p.springT > 0) { p.springT = 0; return 1.2; } return 1; }
   function startCharge(s, i, kind) {
@@ -343,7 +347,7 @@ window.BB = window.BB || {};
   function startSuper(s, i) {
     const p = s.players[i], b = s.ball, o = s.players[1 - i];
     const kind = p.superKind;
-    p.superM = 0; p.charging = 0; p.superTick = s.tick;
+    p.superM = 0; p.charging = 0; p.superTick = s.tick; endDash(p); // [버그 수정 2026-12-31] 대시하다 쓰면 골대를 지나쳤다가 꽂는 순간 되돌아왔다
     // 원본처럼 특수기를 쓰는 순간 잠깐 시간이 멈춘다(연출). 그동안 아무도 움직이지 않고 시계도 멈춤
     s.freezeT = Math.round(C.superFreeze / C.dt); s.freezeBy = i; s.freezeKind = kind;
     emit(s, 'super', { who: i, kind });
@@ -407,7 +411,7 @@ window.BB = window.BB || {};
     b.x = rx; b.y = C.rimY + 0.25; b.vx = 0; b.vy = -3.5; b.value = 2; b.superShot = !!isSuper;
     b.dunk = true;
     p.dunk = false; p.charging = 0; p.act = 'hang'; p.actT = 0; p.vx = 0; p.vy = 0;
-    p.y = C.rimY + 0.1 - C.playerH;
+    p.y = Math.max(p.y, C.rimY + 0.1 - C.playerH); // 더 높이 떠 있었으면(스프링) 매달리며 빠르게 내려온다
     p.x = rx - p.facing * 0.3;
     emit(s, 'slam', { who: i, super: !!isSuper });
   }
@@ -526,6 +530,8 @@ window.BB = window.BB || {};
       const behind = s.score[1 - p.team] - s.score[p.team];
       p.itemM = Math.min(1, p.itemM + dt / itemRc(p) * (behind >= 6 ? 1.8 : behind >= 3 ? 1.4 : 1));
     }
+    if (p.act === 'charge' && !(p.charging && hasBall)) { p.charging = 0; p.act = 'idle'; } // [버그 수정 2026-12-31] X슛을 모으다 공을 뺏기면 자세가 남아 손을 들 수 없었다
+    if (!p.charging) p.scopeOn = false; // 조준경은 그 슛 한 번만(끊긴 슛의 효과가 한참 뒤까지 남았다)
     if (p.actT > 0) { p.actT--; if (p.actT === 0 && (p.act === 'stun' || p.act === 'whiff' || p.act === 'fake' || p.act === 'frozen' || p.act === 'cast' || p.act === 'spin' || p.act === 'trip' || p.act === 'euro')) p.act = 'idle'; }
 
     if ((pressed & BTN.ITEM) && p.item && p.itemM >= 1 && p.act !== 'stun' && p.act !== 'frozen' && p.act !== 'hang' && p.act !== 'super') useItem(s, i);
@@ -689,7 +695,7 @@ window.BB = window.BB || {};
     // 중력
     if (p.act === 'hang') {
       if (p.actT === 0 && p.y > 0) { p.act = 'jump'; p.vy = 0; }
-      if (p.act === 'hang') { p.vx = 0; p.vy = 0; }
+      if (p.act === 'hang') { p.vx = 0; p.vy = 0; const y0 = C.rimY + 0.1 - C.playerH; if (p.y > y0) p.y = Math.max(y0, p.y - 8 * dt); }
     }
     if (p.act !== 'hang') {
       if (!p.onGround) p.vy -= C.gravity * dt;
@@ -934,7 +940,7 @@ window.BB = window.BB || {};
     }
 
     const live = s.phase === 'play';
-    for (let i = 0; i < 2; i++) stepPlayer(s, i, live ? inputs[i] | 0 : 0);
+    for (let i = 0; i < 2; i++) { stepPlayer(s, i, live ? inputs[i] | 0 : 0); if (!live) s.players[i].prevBtn = inputs[i] | 0; } // 득점 뒤 재개: 계속 누르고 있던 키를 새로 누른 것으로 치지 않는다
     stepBall(s);
     if (live) { stepTraps(s); heldBlock(s); pickups(s); }
 
@@ -996,7 +1002,7 @@ window.BB = window.BB || {};
     ankle: { name: '발목 브레이커', desc: '크로스오버 회피가 길고 상대를 휘청이게 할 확률 +20%, 스틸하다 걸린 상대가 더 오래 휘청' },
     wall: { name: '철벽', desc: '블록한 공이 내 앞으로 떨어짐' },
     pickpocket: { name: '소매치기', desc: '스틸을 더 자주, 조금 더 잘 성공' },
-    clutch: { name: '클러치', desc: '남은 15초부터 초록 슛은 거리와 상관없이 성공' },
+    clutch: { name: '클러치', desc: '남은 15초부터 초록 슛은 거리와 상관없이 성공(페이더웨이는 92%)' },
     fake: { name: '페이크 장인', desc: '펌프 페이크 뒤 1초 동안 슛이 수비 견제를 받지 않음' },
     rebound: { name: '리바운더', desc: '공중에서 공을 잡는 범위가 넓음' },
     putback: { name: '풋백', desc: '골밑에서 공중으로 뛰어 리바운드를 잡으면 그대로 덩크' },

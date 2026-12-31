@@ -157,18 +157,28 @@ window.BB = window.BB || {};
   // 지금 상대와 경기하는 중인가. 그동안은 다음 경기로 자동 입장하지 않는다(하던 경기에서 '내가 나감'이 되어 리그 몰수패를 받았다)
   const playing = () => { const S = app.online.ser; return app.screen === 'match' && app.mode === 'online' && S && !S.done ? S : null; };
   const nextToast = (r, x, s) => toast({ kind: 'next', once: 'next', ttl: s * 1000, text: `다음 상대는 ${nameOf(r, x.opp)} 님! 곧 입장해요` });
+  // 이 판까지만 하고 끝낸다. 판은 이미 끝났고 결과 화면만 남았으면(over) 바로 끝난 것으로 적어야 '다음 판' 단추가 안 나온다
+  function cutSeries(S, why) { S.cut = why; if (S.over) S.done = true; }
   function onRoom(r, why) {
     if (!r) {
       auto = null; inMe = null; if (watch) endWatch(); const S = app.online.ser, busy = ['match', 'result', 'ceremony', 'replay'].includes(app.screen) && (app.mode === 'watch' || !!S);
       // [버그 수정 2026-12-31] 남이 방을 닫았거나 방장이 사라진 것이다. 내 경기는 상대와 직접 이어져 있으니 이 판은 끝까지 한다
       //  (전에는 바로 경기에서 빼면서 '내가 나감'으로 알려, 잘못 없는 사람이 리그 몰수패를 받았다). 상대가 닫은 것이면 곧 상대의 연결이 끊긴다
-      if (why && S && !S.done && app.screen === 'match' && (BB.Online.connected || BB.Online.resuming)) { S.cut = why; render(); return; } // 까닭(why)이 없으면 내가 스스로 방을 나간 것
+      if (why && S && !S.done && app.screen === 'match' && (BB.Online.connected || BB.Online.resuming)) { cutSeries(S, why); render(); return; } // 까닭(why)이 없으면 내가 스스로 방을 나간 것
       if (S) A.leaveSeries(); if (why) toast({ kind: 'info', text: why }); if (busy) A.go('online'); render(); return;
     }
     const x = cur();
+    { // 상대가 대회에서 빠짐(기권 처리): 다음 상대가 아직 없어도 이 판이 마지막이다
+      const S = app.online.ser, old = S && !S.done && !S.cut && r.cup && S.no === r.no ? Cup.find(r.cup, S.mid) : null;
+      if (old && old.ff) {
+        if (['match', 'ceremony'].includes(app.screen) && app.mode === 'online') cutSeries(S, x ? '상대가 대회에서 빠져서 다음 상대가 정해졌어요' : '상대가 대회에서 빠졌어요');
+        else if (x) S.cut = '상대가 대회에서 빠져서 다음 상대가 정해졌어요'; // 결과 화면: 곧 다음 상대에게 넘어간다. 그 전에 둘이 다음 판을 시작했으면 그 판까지만
+        else { const busy = ['result', 'replay'].includes(app.screen); A.leaveSeries(); toast({ kind: 'info', text: '상대가 대회에서 빠져서 경기가 끝났어요' }); if (busy) { tab = 'room'; A.go('online'); } }
+      }
+    }
     if (x && x.key !== lastKey) { // 새 상대가 정해짐: 방 화면이면 6초(1:1은 3초), 다른 화면이면 12초 뒤 자동 입장
       lastKey = x.key; const s = app.screen === 'online' && !document.hidden ? (r.cup.mode === 'duel' ? 3 : 6) : 12; auto = { key: x.key, at: Date.now() + s * 1000 }; tab = 'room';
-      const S = playing(); if (S && S.key !== x.key) { auto.wait = true; const old = Cup.find(r.cup, S.mid); if (old && old.ff) S.cut = '상대가 대회에서 빠져서 다음 상대가 정해졌어요'; } // 이 판까지만 하고, 끝난 뒤에 알리고 넘어간다
+      const S = playing(); if (S && S.key !== x.key) auto.wait = true; // 이 판까지만 하고, 끝난 뒤에 알리고 넘어간다
       else if (app.screen !== 'online') nextToast(r, x, s); else BB.Audio.sfx('squeak');
     }
     if (!x) { auto = null; inMe = null; }
@@ -237,7 +247,8 @@ window.BB = window.BB || {};
 
   // ── 1초에 몇 번: 자동 입장, 자동 다음 판, 알림 정리 ──
   function tick() {
-    if (!F.on) return; const x = cur(), t = Date.now();
+    if (!F.on) { drawNotes(); return; } const x = cur(), t = Date.now(); // 쪽지는 친구 기능을 안 켠 사람에게도 뜬다(리그, 랭크전). 여기서 지워야 사라진다
+    if (x && auto && !auto.wait && playing() && playing().key !== x.key) auto.wait = true; // 새 상대가 정해진 뒤에 하던 상대와 다음 판을 시작했으면, 그 판이 끝날 때까지 기다린다
     if (x && auto && auto.wait && !playing()) { auto.wait = false; auto.at = t + 8000; nextToast(x.r, x, 8); }
     if (x && auto && auto.key === x.key && !auto.wait) { if (t >= auto.at) enter(); else render(); }
     if (x && inMe === x.key) { if (!tick.at || t - tick.at > 3000) { tick.at = t; F.send(x.opp, { t: 'rdy', k: x.key }); } tryBegin(); }

@@ -1,8 +1,12 @@
 // 커리어 보상 검사: 화면에 적힌 약속과 실제로 받는 것이 같은지. 실행: node tools/reward-test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let bad = 0; const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${ok ? '' : ` | 나온 값 ${JSON.stringify(got)} | 바란 값 ${JSON.stringify(want)}`}`); };
-function boot() { const m = {}, c = { console, Math, JSON, Object, Array, Date, Promise, localStorage: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } } }; c.window = c; vm.createContext(c); for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f }); c.BB.Career.reset(); return c.BB.Career; }
+function boot(fresh) { const m = {}, c = { console, Math, JSON, Object, Array, Date, Promise, localStorage: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } } }; c.window = c; vm.createContext(c); for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f }); if (!fresh) c.BB.Career.reset(); return c.BB.Career; }
 const M = (CR, a, b, more) => Object.assign(CR.newMatchStats(), { won: a > b, points: a, allowed: b }, more), rank = (CR, a, b, more) => { const o = CR.rankOpp(); return CR.finish(o, M(CR, a, b, more), CR.matchSetup(o).goals); }, stage = (CR, a, b) => { const o = CR.ALL_STAGES[0]; return CR.finish(o, M(CR, a, b), CR.matchSetup(o).goals); };
+{ // 처음 하는 사람(저장이 아예 없음)이 '커리어 처음부터'와 똑같이 시작하는지. 로켓 운동화가 빠진 채 시작한 적이 있다
+  const A = boot('new'), a = JSON.parse(JSON.stringify(A.load())), B = boot(), b = JSON.parse(JSON.stringify(B.load())), diff = Object.keys(Object.assign({}, a, b)).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])); is('처음 하는 사람의 기록 = 커리어 처음부터', diff.map((k) => [k, a[k], b[k]]), []); is('첫 도장에 로켓 운동화를 들고 들어감', A.matchSetup(A.ALL_STAGES[0]).items[0], { k: 'shoes', lv: 1 });
+  A.setItem(''); A.save(); A.reload(); is('일부러 뺀 것은 뺀 채로 남음', A.load().item, '');
+}
 { // 미션 '큰 점수 차 승리(3점 차 · 6점 차)': 도장과 랭크가 같게
   const g = (f, a, b) => { const CR = boot(); CR.load().level = 10; f(CR, a, b); return CR.load().stats.goals; };
   is('큰 점수 차 미션: 도장에서 8점 차·4점 차·1점 차 승리, 패배', [[10, 2], [10, 6], [10, 9], [2, 10]].map(([a, b]) => g(stage, a, b)), [2, 1, 0, 0]);

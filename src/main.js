@@ -8,7 +8,7 @@ window.BB = window.BB || {};
   const R = BB.Render.makeRenderer(canvas);
   const $ = (id) => document.getElementById(id);
   const CR = BB.Career;
-  const NET_V = 7; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
+  const NET_V = 8; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
   BB.Screens.init(R);
 
   const app = {
@@ -67,11 +67,12 @@ window.BB = window.BB || {};
   // ── 경기 시작 ─────────────────────────────────────
   // cfg: { mode, seed, supers, perks, looks, names, style, level, me(온라인), delay(온라인) }
   let autoFull = () => {}; // 휴대폰 전체 화면(아래에서 채움)
+  let snNow = null; // 지금 보여 주는 저장 알림
   function startMatch(cfg) {
     autoFull();
     // [버그 수정] F3 조작감 조절 값은 연습용: 커리어·온라인 경기는 항상 기본값으로(보상·동기화가 어긋나지 않게)
     if (cfg.mode === 'career' || cfg.mode === 'online' || cfg.mode === 'watch') resetTuning();
-    app.mode = cfg.mode; app.cfg = cfg; if (BB.Patch.isOpen()) BB.Patch.hide();
+    app.mode = cfg.mode; app.cfg = cfg; if (BB.Patch.isOpen()) BB.Patch.hide(); if (snNow) { BB.Store.notes.unshift(snNow); snNow = null; $('saveNote').classList.add('hidden'); } // 알림을 읽기 전에 온라인 경기가 시작되면 접어 두었다가 끝난 뒤 다시 보여 준다
     const seed = cfg.seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     const setup = { seed, supers: cfg.supers, perks: cfg.perks || [[], []], items: cfg.items || [null, null], superStart: cfg.superStart || null, head: cfg.head || null, stats: cfg.stats || null };
     R.setArena(cfg.arena || ARENA_KEYS[seed % ARENA_KEYS.length]); // 커리어는 도장 테마, 친선전은 시드로 고른 경기장
@@ -115,7 +116,8 @@ window.BB = window.BB || {};
     return [a, b];
   }
   function quickKit() { const d = CR.load(); const k = store('hd_kit'); return d.kits.indexOf(k) >= 0 ? k : d.kit; }
-  function quickStart(style) {
+  function quickStart(style, lv) { // lv: 다시 하기는 방금 경기의 난이도로(처음 온 사람의 첫 경기는 입문)
+    const level = BB.AI_LEVELS[lv] ? lv : app.level;
     const d = CR.load();
     const mine = d.chars.indexOf(store('hd_char')) >= 0 ? store('hd_char') : d.char;
     const sup = d.supers.indexOf(store('hd_super')) >= 0 ? store('hd_super') : d.superKind;
@@ -125,8 +127,8 @@ window.BB = window.BB || {};
     const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     const myIt = app.qItem !== 'none' ? { k: app.qItem, lv: 3 } : null;
     const aiIt = myIt ? { k: ITEM_KEYS[seed % ITEM_KEYS.length], lv: 3 } : null;
-    startMatch({ mode: 'solo', seed, style, level: app.level, supers: [sup, BB.AI_STYLES[style].superKind], looks: [mine, other], kits: [quickKit(), null], items: [myIt, aiIt],
-      names: [myName(), `${BB.AI_STYLES[style].name} · ${BB.AI_LEVELS[app.level].name}`] });
+    startMatch({ mode: 'solo', seed, style, level, supers: [sup, BB.AI_STYLES[style].superKind], looks: [mine, other], kits: [quickKit(), null], items: [myIt, aiIt],
+      names: [myName(), `${BB.AI_STYLES[style].name} · ${BB.AI_LEVELS[level].name}`] });
   }
   // 스토리: 도장을 처음 시작할 때 아직 안 본 장면(앞 장 마무리 → 이 장 시작 → 경기 전 대화)을 먼저 보여 준다
   function storyMe() { const d = CR.load(); return { name: myName(), look: d.char, kit: d.kit }; }
@@ -158,13 +160,14 @@ window.BB = window.BB || {};
     startMatch({ mode: 'intro', seed: 777, supers: [d.superKind, 'meteor'], stats: BB.Intro.STATS, looks: [mine, mine === 'dre' ? 'jun' : 'dre'], kits: [quickKit(), null], arena: 'street', names: [myName(), '연습 상대'] });
   }
   function introHud() {
+    if (app.view && app.trainShown) app.view.hudY = app.hudY;
     const T = app.intro, S = BB.Intro.STEPS, key = T.step + T.msg + T.end; if (key === app.trainShown) return; app.trainShown = key;
     const st = S[Math.min(T.step, S.length - 1)];
     $('thName').textContent = T.end ? '준비 끝!' : `${T.step + 1}. ${st.name}`; $('thHow').textContent = T.end ? '이제 진짜 경기예요. 60초 동안 더 많이 넣으면 이겨요!' : st.how;
     $('thProg').textContent = S.map((x, k) => (k < T.step ? (T.ok[k] ? '🟢' : '⚪') : k === T.step ? '🟠' : '⚪') + ' ' + x.name).join('   ');
-    const m = $('thMsg'); m.textContent = T.end ? '' : T.msg; m.classList.toggle('ok', !!T.good && T.wait > 0);
+    const m = $('thMsg'); m.textContent = T.end ? '' : T.msg; m.classList.toggle('ok', !!T.good && T.wait > 0); app.hudY = hudY();
   }
-  function firstMatch() { store('hd_intro', '1'); $('menu').classList.remove('first'); const lv = app.level; app.level = 'rookie'; quickStart('slasher'); app.level = lv; }
+  function firstMatch() { store('hd_intro', '1'); $('menu').classList.remove('first'); quickStart('slasher', 'rookie'); }
   // ── 시범 영상: 모범 조작을 1번은 보통 속도, 2번째는 단계마다 멈춰 설명 카드를 보여 주며 슬로모션으로 → 연습 시작 ──
   function startDemo() {
     const P = BB.Train.prepareDemo(app.lesson, app.trainInit);
@@ -228,7 +231,7 @@ window.BB = window.BB || {};
     app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true } : null;
     app.view.paused = !!D.hold;
     if (D.hold) app.view.coach = D.hold.k.length ? { k: D.hold.k, t: D.hold.act || '', now: true, demo: true } : null;
-    app.view.demo = { hold: D.hold ? Object.assign({ no: D.si, of: P.stops.length, left: D.holdT / D.holdMax }, D.hold) : null, pass: D.pass, slow: !!D.slow, caption: D.hold ? D.hold.text : cap, presses: null, prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
+    app.view.demo = { hold: D.hold ? Object.assign({ no: D.si, of: P.stops.length, left: D.holdT / D.holdMax }, D.hold) : null, pass: D.pass, slow: !!D.slow, caption: D.hold ? D.hold.text : cap, presses: null, steal: app.lesson === 'steal', prog: (D.f - P.start) / Math.max(1, P.end - P.start), outro: D.outro > 0 };
   }
   function renderTrain() {
     const done = BB.Train.load(), CATS = BB.Train.CATS, cat = app.trainCat || 'basic', CT = CATS.find((c) => c.id === cat) || CATS[0];
@@ -238,29 +241,30 @@ window.BB = window.BB || {};
     $('trainInfo').textContent = `${n}/${L.length} 완료 · 처음 완료하면 커리어 코인 +${BB.Train.REWARD} · 연습 중에는 시간이 흐르지 않아요`;
     $('trainTabs').innerHTML = CATS.map((c) => { const ls = BB.Train.LESSONS.filter((l) => l.cat === c.id), d = ls.filter((l) => done[l.id]).length; return `<button class="${c.id === cat ? 'on' : ''}" data-tcat="${c.id}"><b>${c.icon} ${esc(c.name)} <span class="dim">${d}/${ls.length}</span></b><small>${esc(c.desc)}</small></button>`; }).join('');
     document.querySelectorAll('[data-tcat]').forEach((b) => b.addEventListener('click', () => { app.trainCat = b.dataset.tcat; renderTrain(); }));
-    $('lessonList').innerHTML = L.map((l, k) => `<button class="lesson${done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="st">${done[l.id] ? '✓ 완료' : '+' + BB.Train.REWARD + '코인'}</span><b>${k + 1}. ${l.icon} ${esc(l.name)}</b><small>${esc(BB.keyText(l.how))}</small></button>`).join('');
+    $('lessonList').innerHTML = L.map((l, k) => `<button class="lesson${done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="st">${done[l.id] ? '✓ 완료' : '+' + BB.Train.REWARD + '코인'}</span><b>${k + 1}. ${l.icon} ${esc(l.name)}</b><small>${esc(BB.keyText(l.how, keyX(l)))}</small></button>`).join('');
     document.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => trainStart(b.dataset.lesson)));
   }
   // 설명 상자의 아랫변이 경기장 그림(1280×720)의 어디쯤인가 → 도움말 말풍선을 그 아래에 그린다
   function hudY() { const a = $('trainHud').getBoundingClientRect(), c = canvas.getBoundingClientRect(); return a.height && c.height ? (a.bottom - c.top) / c.height * 720 : 0; }
   window.addEventListener('resize', () => { app.trainShown = ''; });
+  const keyX = (L) => (L.id === 'steal' ? '스틸' : ''); // 터치 글에서 X 단추를 부르는 이름(스틸 레슨만 스틸, 나머지는 제자리 슛)
   function trainHud() {
     const T = app.train; if (!T) return; if (app.view && app.trainShown) app.view.hudY = app.hudY;
     const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0) + (app.demo ? 'demo' : '');
     if (key === app.trainShown) return; app.trainShown = key;
     $('thName').textContent = T.L.icon + ' ' + T.L.name;
-    $('thHow').textContent = BB.keyText(T.L.how);
+    $('thHow').textContent = BB.keyText(T.L.how, keyX(T.L));
     if (app.demo) { $('thProg').textContent = ''; const m = $('thMsg'); m.textContent = BB.touch ? '화면을 누르면 다음으로 넘어가요' : 'Space: 다음 · Enter: 바로 연습 · R: 처음부터 · Esc: 목록'; m.classList.remove('ok'); app.hudY = hudY(); return; }
     $('thProg').textContent = Array.from({ length: T.L.goal }, (_, k) => (k < T.n ? '🟢' : '⚪')).join('') + `  ${T.n}/${T.L.goal}`;
     const IT = T.L.id === 'item' && app.state ? BB.ITEMS[app.state.players[0].item] : null; // 아이템 레슨: 지금 든 아이템의 효과
-    const m = $('thMsg'); m.textContent = T.msgT > 0 ? T.msg : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0); app.hudY = hudY();
+    const m = $('thMsg'); m.textContent = T.msgT > 0 ? BB.keyText(T.msg, keyX(T.L)) : IT ? `${IT.icon} ${IT.name}: ${IT.desc}` : ''; m.classList.toggle('ok', T.okT > 0); app.hudY = hudY();
   }
   function trainEnd() {
     if (app.screen !== 'match') return;
     const T = app.train, L = BB.Train.LESSONS.filter((l) => l.cat === T.L.cat), k = L.indexOf(T.L);
     app.screen = 'trainEnd'; $('trainHud').classList.add('hidden');
     $('trainEndTitle').textContent = T.L.icon + ' ' + T.L.name + ' 완료!';
-    $('trainEndDetail').innerHTML = (T.reward ? `<div class="lvup">처음 완료 보상: 커리어 코인 +${T.reward}</div>` : '') + `<div class="dim" style="margin-top:6px">${esc(BB.keyText(T.L.tip))}</div>`;
+    $('trainEndDetail').innerHTML = (T.reward ? `<div class="lvup">처음 완료 보상: 커리어 코인 +${T.reward}</div>` : '') + `<div class="dim" style="margin-top:6px">${esc(BB.keyText(T.L.tip, keyX(T.L)))}</div>`;
     const nx = L[k + 1];
     $('btnTrainNext').classList.toggle('hidden', !nx);
     if (nx) $('btnTrainNext').textContent = `다음: ${nx.name} (Enter)`;
@@ -308,6 +312,7 @@ window.BB = window.BB || {};
       const h = hold3d(dtReal), cs = curState(); app.view.hold3d = h && (app.mode !== 'online' || (!!cs && cs.phase === 'countdown'));
       if (h && app.mode !== 'online' && !app.paused) { R.draw(app.demo ? app.demo.s : cs, app.view); return; }
     }
+    if (app.screen === 'demo' && BB.touch && BB.Touch.portrait) return; // '가로로 돌려 주세요'에 가려진 동안 시범이 혼자 지나가지 않게
     if (app.screen === 'demo' && app.demo) { demoFrame(dtReal); if (app.demo) { trainHud(); R.draw(app.demo.frac > 0 && !app.demo.outro ? lerpState(app.demo.prev, app.demo.s, app.demo.frac) : app.demo.s, app.view); return; } }
     if (app.screen === 'match' && !app.paused) {
       if (app.mode === 'watch') watchTick(dtReal); else app.acc += dtReal * (app.mode === 'online' && app.net ? app.net.pace() : 1);
@@ -377,7 +382,6 @@ window.BB = window.BB || {};
     showOnly(id);
   }
   // ── 저장 알림: 깨진 기록을 고쳤거나 저장에 실패했을 때. 경기 중에는 띄우지 않고 끝난 뒤에 하나씩 보여 준다 ──
-  let snNow = null;
   function saveNotice() {
     if (snNow || !BB.Store.notes.length || ['match', 'demo', 'ceremony', 'replay', 'story'].includes(app.screen) || app.intro) return;
     const n = snNow = BB.Store.notes.shift(), full = n.kind === 'full';
@@ -388,7 +392,7 @@ window.BB = window.BB || {};
   }
   function saveNoticeOk() { $('saveNote').classList.add('hidden'); snNow = null; saveNotice(); }
   $('snOk').addEventListener('click', saveNoticeOk);
-  $('snFile').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([snNow.raw], { type: 'text/plain' })); a.download = `후프듀얼_깨진기록_${snNow.name}_${BB.Backup.day()}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  $('snFile').addEventListener('click', () => { $('snFile').blur(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([snNow.raw], { type: 'text/plain' })); a.download = `후프듀얼_깨진기록_${snNow.name}_${BB.Backup.day()}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   BB.Store.onNote = () => setTimeout(saveNotice, 0);
   function refreshHome() {
     const d = CR.load();
@@ -493,7 +497,7 @@ window.BB = window.BB || {};
     else if (app.mode === 'online' && app.online.ser && app.online.ser.done) serLeave();
     else if (app.mode === 'online') onlineAgain();
     else if (app.mode === 'local2') local2Start();
-    else quickStart(app.style);
+    else quickStart(app.style, app.cfg.level);
   }
   function resultOther() {
     if (app.mode === 'career') { if (app.careerOpp.kind === 'rank') rankStart(); else careerStart(app.careerOpp); }
@@ -571,7 +575,7 @@ window.BB = window.BB || {};
   $('btnTrainList').addEventListener('click', () => go('train'));
   document.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => quickStart(b.dataset.style)));
   $('btnResume').addEventListener('click', togglePause);
-  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') { if (!rankGiveUp(true)) careerStart(app.careerOpp); } else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
+  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') { if (!rankGiveUp(true)) careerStart(app.careerOpp); } else if (app.mode === 'local2') local2Start(); else if (app.mode === 'intro') introStart(); else quickStart(app.style, app.cfg.level); });
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   function goNextPlay() { const n = app.nextPlay; if (!n) return; if (n.ending) playStory(['out:world'], () => { BB.Screens.cv.tab = 'story'; go('career'); }); else careerStart(n.stage); }
@@ -594,9 +598,9 @@ window.BB = window.BB || {};
   function buildHighlights() { const it = app.hlGen || highlightSteps(); app.hlGen = null; let r; do r = it.next(); while (!r.done); return r.value; }
   function hlSlice() { if (!app.hlGen) app.hlGen = highlightSteps(); if (app.hlRes) return; const t = performance.now(); let r; do r = app.hlGen.next(); while (!r.done && performance.now() - t < 2.5); if (r.done) app.hlRes = r.value; }
   function* highlightSteps() {
-    if (app.rec && app.rec.conf) Object.assign(C, app.rec.conf); // 경기 때와 같은 값으로 다시 계산
     const inputs = matchInputs();
-    if (!app.rec || !inputs.length) return { clips: [], full: [], sets: { best: [], full: [] }, inputs };
+    // 경기 도중에 F3으로 값을 바꿨으면 똑같이 다시 계산할 수 없다(없던 장면이 나온다)
+    if (!app.rec || !inputs.length || app.rec.tuned) return { clips: [], full: [], sets: { best: [], full: [] }, inputs };
     const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
     const cand = [];
     const me = app.mode === 'online' ? app.cfg.me : 0;
@@ -617,7 +621,8 @@ window.BB = window.BB || {};
         else if (e.type === 'steal') { team = s.players[e.who].team; label = '스틸'; w = 4; }
         else if (e.type === 'zap') { team = s.players[e.by].team; label = '번개 감전'; w = 5; }
         else if (e.type === 'frozen') { team = s.players[e.by].team; label = '얼음 땡'; w = 5; }
-        else if (e.type === 'ankle') { team = s.players[e.by].team; label = '발목 브레이커'; w = 5; }
+        else if (e.type === 'ankle') { team = s.players[e.by].team; label = '스틸 피하기'; w = 5; }
+        else if (e.type === 'broke') { team = s.players[e.by].team; label = e.euro ? '유로 스텝' : '발목 브레이커'; w = 5; }
         else if (e.type === 'blown') { team = s.players[e.by].team; label = '회오리 스핀'; w = 6; }
         else if (e.type === 'magnet' && e.from === 1 - e.who) { team = s.players[e.who].team; label = '자석 강탈'; w = 6; }
         else if (e.type === 'putback') { team = s.players[e.who].team; label = '풋백 덩크'; w = 4; }
@@ -650,7 +655,7 @@ window.BB = window.BB || {};
     app.hl.kind = kind || 'best';
     app.hl.clips = app.hl.sets[app.hl.kind];
     if (!app.hl.clips.length) return;
-    if (app.rec && app.rec.conf) Object.assign(C, app.rec.conf);
+    app.hl.live = Object.assign({}, C); if (app.rec && app.rec.conf) Object.assign(C, app.rec.conf); // 경기 때와 같은 값으로 다시 보여 주고, 끝나면 지금 값으로 되돌린다
     app.hl.idx = -1; app.screen = 'replay'; showOnly(null);
     app.view.keys = null;
     $('hlDots').innerHTML = app.hl.clips.map((c, k) => `<button data-hl="${k}" title="${k + 1}. ${esc(c.label)}"></button>`).join('');
@@ -674,7 +679,7 @@ window.BB = window.BB || {};
     H.cur = s; H.prev = JSON.parse(JSON.stringify(s)); H.f = c.start; H.frac = 0;
   }
   function endHighlights() {
-    app.screen = 'result'; app.view.replay = null; R.reset(); $('hlNav').classList.add('hidden');
+    app.screen = 'result'; app.view.replay = null; R.reset(); $('hlNav').classList.add('hidden'); if (app.hl && app.hl.live) { Object.assign(C, app.hl.live); app.hl.live = null; }
     showOnly('result');
   }
   function lerpState(a, b, t) {
@@ -699,19 +704,23 @@ window.BB = window.BB || {};
     R.draw(lerpState(H.prev, H.cur, H.frac), app.view);
   }
   // 화면을 클릭하면 다음(왼쪽 1/4은 이전), 왼쪽·오른쪽으로 밀면 다음·이전
-  let hlDown = null;
+  //  톡 누르기는 click에서 처리한다: 손을 떼는 순간(pointerup) 결과 화면을 띄우면, 뒤이어 오는 click이 그 자리의 단추를 누를 수 있다
+  let hlDown = null, hlTap = null;
+  const hlClick = () => { if (hlTap === null) return; const r = canvas.getBoundingClientRect(), x = hlTap; hlTap = null; if (x < r.left + r.width * 0.25) prevClip(); else nextClip(); };
   canvas.addEventListener('pointerdown', (e) => { hlDown = app.screen === 'replay' ? e.clientX : null; });
-  canvas.addEventListener('click', () => { if (app.screen === 'ceremony') skipCeremony(); else if (app.screen === 'demo') demoSkip(); });
+  canvas.addEventListener('click', () => { if (app.screen === 'ceremony') skipCeremony(); else if (app.screen === 'demo') demoSkip(); else if (app.screen === 'replay') hlClick(); });
   window.addEventListener('pointerup', (e) => {
     if (hlDown === null || app.screen !== 'replay') { hlDown = null; return; }
-    const dx = e.clientX - hlDown, r = canvas.getBoundingClientRect(); hlDown = null;
-    if (Math.abs(dx) > 40) { if (dx < 0) nextClip(); else prevClip(); } else if (e.clientX < r.left + r.width * 0.25) prevClip(); else nextClip();
+    const dx = e.clientX - hlDown; hlDown = null; hlTap = Math.abs(dx) > 40 ? null : e.clientX;
+    if (hlTap === null) { if (dx < 0) nextClip(); else prevClip(); }
   });
   for (const [id, fn] of [['hlPrev', prevClip], ['hlNext', nextClip], ['hlClose', endHighlights]]) $(id).addEventListener('click', () => { $(id).blur(); if (app.screen === 'replay') fn(); });
 
   window.addEventListener('keydown', (e) => {
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return; // 글자 입력 칸에서만 단축키를 끈다
-    if (snNow) { if (!e.repeat && ['Enter', 'Escape', 'Space'].includes(e.code)) { saveNoticeOk(); e.preventDefault(); } return; }
+    if (e.repeat && ['Enter', 'Escape', 'Space', 'KeyP', 'KeyH', 'KeyF', 'KeyM', 'KeyR', 'F2', 'F3'].includes(e.code)) { e.preventDefault(); return; } // 누르고 있기: 한 번만(일시정지가 깜빡이거나 결과 화면을 지나쳐 버리지 않게)
+    const wantFile = snNow && document.activeElement === $('snFile') && e.code !== 'Escape'; // Tab으로 '파일로 저장'을 골랐으면 그 단추가 눌리게 둔다
+    if (snNow && !BB.Screens.seasonPopOpen()) { if (!e.repeat && !wantFile && ['Enter', 'Escape', 'Space'].includes(e.code)) { saveNoticeOk(); e.preventDefault(); } return; } // 시즌 결과가 함께 뜨면 그쪽이 위에 있으니 먼저 닫는다
     if (BB.Screens.seasonPopOpen()) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { BB.Screens.seasonPopHide(); e.preventDefault(); } return; }
     if (app.screen === 'story') { BB.Story.key(e); return; }
     if (app.screen === 'ceremony') { if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCeremony(); e.preventDefault(); } return; }
@@ -951,7 +960,8 @@ window.BB = window.BB || {};
     inp.addEventListener('input', () => {
       // 커리어·온라인 경기 중에는 바꿀 수 없음(보상·동기화 보호)
       if ((app.mode === 'online' || app.mode === 'career') && app.screen !== 'menu' && app.screen !== 'quick') { inp.value = C[key]; return; }
-      C[key] = parseFloat(inp.value); out.textContent = inp.value; if (key === 'threeDist') R.rebuild();
+      if (app.screen === 'replay') { inp.value = C[key]; return; }
+      C[key] = parseFloat(inp.value); out.textContent = inp.value; if (app.rec && ['match', 'ceremony'].includes(app.screen)) app.rec.tuned = true; if (key === 'threeDist') R.rebuild();
     });
     $('tuneRows').appendChild(row);
   }

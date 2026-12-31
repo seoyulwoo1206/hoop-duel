@@ -13,10 +13,13 @@ window.BB = window.BB || {};
   // 휴대폰(작은 터치 화면)은 3D 화질과 받는 양을 줄인다. ?lite=1/0 으로 바꿔 볼 수 있음
   BB.lite = q.has('lite') ? q.get('lite') !== '0' : BB.touch && Math.min(screen.width, screen.height) < 600;
   // 화면에 적는 키 이름: 터치일 때는 단추 이름으로
-  const NAME = { '↑': '슛', X: '액션', Z: '특수', C: '템', '←': '◀', '→': '▶', '↓': '▼' };
-  // 설명 글 안의 키도 단추 이름으로: ↑ → [슛], X → [액션] …
-  BB.keyText = (t) => (!BB.touch ? t : String(t).replace(/→ →/g, '▶▶').replace(/← ←/g, '◀◀').replace(/[←→↑↓]/g, (k) => ({ '↑': '[슛]', '↓': '[▼]', '←': '◀', '→': '▶' })[k]).replace(/(^|[^A-Za-z])([XZC])(?![A-Za-z])/g, (_, a, k) => a + '[' + NAME[k] + ']').replace(/Shift를 누른 채 방향키를 눌러도 똑같아요\.?/, '').replace(/방향키/g, '방향'));
-  BB.keyName = (k) => (BB.touch && NAME[k]) || k;
+  const NAME = { '↑': '슛', X: '제자리·스틸', Z: '특수', C: '템', '←': '◀', '→': '▶', '↓': '▼' };
+  // 설명 글 안의 키도 단추 이름으로: ↑ → [슛], X → [제자리] 또는 [스틸](공이 있으면 제자리, 없으면 스틸. 둘째 값으로 고름) …
+  //  '하고 나서'라는 뜻의 화살표(낱말 → 낱말)는 단추가 아니므로 그대로 둔다. 바뀐 이름에 맞게 을/를 같은 조사도 고친다
+  const THEN = '\u0001', JOSA = { 를: '을', 가: '이', 로: '으로', 는: '은', 와: '과' };
+  BB.keyText = (t, act) => (!BB.touch || !t ? t : String(t).replace(/,? 또는 Shift ?\+ ?(→|방향키)/g, '').replace(/([^→←( ]) → (?=[가-힣])/g, '$1 ' + THEN + ' ').replace(/→ →/g, '▶▶').replace(/← ←/g, '◀◀').replace(/[←→↑↓]/g, (k) => ({ '↑': '[슛]', '↓': '[▼]', '←': '◀', '→': '▶' })[k]).replace(/(^|[^A-Za-z])([XZC])(?![A-Za-z])/g, (_, a, k) => a + '[' + ({ X: act || '제자리', C: '아이템' }[k] || NAME[k]) + ']').replace(/\[제자리\] 제자리슛/g, '제자리슛').replace(/Shift를 누른 채 방향키를 눌러도 똑같아요\.?/, '').replace(/방향키/g, '방향')
+    .replace(/(\[슛\]|\[아이템\]|\[스틸\]|방향)((?:\([^)]*\))?)(를|가|로|는|와)(?![가-힣])/g, (m, w, p, j) => w + p + (w === '[스틸]' && j === '로' ? j : JOSA[j])).split(THEN).join('→'));
+  BB.keyName = (k, act) => (BB.touch && (k === 'X' && act || NAME[k])) || k;
 
   let pad = 0, latch = 0, dashT = 0, padId = null, ox = 0, oy = 0, oy0 = 0, side = 0, last = { d: 0, t: -9999 };
   const held = new Map(); // 손가락 → 비트
