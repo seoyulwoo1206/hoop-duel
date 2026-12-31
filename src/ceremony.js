@@ -214,7 +214,7 @@ window.BB = window.BB || {};
     else if (opp === 0) { tag = '한 점도 안 준 완승'; lost = '한 골도 못 넣다니…'; how = 'a'; }
     else if (diff >= 14) { tag = `${diff}점 차 압승`; lost = '연습하고 다시 온다!'; how = 'a'; }
     else if (diff <= 2) { tag = '한 끗 차 승리'; lost = '한 골만 더 넣었어도…'; how = 'b'; }
-    else { tag = { dunk: '골밑의 지배자', three: '3점 폭격', block: '철벽 수비', ankle: '빈틈없는 손놀림' }[scene]; lost = { dunk: '다음엔 꼭 이긴다!', three: '3점을 너무 내줬어…', block: '슛이 다 막혔어…', ankle: '공을 너무 뺏겼어…' }[scene]; }
+    else { tag = { dunk: L.dunk ? '골밑의 지배자' : '차곡차곡 쌓은 승리', three: '3점 폭격', block: '철벽 수비', ankle: '빈틈없는 손놀림' }[scene]; lost = { dunk: '다음엔 꼭 이긴다!', three: '3점을 너무 내줬어…', block: '슛이 다 막혔어…', ankle: L.stl >= L.ank ? '공을 너무 뺏겼어…' : '발목이 남아나질 않네…' }[scene]; }
     return { scene: scene === 'dunk' ? null : scene, tag: tag + (stat ? ' · ' + stat : ''), lost, how };
   }
   const key = (c) => (c.scene ? c.scene + ':' + c.look : c.look);

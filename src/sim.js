@@ -429,6 +429,7 @@ window.BB = window.BB || {};
   function doBlock(s, d, fromHeld) {
     const p = s.players[d], b = s.ball, shooterIdx = fromHeld ? b.holder : b.shooter;
     const sh = s.players[shooterIdx];
+    if (fromHeld && sh && b.fgZone < 0) fgAtt(s, shooterIdx, zoneOf(Math.abs(rimX(targetHoop(sh.team)) - sh.x), sh.chargeFrom3)); // 손에 든 채 블록당한 점프슛도 시도로 센다(덩크는 뛸 때 이미 셈)
     if (sh) { sh.charging = 0; sh.dunk = false; if (sh.act === 'dunk') sh.act = 'jump'; }
     const away = Math.sign(b.x - p.x) || p.facing;
     if (has(p, 'wall')) looseBall(s, -away * 1.6, 1.5, shooterIdx); // 철벽: 공이 블록한 사람 앞으로 떨어짐

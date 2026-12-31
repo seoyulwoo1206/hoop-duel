@@ -1,7 +1,7 @@
 // 경기 규칙 검사(진짜 단추 입력으로): 들어간 슛은 반드시 득점, 몸이 순간이동하지 않음, 끊긴 동작이 남지 않음. 실행: node tools/rules-test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let bad = 0; const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${ok ? '' : ` | 나온 값 ${JSON.stringify(got).slice(0, 400)} | 바란 값 ${JSON.stringify(want)}`}`); };
-const c = { console, Math, JSON, Object, Array, Date, Promise }; c.window = c; vm.createContext(c); for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f });
+const c = { console, Math, JSON, Object, Array, Date, Promise }; c.window = c; vm.createContext(c); for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'ceremony.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f });
 const { Sim: S, BTN: B, CONFIG: C, AI } = c.BB, rim = S.rimX(1);
 // 시작 자리와 공만 정하고, 그 뒤는 단추만
 const start = (o) => { const s = S.createMatch(o); while (s.phase !== 'play') S.step(s, [0, 0]); s.players[0].x = o.x0; s.players[1].x = o.x1; Object.assign(s.ball, { holder: o.holder || 0, state: 'held', lock: [0, 0], vx: 0, vy: 0 }); return s; };
@@ -29,5 +29,13 @@ const has = (s, type, who) => s.events.some((e) => e.type === type && (who === u
 }
 { // 학습형 AI가 알려 주는 말: 가장 적게 내준 수비를 '가장 잘 막은 수비'로
   const p = AI.loadLearn(), arms = Object.keys(p.def); p.def[arms[0]] = [10, -5]; p.def[arms[1]] = [10, -20]; p.def[arms[2]] = [10, -10]; const t = AI.learnInsights(p).find((x) => /가장 잘 막은/.test(x)); is('학습형 AI: 공격당 0.50점만 내준 수비를 가장 잘 막았다고 함', /0\.50점/.test(t || ''), true);
+}
+{ // 야투율 표: 손에 든 채 막힌 점프슛도 시도로 센다(막힌 횟수보다 놓친 횟수가 적을 수 없음). 넣은 점수와도 맞아야 함
+  let odd = 0, blocks = 0, sum = 0, held = 0; const st = Object.keys(c.BB.AI_STYLES); for (let g = 0; g < 40; g++) { const s = S.createMatch({ seed: 4000 + g * 7, supers: ['fire', 'fire'] }), ai = [0, 1].map((i) => AI.createAI(i, st[(g + i) % st.length], g + i, 'hard')), got = [0, 0], tries = (i) => s.fg[i][0] + s.fg[i][2] + s.fg[i][4]; for (let t = 0; t < 60 * 300 && s.phase !== 'over'; t++) { const was = [0, 1].map((i) => [tries(i), s.players[i].charging && !s.players[i].dunk && !s.players[i].onGround]); S.step(s, [AI.think(ai[0], s), AI.think(ai[1], s)]); for (const e of s.events) if (e.type === 'block') { const i = 1 - e.who; got[i]++; if (was[i][1]) { held++; if (tries(i) !== was[i][0] + 1) odd++; } } } for (const i of [0, 1]) { const f = s.fg[i], miss = f[0] - f[1] + f[2] - f[3] + f[4] - f[5]; blocks += got[i]; if (miss < got[i]) odd++; if (2 * (f[1] + f[3]) + 3 * f[5] !== s.score[i]) sum++; } }
+  is('야투율: 막힌 슛이 모두 시도로 들어가고 점수와 맞음', [held > 15, odd, sum], [true, 0, 0]);
+}
+{ // 학습형 AI가 하지 않는 반응을 한다고 말하지 않음, 세리머니 문구가 경기 내용과 맞음
+  const p = AI.loadLearn(); p.shots = [1, 1, 20]; p.gapN = 100; p.gapSum = 200; is('학습형 AI: 없는 반응을 말하지 않음', AI.learnInsights(p).filter((t) => /바짝 붙어 막음|먼 거리 슛을 더 쏨/.test(t)), []);
+  const say = (L, a, b) => c.BB.Ceremony.choose({ winner: 0, score: [a, b], tl: [Object.assign({ stl: 0, ank: 0, dunk: 0, three: 0, blk: 0, down: 0 }, L), {}], lead: { team: 0, clock: 40, pts: 2 } }); is('세리머니: 덩크가 없으면 "골밑의 지배자"가 아님', [/골밑의 지배자/.test(say({}, 10, 4).tag), /골밑의 지배자/.test(say({ dunk: 3 }, 10, 4).tag)], [false, true]); is('세리머니: 발목 브레이크로 이겼으면 "너무 뺏겼어"가 아님', [/뺏겼어/.test(say({ ank: 6 }, 10, 4).lost), /뺏겼어/.test(say({ stl: 6 }, 10, 4).lost)], [false, true]);
 }
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

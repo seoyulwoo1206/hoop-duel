@@ -156,10 +156,10 @@ window.BB = window.BB || {};
   // [사용자 피드백] "커리어 경기 중에 목표를 했는지 옆에 떠야 할 듯" → 경기 중 진행 상황
   //  state: 'done' 달성 / 'keep' 지금 점수로 끝나면 달성 / 'ing' 진행 중 / 'fail' 실패
   function goalsLive(keys, s) {
-    const over = s.phase === 'over', d = s.score[0] - s.score[1];
+    const over = s.phase === 'over', d = s.score[0] - s.score[1], max = !s.overtime ? 99 : d ? 0 : 3; // 연장은 첫 골로 끝나서 3점 차까지만
     return (keys || []).filter((k) => GOALS[k]).map((k) => {
-      const G = GOALS[k], ok = d >= G.n;
-      return { key: k, t: '★'.repeat(G.star) + ' ' + G.t, state: over ? (ok ? 'done' : 'fail') : ok ? 'keep' : 'ing', prog: ok ? '이대로 끝나면 달성' : `${G.n - d}점 더` };
+      const G = GOALS[k], ok = d >= G.n, cant = !over && d + max < G.n;
+      return { key: k, t: '★'.repeat(G.star) + ' ' + G.t, state: over ? (ok ? 'done' : 'fail') : ok ? 'keep' : cant ? 'fail' : 'ing', prog: ok ? '이대로 끝나면 달성' : cant ? '연장은 첫 골로 끝나요' : `${G.n - d}점 더` };
     });
   }
 

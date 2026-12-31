@@ -628,8 +628,8 @@ window.BB = window.BB || {};
         else if (e.type === 'broke') { team = s.players[e.by].team; label = e.euro ? '유로 스텝' : '발목 브레이커'; w = 5; }
         else if (e.type === 'blown') { team = s.players[e.by].team; label = '회오리 스핀'; w = 6; }
         else if (e.type === 'magnet' && e.from === 1 - e.who) { team = s.players[e.who].team; label = '자석 강탈'; w = 6; }
-        else if (e.type === 'putback') { team = s.players[e.who].team; label = '풋백 덩크'; w = 4; }
-        if (label) cand.push({ f, kind: label, label: who(team) + ' · ' + label, w: w + (team === me ? 2 : 0) });
+        else if (e.type === 'putback') { team = s.players[e.who].team; label = '풋백'; w = 4; }
+        if (label) cand.push({ f, team, kind: label, label: who(team) + ' · ' + label, w: w + (team === me ? 2 : 0) });
       }
     }
     cand.sort((a, b) => b.w - a.w || a.f - b.f);
@@ -648,8 +648,8 @@ window.BB = window.BB || {};
     const full = [];
     for (const c of cand.slice().sort((a, b) => a.f - b.f)) {
       const last = full[full.length - 1];
-      if (last && c.f - 110 <= last.end) { last.end = Math.min(inputs.length, c.f + 50); last.label += ' → ' + c.label.split(' · ').slice(1).join(' · '); if (c.w >= 7) last.slowAt.push(c.f); }
-      else full.push({ label: c.label, at: c.f, slowAt: c.w >= 7 ? [c.f] : [], start: Math.max(0, c.f - 110), end: Math.min(inputs.length, c.f + 50) });
+      if (last && c.f - 110 <= last.end) { last.end = Math.min(inputs.length, c.f + 50); last.label += ' → ' + (c.team === last.team ? c.kind : c.label); last.team = c.team; /* 다른 사람의 장면이면 이름도 적는다 */ if (c.w >= 7) last.slowAt.push(c.f); }
+      else full.push({ team: c.team, label: c.label, at: c.f, slowAt: c.w >= 7 ? [c.f] : [], start: Math.max(0, c.f - 110), end: Math.min(inputs.length, c.f + 50) });
     }
     return { inputs, clips: best, full, sets: { best, full } };
   }
