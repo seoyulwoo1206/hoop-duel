@@ -46,4 +46,26 @@ const hold = (n, from) => { let t0 = -1; return (on) => { if (on && t0 < 0) t0 =
   { const B2 = W.Train.LESSONS.find((l) => l.id === 'block'), H2 = W.Train.LESSONS.find((l) => l.id === 'hands'); is('수비할 때의 ↑는 단추에 적힌 대로 [점프]', [/\[점프\]/.test(W.keyText(B2.how, '스틸')) && !/\[슛\]/.test(W.keyText(B2.how, '스틸')), /\[점프\]로 블록/.test(W.keyText(H2.tip)), W.keyText('↑는 블록 점프예요'), W.keyText('순간 같이 ↑로 블록!'), W.keyName('↑', '스틸'), W.keyName('↑', '제자리')], [true, true, '[점프]는 블록 점프예요', '순간 같이 [점프]로 블록!', '점프', '슛']); }
   is('예: 더블 클러치', W.keyText('↑ 덩크 점프 → ↑를 누른 채'), '[슛] 덩크 점프 → [슛]을 누른 채'); is('예: 유로 스텝', W.keyText('골대 쪽으로 대시(→ → 또는 Shift+→)하다가 ↓ → 두 걸음으로'), '골대 쪽으로 대시(▶▶)하다가 [▼] → 두 걸음으로'); is('예: 대시', W.keyText('같은 방향키를 빠르게 두 번(← ← 또는 → →), 또는 Shift + 방향키'), '같은 방향을 빠르게 두 번(◀◀ 또는 ▶▶)'); is('예: 스틸은 [스틸], 아이템은 [아이템]', [W.keyText('멈추면 X', '스틸'), W.keyText('깜빡이면 C')], ['멈추면 [스틸]', '깜빡이면 [아이템]']); is('키보드에서는 그대로', BB.keyText('↑를 꾹'), '↑를 꾹');
 }
+{ // 틀린 까닭을 말하지 않음, 앞의 표시가 남아 다른 기술로 성공하지 않음
+  const at = (id, set, ev) => { const L = T.LESSONS.find((l) => l.id === id), s = BB.Sim.createMatch({ seed: 5 }); s.phase = 'play'; const t = T.begin(id, s); if (set) set(s, t); s.events = [ev]; T.update(t, s); return [t.n, t.msgT > 0 ? t.msg : '']; }, shot = (o) => Object.assign({ type: 'shot', who: 0 }, o);
+  is('뱅크슛: 딱 맞춘 슛에 늦었다고 하지 않음', at('bank', null, shot({ bankAim: true, grade: 'perfect' }))[1], '');
+  const near = at('hands', (s) => { s.players[0].x = s.players[1].x - 0.8; s.players[0].hands = true; }, { type: 'shot', who: 1 })[1]; is('손 들기: 바로 앞에 있으면 너무 멀다고 하지 않음', [/멀/.test(near), near !== ''], [false, true]);
+  is('달리며 X(플로터)를 쏘면 타이밍 탓을 하지 않음', ['shot', 'set', 'three'].filter((id) => /빨랐|늦었|아니라 X/.test(at(id, null, shot({ touch: 'floater', grade: 'floater', set: id === 'shot' && false }))[1])), []);
+  const s = BB.Sim.createMatch({ seed: 5 }); s.phase = 'play'; const t = T.begin('oop', s); Object.assign(s.ball, { alley: true, banked: true, touchKind: 'fade' }); t.resetAt = s.tick; s.events = []; T.update(t, s); is('다시 세우면 앞 슛의 표시(앨리웁·뱅크·플로터)가 지워짐', [!!s.ball.alley, !!s.ball.banked, s.ball.touchKind || ''], [false, false, '']);
+  { const s = BB.Sim.createMatch({ seed: 5 }); s.phase = 'play'; s.tick = 1000; const t = T.begin('shot', s); s.events = [shot({ grade: 'perfect' })]; T.update(t, s); is('퍼펙트 슛이 림에 닿을 때까지 장면을 되돌리지 않음', [t.n, t.resetAt - s.tick >= 90], [1, true]); }
+  const far = (id, key) => { const r = play(id, (me, s, t, k) => key(me, k), 1500); return [...r.said]; };
+  const a = far('oop', (me, k) => (k === 1 ? B.R | B.DASH : k > 3 && k < 20 ? B.UP | B.R : k <= 3 ? B.R : 0)); is('앨리웁: 멀어서 안 된 것을 대시 탓으로 하지 않음', [a.some((x) => /대시하는 중에/.test(x)), a.some((x) => /가까이/.test(x))], [false, true]);
+  const f = far('floater', (me, k) => (k < 12 ? B.R : k < 30 ? B.R | B.ACT : 0)); is('플로터: 멀어서 안 된 것을 달리기 탓으로 하지 않음', [f.some((x) => /달리면서 X/.test(x)), f.some((x) => /가까이/.test(x))], [false, true]);
+  // 초록에 들어온 뒤에는 계속 '지금 떼기'
+  const c = BB.Sim.createMatch({ seed: 5 }); c.phase = 'play'; const ct = T.begin('shot', c); Object.assign(c.players[0], { charging: 1, onGround: false }); is('말풍선: 막대가 초록에 있는 동안 떼라고 함', [C.greenCenter - 0.02, C.greenCenter, C.greenCenter + 0.05].map((m) => { c.players[0].marker = m; return !!T.coach(ct, c).now; }), [true, true, true]);
+  // 스틸: 공이 있는 쪽으로 보냄
+  const z = BB.Sim.createMatch({ seed: 5 }); z.phase = 'play'; const zt = T.begin('steal', z); z.players[1].facing = 1; z.players[0].x = z.players[1].x - 0.6; is('스틸: 상대가 오른쪽을 보면 오른쪽으로 가라고 함', T.coach(zt, z).k[0], '→');
+  // 골대 반대쪽으로 대시하면 앨리웁·유로 스텝을 시키지 않음
+  is('반대쪽 대시 중에는 앨리웁·유로 스텝을 시키지 않음', ['oop', 'euro'].map((id) => { const s = BB.Sim.createMatch({ seed: 5 }); s.phase = 'play'; const t = T.begin(id, s); Object.assign(s.players[0], { x: rim - 2.5, facing: -1, dashT: 6 }); return !!T.coach(t, s).now; }), [false, false]);
+  // Shift를 먼저 누르고 있는 것은 대시가 아니므로 그렇게 설명하지 않음
+  { const s = BB.Sim.createMatch({ seed: 5 }); while (s.phase !== 'play') BB.Sim.step(s, [0, 0]); const d = (seq) => { const q = JSON.parse(JSON.stringify(s)); let n = 0; for (const k of seq) { BB.Sim.step(q, [k, 0]); if (q.events.some((e) => e.type === 'dash')) n++; } return n; }; const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'train.js'), 'utf8'); is('대시 설명이 실제와 같음', [d([B.DASH, B.DASH, B.DASH | B.R]), d([B.R, B.R, B.R | B.DASH]), /Shift를 누른 채 방향키/.test(src)], [0, 1, false]); }
+  // 바로 한 판: 시간이 다 되기 직전에 성공해도 성공
+  { const s = BB.Sim.createMatch({ seed: 5 }), t = BB.Intro.begin(s); t.step = 1; t.at = 9.9; s.events = [{ type: 'score', team: 0 }]; BB.Intro.update(t, s); s.events = []; for (let k = 0; k < 80 && t.step === 1; k++) BB.Intro.update(t, s); is('바로 한 판: 막판에 넣은 골도 성공', t.ok, [true]);
+    const u = BB.Intro.begin(s); u.step = 2; s.events = [{ type: 'reach', who: 0, beat: true }]; BB.Intro.update(u, s); is('바로 한 판: 붙어서 헛손질했으면 더 가까이 가라고 하지 않음', /가까이/.test(u.msg), false); }
+}
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

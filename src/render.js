@@ -541,7 +541,7 @@ window.BB = window.BB || {};
       // 카메라 플래시
       for (const c of fx.camFlash) {
         const a = 1 - c.t / 0.25;
-        if (a <= 0) continue;
+        if (c.t < 0 || a <= 0) continue; // 음수 = 아직 터질 차례가 아님(전에는 한꺼번에 크게 터졌다)
         g.fillStyle = `rgba(255,255,255,${a})`; starPath(c.x, c.y, 9 * a + 3, 4, 0.25); g.fill();
         const rg = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, 22); rg.addColorStop(0, `rgba(255,255,255,${a * 0.6})`); rg.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = rg; circle(c.x, c.y, 22); g.fill();
@@ -784,7 +784,7 @@ window.BB = window.BB || {};
         o.ballAt = [ox + (sx(b.x) - ox) * o.turnX, sy(b.y)];
         ballL = [(sx(b.x) - ox) * f / PSK, (sy(b.y) - oy) / PSK];
       }
-      const running = p.onGround && Math.abs(p.vx) > 0.25;
+      const running = p.onGround && Math.abs(p.vx) > 0.25 && s.phase !== 'over';
       const ph = A.phase, sp = clamp(Math.abs(p.vx) / C.runSpeed, 0.4, 1.7);
       const defending = !hasBall && b.holder === 1 - idx && p.onGround && Math.abs(opp.x - p.x) < 3.2 && !BUSY[p.act];
       const oppShooting = b.holder === 1 - idx && (opp.charging || opp.dunk);
@@ -959,7 +959,10 @@ window.BB = window.BB || {};
       // 특수기 비행: 공 든 손을 들고 몸을 돌린다
       if (p.act === 'super') {
         o.spin = (A.superT || 0) * TAU * 1.1; o.face = 'roar'; o.snap = true;
-        if (ballL) { o.handN = [ballL[0] + 5, ballL[1] + 4]; o.handF = [ballL[0] - 10, ballL[1] + 2]; }
+        if (ballL) { // 공도 손과 함께 돈다(joints의 회전과 같은 식)
+          const [X, Y] = [ballL[0], ballL[1] + 70], cs = Math.cos(o.spin), sn = Math.sin(o.spin);
+          o.handN = [ballL[0] + 5, ballL[1] + 4]; o.handF = [ballL[0] - 10, ballL[1] + 2]; setBall(X * cs - Y * sn, X * sn + Y * cs - 70);
+        }
       }
       // 슛 뒤 팔로스루: 슛한 팔을 쭉 뻗고 손목을 꺾은 채(구스넥) 잠깐 유지
       //  ④ 팔을 끝까지 펴며 손목을 앞으로 꺾기(0.1초) → 받치던 손은 옆으로 떨어짐 → 꺾은 채 버티기 → 착지하며 내리기
@@ -1001,9 +1004,10 @@ window.BB = window.BB || {};
       // 득점 후 세리머니 / 실점(무릎 짚기)
       if (s.phase === 'scored' || s.phase === 'over') {
         const win = s.phase === 'over' ? s.winner === p.team : s.scoredTeam === p.team;
-        if (p.act !== 'hang') {
+        if (p.act !== 'hang' && !(A.hk > 0)) { // 림을 놓아도 몸이 내려오기 전까지는 매달린 자세 그대로
           if (win) { o.face = 'happy'; o.handN = [28, -164 + Math.sin(time * 14) * 10]; o.handF = [-26, -150 + Math.cos(time * 14) * 10]; if (p.onGround) o.hip -= Math.max(0, Math.sin(time * 9)) * 3; }
           else if (p.onGround) { o.face = 'sad'; o.hip = 14; o.lean = 0.42; o.handN = [20, -34]; o.handF = [10, -34]; o.footN = [12, -2]; o.footF = [-10, -2]; o.tilt = 0.08; }
+          if (hasBall && s.phase === 'over' && p.onGround) { if (win) { setBall(4, -172); o.handN = [14, -164]; o.handF = [-8, -164]; } else { setBall(22, -46); o.handN = [26, -42]; o.handF = [14, -42]; } } // 공을 든 채 끝나면 공이 허공에 멈춰 있었다
         }
       }
       // 착지 충격
@@ -1506,7 +1510,7 @@ window.BB = window.BB || {};
         capPath(cx + 1, cy, r, 0.55, 1.0); g.fill(); g.stroke(); hairShine(cx, cy, r, ch);
         g.fillStyle = hexA(hair, 0.45); g.beginPath(); g.ellipse(cx - 6, cy - 2, 5, 9, 0, 0, TAU); g.fill(); // 옆머리(페이드)
       } else if (ch.style === 'buzz') {
-        g.globalAlpha = 0.8; capPath(cx + 1, cy, r, 0.62, 0.98); g.fill(); g.globalAlpha = 1;
+        const ga = g.globalAlpha; g.globalAlpha = ga * 0.8; capPath(cx + 1, cy, r, 0.62, 0.98); g.fill(); g.globalAlpha = ga; // 잔상에서는 원래 옅다
         g.fillStyle = hexA('#000000', 0.25); for (let k = 0; k < 22; k++) { const a = Math.PI * 1.1 + (k / 22) * Math.PI * 0.8; circle(cx + Math.cos(a) * r * 0.8, cy - 6 + Math.sin(a) * r * 0.8, 0.8); g.fill(); }
       } else if (ch.style === 'mohawk') {
         g.fillStyle = hexA(hair, 0.4); capPath(cx + 1, cy, r, 0.62, 0.98); g.fill();
@@ -1667,8 +1671,8 @@ window.BB = window.BB || {};
 
     // ── 이펙트 ──────────────────────────────────────────
     function banner(text, c1, c2, big, sub) { fx.banners = [{ text, c1, c2, t: 0, big, sub, rot: (Math.random() - 0.5) * 0.08 }]; }
-    function pop(x, y, text, color) { fx.pops.push({ x, y, text, color, t: 0 }); if (fx.pops.length > 3) fx.pops.shift(); }
-    function part(o) { fx.parts.push(Object.assign({ t: 0, life: 0.6, vx: 0, vy: 0, grav: 0, size: 4, rot: 0, vr: 0, color: '#fff', type: 'dust' }, o)); }
+    function pop(x, y, text, color) { while (fx.pops.some((q) => q.t < 0.3 && Math.abs(q.x - x) < 1.4 && Math.abs(q.y - y) < 0.4)) y += 0.42; /* 같은 때 나온 글자가 겹치지 않게 */ fx.pops.push({ x, y, text, color, t: 0 }); if (fx.pops.length > 3) fx.pops.shift(); }
+    function part(o) { if (fx.hold) return; /* 일시정지 중에는 불꽃과 먼지를 새로 만들지 않는다 */ fx.parts.push(Object.assign({ t: 0, life: 0.6, vx: 0, vy: 0, grav: 0, size: 4, rot: 0, vr: 0, color: '#fff', type: 'dust' }, o)); }
     function dust(x, y, n, dir) {
       for (let k = 0; k < n; k++) part({ type: 'dust', x: x + (Math.random() - 0.5) * 24, y: y - 2, vx: (dir || (Math.random() - 0.5) * 2) * (30 + Math.random() * 80), vy: -12 - Math.random() * 36, life: 0.5 + Math.random() * 0.3, size: 8 + Math.random() * 8, color: 'rgba(240,215,175,' });
     }
@@ -1713,7 +1717,7 @@ window.BB = window.BB || {};
           }
           case 'oopToss': { // 공을 띄우는 순간: 손에서 위로 바람 줄기
             const b = s.ball;
-            for (let k = 0; k < 8; k++) part({ type: 'line', x: sx(b.x) + (Math.random() - 0.5) * 20, y: sy(b.y) + 10, vx: (Math.random() - 0.5) * 40, vy: -260 - Math.random() * 120, life: 0.3, size: 2, color: '#ffffff' });
+            for (let k = 0; k < 8; k++) part({ type: 'line', x: sx(b.x) + (Math.random() - 0.5) * 20, y: sy(b.y) + 10, vx: (Math.random() - 0.5) * 40, vy: -260 - Math.random() * 120, life: 0.3, size: 14, color: 'rgba(255,255,255,' });
             break;
           }
           case 'slam': {
@@ -1869,16 +1873,17 @@ window.BB = window.BB || {};
       // 선수 애니메이션 상태
       for (let i = 0; i < 2; i++) {
         const p = s.players[i], A = fx.anim[i];
-        A.phase += Math.abs(p.vx) * dt / 0.8 * TAU;
+        if (!(s.freezeT > 0)) A.phase += Math.abs(p.vx) * dt / 0.8 * TAU; // 시간이 멈춘 동안 제자리에서 뛰지 않게
         A.blink -= dt; if (A.blink < 0) A.blink = 2 + Math.random() * 2.5;
         // 스프링으로 찌그러짐 복원
         A.sqV += (1 - A.sq) * 260 * dt; A.sqV *= Math.pow(0.0005, dt); A.sq += A.sqV * dt;
         if (p.act === 'hang') { A.hk = Math.min(1, (A.hk || 0) + dt / 0.12); A.hy = lerp(sy(p.y), sy(C.rimY) + 150 * (A.psk || PS), ease(A.hk)); } else if (A.hk > 0 && (p.onGround || sy(p.y) >= A.hy)) A.hk = 0;
-        A.relT += dt; A.landT += dt; A.stealT += dt; A.zapT += dt;
+        if (s.freezeT > 0 && s.freezeKind === 'rainbow' && s.freezeBy === i) A.relT = 0; else A.relT += dt; // 레인보우 슛도 팔을 뻗어 던지는 자세로
+        A.landT += dt; A.stealT += dt; A.zapT += dt;
         if (dt > 0) { A.hist.push([p.x, p.y]); if (A.hist.length > 8) A.hist.shift(); }
         if (p.act === 'thunder' && Math.random() < 0.5) sparks(sx(p.x), sy(p.y) - 60 - Math.random() * 60, 2, ['#bfe9ff', '#ffffff', '#5fc8ff'], 200);
         if (p.act === 'frozen' && Math.random() < 0.3) part({ type: 'snow', x: sx(p.x) + (Math.random() - 0.5) * 90, y: sy(p.y) - 180, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 30, life: 1.2, size: 3 + Math.random() * 3, color: '#ffffff' });
-        if (p.act === 'super') A.superT = (A.superT || 0) + dt / C.superFlightTime; else A.superT = 0;
+        A.superT = p.act === 'super' ? p.dunkT / (p.superFlight || C.superFlightTime) : 0; // 0 → 1: 꽂는 순간에 회전이 끝난다(전에는 시간이 멈춘 동안에도 돌아 거꾸로 꽂았다)
         if (p.act === 'spin' && Math.random() < 0.8) part({ type: 'line', x: sx(p.x) + (Math.random() - 0.5) * 80, y: sy(p.y) - 10 - Math.random() * 130, vx: (Math.random() < 0.5 ? -1 : 1) * 260, vy: 0, life: 0.2, size: 16 + Math.random() * 20, color: 'rgba(190,255,215,' });
         if (p.fireT > 0 && Math.random() < 0.55) part({ type: 'fire', x: sx(p.x) + (Math.random() - 0.5) * 50, y: sy(p.y) - 40 - Math.random() * 100, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 50, life: 0.4, size: 7 + Math.random() * 7 });
         if (p.dashT > 0 && Math.random() < 0.6) part({ type: 'line', x: sx(p.x) - (p.facing || 1) * 30, y: sy(p.y) - 20 - Math.random() * 90, vx: -(p.facing || 1) * 300, vy: 0, life: 0.18, size: 18 + Math.random() * 22, color: 'rgba(255,255,255,' });
@@ -1893,7 +1898,7 @@ window.BB = window.BB || {};
       else if (fx.trail.length && dt > 0) fx.trail.shift();
       fx.rainbowBall = !!b.rainbow;
       if (b.rainbow && Math.random() < 0.7) part({ type: 'star', x: sx(b.x) + (Math.random() - 0.5) * 30, y: sy(b.y) + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 40, vy: 30, life: 0.7, size: 5 + Math.random() * 4, color: RAINBOW[(Math.random() * 7) | 0] });
-      if (fx.magnetT != null) fx.magnetT += dt;
+      fx.frz = s.freezeT > 0; if (fx.magnetT != null && !fx.frz) fx.magnetT += dt;
       for (const bo of fx.bolts) bo.t += dt;
       fx.bolts = fx.bolts.filter((bo) => bo.t < bo.life);
       if (fx.superBall && b.state !== 'held') for (let k = 0; k < 2; k++) part({ type: 'fire', x: sx(b.x) + (Math.random() - 0.5) * 12, y: sy(b.y) + (Math.random() - 0.5) * 12, vx: -b.vx * 12, vy: -30, life: 0.3, size: 8 + Math.random() * 8 });
@@ -1995,9 +2000,9 @@ window.BB = window.BB || {};
       }
       fx.banners = fx.banners.filter((b) => b.t < 1.45);
       for (const p of fx.pops) {
-        p.t += dt;
-        const a = Math.max(0, 1 - p.t / 0.9), k = elastic(p.t / 0.3);
-        comicText(p.text, sx(p.x), sy(p.y) - p.t * 50, 36 * (0.5 + 0.5 * k), '#ffffff', p.color, 0, a, 1, 36);
+        if (!(fx.frz && p.t > 0.3)) p.t += dt; // 시간이 멈춘 동안에는 글자도 남아 있다
+        const a = Math.max(0, 1 - p.t / 0.9), k = elastic(p.t / 0.3), hw = Math.min(W / 2, p.text.length * 18 + 12);
+        comicText(p.text, clamp(sx(p.x), hw, W - hw), sy(p.y) - p.t * 50, 36 * (0.5 + 0.5 * k), '#ffffff', p.color, 0, a, 1, 36);
       }
       fx.pops = fx.pops.filter((p) => p.t < 0.9);
     }
@@ -2191,7 +2196,7 @@ window.BB = window.BB || {};
       drawBallShadow(s.ball);
       // [사용자 피드백] "마지막 승리 모션에서 겹침" → 득점·경기 끝 세리머니 때 두 선수가 붙어 서 있으면 화면에서만 살짝 벌린다(경기 계산은 그대로)
       { const cele = s.phase === 'scored' || s.phase === 'over', dx0 = s.players[1].x - s.players[0].x, gap = 1.6;
-        const want = cele && s.ball.holder < 0 && Math.abs(dx0) < gap ? (gap - Math.abs(dx0)) / 2 : 0;
+        fx.hold = !!view.paused; const want = cele && s.ball.holder < 0 && !s.players.some((p, i) => p.act === 'hang' || fx.anim[i].hk > 0) && Math.abs(dx0) < gap ? (gap - Math.abs(dx0)) / 2 : 0;
         fx.sep = (fx.sep || 0) + (want - (fx.sep || 0)) * (1 - Math.exp(-(view.paused ? 0 : dt) * 6));
         if (fx.sep > 0.002) { const sg = dx0 >= 0 ? 1 : -1; s = Object.assign({}, s, { players: s.players.map((p, i) => Object.assign({}, p, { x: p.x + (i === 0 ? -sg : sg) * fx.sep })) }); } }
       const poses = [0, 1].map((i) => poseOf(s.players[i], i, s, view.looks[i]));
@@ -2214,7 +2219,7 @@ window.BB = window.BB || {};
         for (const i of order) {
           const p = s.players[i], o = poses[i]; if (wait3d(view.looks[i]) && view.hold3d) continue;
           const ballInfo = b.holder === i ? { at: o.ballAt || [sx(b.x), sy(b.y)], behind: !!o.ballBehind, ang: fx.ballAng } : null;
-          pics[i] = BB.R3D.renderPlayer(i, Object.assign(joints(p, i, s, view.looks[i], o), { outU: o.outU, outF: o.outF, wrN: o.wrN, wrF: o.wrF, legK: o.legK }), kitColors(p.team, curKits[i]), ballInfo, { K, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
+          pics[i] = BB.R3D.renderPlayer(i, Object.assign(joints(p, i, s, view.looks[i], o), { outU: o.outU, outF: o.outF, wrN: o.wrN, wrF: o.wrF, legK: o.legK }), kitColors(p.team, curKits[i]), ballInfo, { K, face: p.facing || 1, light: AR.light, dt: view.paused ? 0 : (view.fixedDt || fx.dtCrowd || 1 / 60), spin: o.spinK || 0, fast: p.dashT > 0 || p.act === 'spin' || p.xoverT > 0 || !!p.oop || p.act === 'clutch' || p.act === 'euro' });
         }
         if (b.holder < 0) ballPic = looseBall3d(b);
       }
@@ -2280,10 +2285,11 @@ window.BB = window.BB || {};
         }
         drawPlayer(p, i, s, view.looks[i], 1, o);
       };
-      for (const i of order) if (s.players[i].act !== 'hang') drawOne(i);
+      const onRim = (i) => s.players[i].act === 'hang' || fx.anim[i].hk > 0;
+      for (const i of order) if (!onRim(i)) drawOne(i);
       if (b.holder < 0 && nearRim) drawLooseBall(s);
       drawHoopFront(0); drawHoopFront(1);
-      for (const i of order) if (s.players[i].act === 'hang') drawOne(i); // 림에 매달린 선수는 림 앞에
+      for (const i of order) if (onRim(i)) drawOne(i); // 림에 매달린 선수는 림 앞에
       if (b.holder < 0 && !nearRim) drawLooseBall(s);
       // 자석 손: 공에서 끌어가는 선수 손까지 보라색 전기 줄
       if (b.magnet >= 0 && b.holder < 0 && fx.magnetT != null && fx.magnetT < 0.9) {

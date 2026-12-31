@@ -37,5 +37,17 @@ const pair = (p) => { const w = world(), A = w.browser(p ? HI : LO), B = w.brows
   }
   { // 게임을 켜 둔 채 초대 링크를 다른 창에서 엶
     const w = world(), H = w.browser(LO), G = w.browser(HI), h = H.open('new', '', true), g1 = G.open('new', '', true); await w.run(3000); g1.F.request(LO); await w.run(3000); h.F.accept(HI); await w.run(3000); h.F.createRoom({ mode: 'cup', need: 1 }); await w.run(500); const link = new URL(h.F.link(h.F.room)).search, g2 = G.open('new', link, true); await w.run(40000); g2.P.setTab('room'); g2.P.render(); const seen = g2.el('rmBody').innerHTML; is('초대 링크를 두 번째 창에서 열면 까닭과 "이 창에서 접속" 단추가 보임', /data-f="take"/.test(seen), true); g2.click('otRoom', { f: 'take' }); await w.run(15000); is('단추를 누르면 모임방에 들어감', !!g2.F.room && g2.F.room.id === h.F.room.id, true); }
+  { // 대회 중에 앱이 죽었다가(아무 말도 못 하고) 몇 초 뒤 새로 켠 사람: '접속 중'으로 남지 않고, 60초 뒤 빠짐. 방 번호를 가진 사람은 그대로 돌아옴
+    const w = world(), h = w.browser(LO).open('new', '', true), G = w.browser(HI); let g = G.open('new', '', true); await w.run(3000); g.F.request(LO); await w.run(3000); h.F.accept(HI); await w.run(3000); h.F.createRoom({ mode: 'cup', need: 1 }); g.F.join(LO, h.F.room.id); await w.run(3000); h.F.startCup(); await w.run(2000);
+    const on = () => { const m = h.F.room && h.F.room.members.find((q) => q.c === HI); return m ? m.on : '빠짐'; }, a = on(); w.kill(g); await w.run(5000); const s1 = g.ses; g = G.open('new', '', true, s1); await w.run(6000); const b = on(); w.kill(g); await w.run(5000); g = G.open('new', '', true); await w.run(8000); const d = on(); await w.run(70000); is('죽었다가 새로 켠 참가자: 방 번호가 있으면 접속 중, 없으면 끊김으로 보이고 60초 뒤 빠짐', [a, b, d, on()], [true, true, false, '빠짐']);
+  }
+  { // 방장이 잠깐 없는 사이에 새로고침한 참가자도 방으로 돌아옴
+    const w = world(), H = w.browser(LO), G = w.browser(HI); let h = H.open('new', '', true), g = G.open('new', '', true); await w.run(3000); g.F.request(LO); await w.run(3000); h.F.accept(HI); await w.run(3000); h.F.createRoom({ mode: 'cup', need: 1 }); g.F.join(LO, h.F.room.id); await w.run(3000); h.F.startCup(); await w.run(2000);
+    w.kill(h); await w.run(3000); w.kill(g); await w.run(1000); g = G.open('new', '', true, g.ses); await w.run(25000); h = H.open('new', '', true, h.ses); await w.run(25000); is('방장이 30초 비운 사이 새로고침해도 대회로 돌아옴', [!!g.F.room, !!h.F.room && h.F.room.members.filter((m) => m.on).length], [true, 2]);
+  }
+  { // 초대한 친구가 답하기 전에 새로고침 → 다시 초대할 수 있음 / 끊긴 사이에 내보낸 사람은 돌아와도 방에 못 있음
+    const w = world(), h = w.browser(LO).open('new', '', true), G = w.browser(HI); let g = G.open('new', '', true); await w.run(3000); g.F.request(LO); await w.run(3000); h.F.accept(HI); await w.run(3000); h.F.createRoom({ mode: 'cup', need: 1 }); h.F.invite(HI); await w.run(1000); const a = h.F.room.asked.length; g.close(); await w.run(3000); g = G.open('new', '', true); await w.run(10000); is('초대한 친구가 새로고침하면 "초대함"이 풀림', [a, h.F.room.asked.length, h.F.online(HI)], [1, 0, true]);
+    g.F.join(LO, h.F.room.id); await w.run(3000); const n = h.F.room.members.length; for (const x of h.F.info(HI).conns.slice()) x.close(); h.F.kick(HI); await w.run(40000); is('끊긴 사이에 내보낸 사람은 다시 이어져도 방에서 나감', [n, h.F.room.members.length, !!g.F.room, h.F.online(HI)], [2, 1, false, true]); g.F.join(LO, h.F.room.id); await w.run(3000); is('링크로 다시 들어오는 것은 전처럼 됨', h.F.room.members.length, 2);
+  }
   console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

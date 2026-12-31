@@ -33,6 +33,7 @@ let bad = 0; const is = (n, g, w) => { const ok = JSON.stringify(g) === JSON.str
         const p = await open(kind === 'PC 창' ? {} : phone(1000, 600), save), L = []; for (const [w, h] of sizes) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => { BB.AppApi.go('menu'); BB.AppApi.go('career'); document.querySelector('[data-ctab="map"]').click(); }); await p.waitForTimeout(120); const r = await p.evaluate(hit); if (r.over) L.push(`${w}×${h} 가림`); if (r.side) L.push(`${w}×${h} 옆 칸이 밀림`); if (r.out) L.push(`${w}×${h} 단추가 화면 밖`); if (process.env.SHOW) console.log(`   ${name} ${kind} ${w}×${h} ${r.low ? '(지도 아래쪽은 내려야 보임)' : ''}`); if (process.env.PICS && [568, 667, 768, 800, 1024, 1280].includes(w)) await p.screenshot({ path: `${process.env.PICS}/map_${name[0]}_${kind[0]}_${w}x${h}.png` }); } is(`${name} · ${kind} ${sizes.length}가지 크기에서 단추가 장 이름을 안 가림`, L, []); await p.context().close(); }
     },
   };
+  if (!Object.keys(T).some((k) => k.includes(pick))) { console.error('그런 이름의 검사가 없어요: ' + pick); process.exit(1); }
   for (const n of Object.keys(T).filter((k) => k.includes(pick))) { console.log('── ' + n); try { await T[n](); } catch (e) { bad++; console.log('실패 · ' + String(e.message).split('\n')[0].slice(0, 300)); } }
   is('화면 오류 없음', err, []); await B.close(); S.close(); console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

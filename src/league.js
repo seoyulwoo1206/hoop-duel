@@ -78,7 +78,7 @@ window.BB = window.BB || {};
       if (o && !wait && x.k && x.k !== 'result' && A.toast && !(mine && A.shown(x.seed))) A.toast(`🏆 주간 리그: ${o.state === 'ok' ? (!o.ff ? (o.gain ? '결과가 기록됐어요. 승점 +' + o.gain : '결과가 기록됐어요') : o.gain ? (o.ff === 2 ? '연결이 끊겨서' : '상대가 나가서') + ' 몰수승이에요. 승점 +3' : o.ff === 2 ? '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패예요' : '경기 중에 나가서 몰수패로 기록됐어요') : END[o.state] || '기록되지 않았어요'}`);
       if (mine) Object.assign(line, !o ? { k: 'wait', t: '서버에 연결하지 못했어요. 나중에 자동으로 다시 보낼게요' } : wait ? o.state === 'claim' ? { k: 'wait', t: '상대가 나갔거나 연결이 끊겼어요. 3분 안에 결과가 정해져요' } : { k: 'wait', t: x.next > Date.now() ? '아직 상대의 결과가 안 왔어요. 10분 안에 안 오면 이긴 결과가 그대로 기록돼요' : x.n < 12 ? '상대의 결과를 기다리는 중…' : '아직 상대의 결과가 안 왔어요. 하루 안에 오면 반영돼요' } : o.state === 'ok' ? { k: 'ok', t: `${o.ff === 2 ? (o.gain ? '연결이 끊겨서 몰수승! ' : '지던 중에 끊긴 경기는 하루 두 번째부터 몰수패 · ') : o.ff ? (o.gain ? '상대가 나가서 몰수승! ' : '경기 중에 나가서 몰수패 · ') : ''}${o.gain ? '승점 +' + o.gain : '승점 없음'}${o.me ? ` · 이번 주 ${o.me.p}점 · 지금 ${o.me.r}위` : ''}` } : { k: 'off', t: END[o.state] || '기록되지 않았어요' });
     }
-    save(); busy = false; show(); const again = D.q.filter((x) => x.n < 12).map((x) => Math.max(4000, (x.next || 0) - Date.now())); if (again.length) timer = setTimeout(flush, Math.min(...again));
+    save(); busy = false; show(); draw(); const again = D.q.filter((x) => x.n < 12).map((x) => Math.max(4000, (x.next || 0) - Date.now())); if (again.length) timer = setTimeout(flush, Math.min(...again));
   }
   // 결과 화면의 리그 한 줄
   function show() {
@@ -94,7 +94,8 @@ window.BB = window.BB || {};
   }
   const claimable = () => (last && last.g > 0 && last.week > D.got && BB.Career.WEEK_REWARDS.find((r) => last.r <= r.upto)) || null;
   const rw = (r) => `+${r.coins}코인${r.tokens ? ` · +${r.tokens}🎟` : ''}`;
-  function draw() { for (const el of boxes) if (el.isConnected && el.offsetParent) paint(el); else if (!el.isConnected) boxes.delete(el); }
+  function draw() { for (const el of boxes) if (el.isConnected && el.offsetParent) { if (!T[kind]) load(); paint(el); } // 결과가 정해져 순위표를 비웠으면 새로 받는다(전에는 '불러오는 중…'에서 멈췄다)
+    else if (!el.isConnected) boxes.delete(el); }
   function render(el) { if (!el.__lg) { el.__lg = true; el.addEventListener('click', click); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.lgname) { e.target.parentNode.querySelector('button').click(); } }); } boxes.add(el); load(); paint(el); }
   function paint(el) {
     const c = T[kind] || {}, d = c.d, me = d && d.me, left = d ? Math.max(0, d.endsIn - (Date.now() - c.at)) : 0, prize = claimable(), W = BB.Career.WEEK_REWARDS, cur = me && W.find((r) => me.r <= r.upto);

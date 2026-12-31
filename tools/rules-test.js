@@ -38,4 +38,21 @@ const has = (s, type, who) => s.events.some((e) => e.type === type && (who === u
   const p = AI.loadLearn(); p.shots = [1, 1, 20]; p.gapN = 100; p.gapSum = 200; is('학습형 AI: 없는 반응을 말하지 않음', AI.learnInsights(p).filter((t) => /바짝 붙어 막음|먼 거리 슛을 더 쏨/.test(t)), []);
   const say = (L, a, b) => c.BB.Ceremony.choose({ winner: 0, score: [a, b], tl: [Object.assign({ stl: 0, ank: 0, dunk: 0, three: 0, blk: 0, down: 0 }, L), {}], lead: { team: 0, clock: 40, pts: 2 } }); is('세리머니: 덩크가 없으면 "골밑의 지배자"가 아님', [/골밑의 지배자/.test(say({}, 10, 4).tag), /골밑의 지배자/.test(say({ dunk: 3 }, 10, 4).tag)], [false, true]); is('세리머니: 발목 브레이크로 이겼으면 "너무 뺏겼어"가 아님', [/뺏겼어/.test(say({ ank: 6 }, 10, 4).lost), /뺏겼어/.test(say({ stl: 6 }, 10, 4).lost)], [false, true]);
 }
+{ // X슛을 놓는 순간 골대 반대쪽 방향키를 누르고 있어도, 이미 떠난 공으로 크로스오버하지 않음
+  const out = []; for (const hold of [6, 14, 22, 60]) for (let seed = 1; seed <= 10; seed++) { const s = start({ seed, x0: rim - 4.6, x1: rim - 3.4 }); let shot = false; for (let t = 0; t < 90; t++) { S.step(s, [(t < hold ? B.ACT : 0) | (t > 2 ? B.L : 0), t > 2 ? B.L : 0]); if (has(s, 'shot', 0)) shot = true; if (shot && (has(s, 'crossover', 0) || has(s, 'broke', 1))) { out.push([hold, seed]); break; } if (shot && s.ball.holder >= 0) break; } if (!shot) out.push('안 쏨'); }
+  is('X슛: 공을 놓은 뒤에 크로스오버나 발목 브레이커가 나오지 않음', out.length, 0);
+}
+{ // 셀프 앨리웁 중에 얼음 땡을 맞으면 언 채로 잡아 꽂지 못함
+  let tried = 0, dunk = 0; for (let k = 4; k <= 30; k++) { const s = start({ seed: 3, x0: rim - 3.2, x1: rim - 1.6, supers: ['meteor', 'freeze'] }); s.players[1].superM = 1; let up = -1, ice = false; for (let t = 0; t < 260 && s.phase === 'play'; t++) { const a = t === 0 ? B.R | B.DASH : up < 0 && t >= 2 ? B.UP : 0; if (a & B.UP) up = t; S.step(s, [a, up >= 0 && t === up + k ? B.SUP : 0]); if (s.players[0].act === 'frozen' && s.ball.holder < 0) ice = true; if (ice && has(s, 'alley', 0)) dunk++; } if (ice) tried++; }
+  is('얼음 땡: 앨리웁을 띄운 뒤 얼면 잡지 못함', [tried > 5, dunk], [true, 0]);
+}
+{ // 스프링을 켠 셀프 앨리웁: 달리던 방향키를 계속 눌러도, 놓아도 똑같이 잡음
+  const go = (hold, d) => { const s = start({ seed: 3, x0: rim - d, x1: 1, items: [{ k: 'spring', lv: 1 }, null] }), p = s.players[0]; p.itemM = 1; for (let t = 0; t < 160; t++) { S.step(s, [t === 0 ? B.ITEM : t === 4 ? B.R | B.DASH : t === 7 ? B.R | B.UP : t < 7 || hold ? B.R : 0, 0]); if (has(s, 'alley', 0)) return 1; } return 0; };
+  const D = [4.1, 4.2, 4.3, 4.4, 4.5]; is('스프링 앨리웁: 방향키를 누르고 있어도 잡음', D.map((d) => go(true, d)), D.map((d) => go(false, d))); is('스프링 앨리웁: 놓으면 잡힘(검사가 뜻이 있는지)', D.some((d) => go(false, d)), true);
+}
+{ // 멈추는 동작이 대시 중에 나와도 미끄러지지 않음: 골대 반대쪽 대시 중 페이크, 발목을 빼앗긴 수비
+  const s = start({ seed: 3, x0: 6, x1: 1 }), p = s.players[0]; S.step(s, [B.L | B.DASH, 0]); S.step(s, [B.L, 0]); S.step(s, [B.DOWN, 0]); const x = p.x, fake = p.act; for (let t = 0; t < 14; t++) S.step(s, [0, 0]);
+  const q = start({ seed: 3, x0: 6, x1: 7.4 }), o = q.players[1]; q.players[0].facing = 1; S.step(q, [0, B.L | B.DASH]); S.step(q, [B.R | B.DASH, B.L]); S.step(q, [B.R, B.L]); let x1 = null, far = 0; for (let t = 0; t < 30; t++) { S.step(q, [B.R, t === 0 ? B.L | B.ACT : 0]); if (x1 == null && has(q, 'ankle', 1)) x1 = o.x; if (x1 != null && o.act === 'whiff') far = Math.max(far, Math.abs(o.x - x1)); }
+  is('대시 중 페이크: 그 자리에 멈춤', [fake, Math.abs(p.x - x) < 0.2], ['fake', true]); is('대시 중 발목을 빼앗긴 수비: 그 자리에 멈춤', [x1 != null, far < 0.2], [true, true]);
+}
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

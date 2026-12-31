@@ -450,7 +450,7 @@ window.BB = window.BB || {};
       return n ? { stage: hardOf(n), why: '하드 ' + (n.boss ? '관장' : '도장') } : null;
     }
     const open = nextStage();
-    if (open && open.id !== curId) return { stage: open, why: open.boss ? '관장 도전' : open.ci !== cur.ci ? '새 지역' : '다음 도장' };
+    if (open && open.id !== curId) return { stage: open, why: open.boss ? '관장 도전' : open.ci > cur.ci ? '새 지역' : '다음 도장' };
     if (open && open.id === curId) return null; // 아직 못 이긴 도장: '다시 도전'으로
     const ch = CHAPTERS[cur.ci], boss = ch.stages[ch.stages.length - 1];
     if (stageStatus(boss) === 'needStars') {
@@ -789,8 +789,8 @@ window.BB = window.BB || {};
   }
   function claimAll() {
     const d = load(), ds = dailyState(), before = { coins: d.coins, tokens: d.tokens, xp: d.xp, level: d.level };
-    const out = { count: 0, levelUps: [] };
-    for (const k of ds.picks.slice()) { const r = claimDaily(k); if (r) { out.count++; out.levelUps.push(...r.levelUps); } }
+    const out = { count: 0, levelUps: [], unlocks: [] };
+    for (const k of ds.picks.slice()) { const r = claimDaily(k); if (r) { out.count++; out.levelUps.push(...r.levelUps); out.unlocks.push(...r.unlocks); } }
     if (claimDailyBonus()) out.count++;
     for (const ms of MISSIONS) while (claimMission(ms.id)) out.count++;
     const a = load();

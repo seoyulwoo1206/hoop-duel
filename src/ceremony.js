@@ -35,7 +35,7 @@ window.BB = window.BB || {};
   //  3점(three): 달려드는 수비 위로 던져 넣기 / 블록(block): 덩크하러 온 상대를 쳐내기 / 스틸·발목(ankle): 크로스오버로 주저앉히기. 마지막 포즈는 선수마다 자기 것
   const WX = -300; // 3점 장면에서 던지는 자리
   function three(D) {
-    const h = D.hs * 1.12, x0 = WX + 28, y0 = 78 + 176 * h, t0 = 1.06, ti = 1.95, arc = [{ t: t0, b: ['P', x0, y0, 4], e: 'li' }];
+    const h = D.hs, x0 = WX + 28, y0 = 78 + 176 * h, t0 = 1.06, ti = 1.95, arc = [{ t: t0, b: ['P', x0, y0, 4], e: 'li' }];
     for (let k = 1; k <= 8; k++) { const u = k / 8; arc.push({ t: t0 + (ti - t0) * u, b: ['P', x0 + (HX - x0) * u, y0 + (RIM - y0) * u + 4 * 120 * u * (1 - u), 0], e: 'li' }); }
     return { name: '하늘 포물선', hoop: 1, ti, hs: D.hs, loop: D.loop, ox: WX + 10, ball: arc.concat(drop(ti)), keys: [
       { t: 0, x: WX - 40, hip: 8, lean: 0.14, hN: [22, -66], hF: [16, -70], b: ['NF'], cam: [0.3, 0.02, 640, WX + 40, 120] },
@@ -48,7 +48,7 @@ window.BB = window.BB || {};
       Object.assign({ t: ti + 0.5, hip: 2, lean: 0, e: 'out' }, D.end0, { flip: 0 })] };
   }
   function block(D) {
-    const h = D.hs * 1.12, up = 305 - 176 * h, ti = 1.4;
+    const h = D.hs, up = 305 - 176 * h, ti = 1.4;
     return { name: '출입 금지', hoop: 1, ti, hs: D.hs, loop: D.loop, ball: [
       { t: 0, b: ['P', -300, 60, -20], e: 'li' }, { t: 0.45, b: ['P', -190, 88, -20], e: 'li' }, { t: 0.85, b: ['P', -92, 120, -20], e: 'li' }, { t: 1.12, b: ['P', -46, 262, -16], e: 'out' }, { t: ti, b: ['P', 0, 312, 6], e: 'li' },
       { t: ti + 0.22, b: ['P', -190, 352, 70], e: 'li' }, { t: ti + 0.62, b: ['P', -430, 60, 170], e: 'li' }], keys: [

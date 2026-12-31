@@ -436,8 +436,9 @@ window.BB = window.BB || {};
       (s.table ? `<table class="pn-tab"><tr>${s.table.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${s.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '') +
       (s.items || []).map(([a, b]) => `<div class="pn-item"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('') + '</div>').join('');
   }
+  let seenAt = null;
   function render() {
-    const seen = lastSeen();
+    const seen = seenAt; // 창을 연 순간에 본 데까지: 소식 하나를 눌러도 나머지 NEW가 사라지지 않게
     document.getElementById('pnBody').innerHTML = `<div class="pn-head"><div class="pn-title">업데이트 소식</div><div class="pn-sub">후프 듀얼의 새 기능과 밸런스 변경을 알려 드려요</div></div>` +
       NEWS.map((n, k) => {
         const on = n.id === openId, isNew = seen !== null && NEWS.findIndex((q) => q.id === seen) > k || seen === null && k === 0;
@@ -454,7 +455,7 @@ window.BB = window.BB || {};
     document.getElementById('pnClose').textContent = auto === true ? '다시 보지 않기 (Enter)' : '확인 (Enter)';
     document.getElementById('pnOnce').classList.toggle('hidden', auto !== true);
     const el = document.getElementById('patchNote'); if (!el) return;
-    openId = NEWS[0].id; render();
+    openId = NEWS[0].id; seenAt = lastSeen(); render();
     el.classList.remove('hidden');
     document.getElementById('pnBody').scrollTop = 0;
     try { localStorage.setItem(KEY + '_ids', JSON.stringify([...new Set(seenIds().concat(NEWS.map((n) => n.id)))])); localStorage.setItem(KEY, NEWS[0].id); } catch (e) { /* 저장 불가 */ }

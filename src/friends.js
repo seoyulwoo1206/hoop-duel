@@ -114,7 +114,8 @@ window.BB = window.BB || {};
       const stale = L.seen && now() - L.seen > 3000; L.seen = now(); x.send(Object.assign({ t: 'hi', v: PROTO, r: L.nonce, id: room && room.members.some((m) => m.c === c) ? room.id : undefined }, meInfo()));
       // 서로 동시에 걸어 연결이 둘이면, 코드가 앞선 쪽이 건 연결만 남긴다(양쪽이 같은 답을 냄)
       const op = L.conns.filter((y) => y.open);
-      if (op.length > 1 && stale) { L.conns = [x]; for (const y of op) if (y !== x) y.close(); } // 전 연결이 이미 조용했으면 새 연결로 갈아탐
+      if (op.length > 1 && stale) { L.conns = [x]; for (const y of op) if (y !== x) y.close(); L.re = 1; // 상대가 새로 켠 것일 수 있다: 방에 있다는 말이 다시 올 때까지는 끊긴 것으로 본다(전에는 '접속 중'으로 남아 대회가 멈췄다)
+        if (isHost()) { const m = mem(c); if (m && m.on) { m.on = false; m.off = now(); push(); } } } // 전 연결이 이미 조용했으면 새 연결로 갈아탐
       else if (op.length > 1) { const keep = op.find((y) => (y.mine ? D.code < c : c < D.code)) || op[0]; L.conns = [keep].concat(L.conns.filter((y) => y !== keep)); setTimeout(() => { for (const y of op) if (y !== keep && keep.open) y.close(); }, 3000); }
     });
     x.on('data', (m) => { L.seen = now(); if (m && typeof m === 'object') onData(L, m); });
@@ -126,13 +127,14 @@ window.BB = window.BB || {};
     for (const k in tunnels) if (tunnels[k].to === L.c) tunnels[k].die();
     cb.msg(L.c, { t: 'lost' });
     if (room && isHost()) { const m = mem(L.c); if (m && m.on) { m.on = false; m.off = now(); push(); } } // 이미 끊긴 사람의 시각은 그대로 둔다(잠깐 이어졌다 끊길 때마다 60초를 새로 세서 대회가 멈췄다)
+    if (room && isHost() && !room.auto && room.asked.includes(L.c)) { room.asked = room.asked.filter((q) => q !== L.c); push(); } // 초대 쪽지는 끊기면 사라지므로 다시 초대할 수 있게
     if (was) { const f = fr(L.c); if (f) { f.t = now(); save(); } }
     change();
   }
   function noPeer(c) {
     const L = links[c]; if (L) { L.conns = L.conns.filter((x) => x.open); L.away = now(); L.reach = 0; change(); }
     const o = D.out.find((q) => q.c === c); if (o && o.fresh) { o.fresh = false; cb.toast({ kind: 'info', text: `${pretty(c)} 님이 지금 접속해 있지 않아요. 접속하면 친구 요청이 자동으로 가요` }); change(); }
-    if (want && want.host === c && !room) joinFail('방장이 지금 접속해 있지 않아요');
+    if (want && want.host === c && !room && !want.back) joinFail('방장이 지금 접속해 있지 않아요');
   }
   function send(c, m) { const x = pick(links[c]); if (!x) return false; try { x.send(m); return true; } catch (e) { return false; } }
   const meInfo = () => { const m = cb.me(); return { n: m.n, l: m.l, s: m.s }; };
@@ -147,7 +149,7 @@ window.BB = window.BB || {};
       { const q = isHost() && room.id === m.id ? mem(c) : null; if (q && !q.on) { q.on = true; q.off = 0; push(); } }
       const f = fr(c); if (f) send(c, { t: 'au', h: await sha(f.k + String(m.r) + D.code) });
       const o = D.out.find((q) => q.c === c); if (o) send(c, { t: 'fq', k: o.k }); // 내 목록에 있어도 상대가 나를 지웠으면 다시 신청할 수 있다
-      if (first) { roomHi(c); change(); }
+      if (first || L.re) { L.re = 0; roomHi(c); change(); }
       return;
     }
     if (m.t === 'au') { let f = fr(c); if (f && m.h === await sha(f.k + L.nonce + c) && (f = fr(c))) { const n = !L.ok; L.ok = true; f.n = L.n || f.n; f.l = L.l || f.l; f.t = now(); save(); if (n) cb.toast({ kind: 'on', code: c, text: `${f.n} 님이 접속했어요`, once: 'on' + c }); change(); } return; }
@@ -229,7 +231,7 @@ window.BB = window.BB || {};
     endRoom('');
   }
   function removeMember(c) { if (!isHost() || c === D.code) return; const m = mem(c); if (!m) return; room.members = room.members.filter((q) => q !== m); room.asked = room.asked.filter((q) => q !== c); if (room.cup && BB.Cup.drop(room.cup, c)) after(); push(); }
-  function kick(c) { send(c, { t: 'pe', id: room.id, k: 1 }); removeMember(c); }
+  function kick(c) { if (!send(c, { t: 'pe', id: room.id, k: 1 })) room.kicked = (room.kicked || []).concat(c); removeMember(c); }
   function setOpt(o) { if (!isHost() || room.phase === 'play') return; Object.assign(room, o); push(); }
   function startCup() {
     if (!isHost() || room.phase === 'play') return '방장만 시작할 수 있어요';
@@ -258,6 +260,7 @@ window.BB = window.BB || {};
     const c = L.c;
     if (m.t === 'pj') { // 들어오기: 방 번호를 아는 사람만(초대 받았거나 링크를 받은 사람)
       if (!isHost() || m.id !== room.id) { send(c, { t: 'pn', id: m.id, why: '방이 이미 끝났어요' }); return true; }
+      if (room.kicked && room.kicked.includes(c)) { room.kicked = room.kicked.filter((x) => x !== c); send(c, { t: 'pe', id: room.id, k: 1 }); return true; } // 끊긴 사이에 내보낸 사람: 그 말을 이제 전한다
       readInfo(L, m); let q = mem(c);
       if (!q) { if (room.members.length >= BB.Cup.MAX) { send(c, { t: 'pn', id: m.id, why: '방이 꽉 찼어요(8명)' }); return true; } q = { c, on: true, off: 0 }; room.members.push(q); cb.toast({ kind: 'info', text: `${L.n} 님이 들어왔어요` }); }
       q.n = L.n; q.l = L.l; q.on = true; q.off = 0; room.asked = room.asked.filter((x) => x !== c); push();
@@ -279,7 +282,7 @@ window.BB = window.BB || {};
   // 새로고침해도 방이 이어지게: 방장은 방 전체를, 참가자는 방 번호를 창에 저장해 둠
   function restoreRoom() {
     if (room || want) return; let r = null; try { r = JSON.parse(sessionStorage.getItem(ROOM)); } catch (e) { /* 없음 */ } if (!r) return;
-    if (r.ref) { join(r.host, r.id); return; }
+    if (r.ref) { join(r.host, r.id); if (want) want.back = 1; return; } // 방장도 새로고침 중일 수 있으니, 새로고침하지 않은 사람과 똑같이 기다린다
     if (!validRoom(r) || r.host !== D.code) return;
     room = r; for (const m of room.members) if (m.c !== D.code) { m.on = false; m.off = now(); connect(m.c); } push();
   }
@@ -309,7 +312,7 @@ window.BB = window.BB || {};
       if (room && beat % 3 === 0) for (const m of room.members) if (m.c !== D.code && !linked(m.c) && (D.code < m.c || beat % 9 === 0)) connect(m.c); // 방 사람끼리는 모두 직접 연결
       if (want && !linked(want.host)) connect(want.host);
     }
-    if (want && now() - want.t > 25000) joinFail('연결이 안 돼요. 다른 네트워크에서 다시 해 보세요');
+    if (want && now() - want.t > (want.back ? GONE_PLAY : 25000)) joinFail('연결이 안 돼요. 다른 네트워크에서 다시 해 보세요');
     if (room && isHost()) for (const m of room.members.slice()) if (!m.on && m.off && now() - m.off > (room.phase === 'play' ? GONE_PLAY : GONE_ROOM)) { cb.toast({ kind: 'info', text: `${m.n} 님의 연결이 돌아오지 않아 방에서 뺐어요` }); removeMember(m.c); }
     if (room && !isHost()) { if (linked(room.host)) room.gone = 0; else if (!room.gone) { room.gone = now(); change(); } else if (now() - room.gone > GONE_PLAY) endRoom('방장과 연결이 끊겼어요'); }
   }

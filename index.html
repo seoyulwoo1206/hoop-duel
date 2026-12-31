@@ -230,7 +230,7 @@
   .ranklabel { font-weight:800; font-size:32px; color:var(--tc); }
   .rpbar { height:14px; border-radius:7px; background:#0b0d24; border:1px solid var(--line); overflow:hidden; margin:6px auto 2px; max-width:360px; } .rpbar i { display:block; height:100%; background:linear-gradient(90deg, var(--tc), #ffffff); }
   .stairs { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:112px; margin:6px auto 4px; } .stp { position:relative; flex:1 1 0; max-width:26px; height:var(--h); border-radius:5px 5px 2px 2px; background:var(--surf2); border:1px solid #343a85; } .stp i { position:absolute; left:0; right:0; bottom:1px; font-style:normal; font-size:12px; text-align:center; opacity:.55; }
-  .stp.on { background:linear-gradient(180deg, var(--tc), color-mix(in srgb, var(--tc) 35%, #14173c)); border-color:var(--tc); } .stp.on i { opacity:1; } .stp.cur { box-shadow:0 0 14px var(--tc); border-color:#fff; } .stp em { position:absolute; top:-22px; left:50%; transform:translateX(-50%); font-style:normal; font-size:11px; font-weight:900; color:#0b0d24; background:#fff; border-radius:999px; padding:1px 6px; animation:nodePulse 1.2s infinite; } .stp.mark { outline:2px dashed rgba(255,255,255,.6); outline-offset:1px; }
+  .stp.on { background:linear-gradient(180deg, var(--tc), #14173c); border-color:var(--tc); } .stp.on i { opacity:1; } .stp.cur { box-shadow:0 0 14px var(--tc); border-color:#fff; } .stp em { position:absolute; top:-22px; left:50%; transform:translateX(-50%); font-style:normal; font-size:11px; font-weight:900; color:#0b0d24; background:#fff; border-radius:999px; padding:1px 6px; animation:nodePulse 1.2s infinite; } .stp.mark { outline:2px dashed rgba(255,255,255,.6); outline-offset:1px; }
   .season { max-width:420px; margin:6px auto; } .sdots { display:flex; gap:4px; justify-content:center; } .sdots span { flex:1 1 0; font-size:12px; font-weight:900; padding:4px 0; border-radius:7px; text-align:center; background:#12143a; color:#6d74b5; border:1px solid #343a85; } .sdots .w { background:#1d7a45; color:#fff; border-color:#7dff8a; } .sdots .l { background:#7a2432; color:#ffd9d9; border-color:#ff8a8a; } .sdots .o { background:#7a5a1d; color:#f3f5ff; border-color:#ffd23f; }
   .spbar { position:relative; height:14px; border-radius:7px; background:#0b0d24; border:1px solid var(--line); margin:24px 0 4px; } .spbar i { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,#5fc8ff,#7dff8a); } .spbar b { position:absolute; top:-5px; bottom:-5px; width:3px; margin-left:-1px; background:#ffd23f; } .spbar b.lstay { background:#ff8a5d; } .spbar u { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); font-size:11px; text-decoration:none; white-space:nowrap; color:#ffe07a; } .spbar .lstay u { color:#ffb08a; } .spts { font-size:13px; text-align:center; } .sgoal { font-weight:900; color:var(--gold); margin:4px 0; }
   #seasonPop { z-index:45; } .spcard { text-align:center; border-color:var(--tc) !important; min-width:min(520px,92vw); animation:resIn .45s cubic-bezier(.2,1.3,.4,1); } .sp-t { font-weight:800; font-size:56px; line-height:1.1; color:var(--tc); } .sp-stay .sp-t { color:#c9d2e0; } .sp-down .sp-t { color:#8fa0d8; }
@@ -240,7 +240,7 @@
   .ropp canvas { width:150px; height:75px; }
   .rhist { display:flex; gap:4px; flex-wrap:wrap; justify-content:center; margin-top:8px; font-size:11px; } .rhist span { padding:2px 6px; border-radius:6px; background:var(--surf2); } .rhist .w { color:#7dff8a; } .rhist .l { color:#ff8a8a; }
   .ladder .lrow { display:grid; grid-template-columns: 34px 90px 1fr auto; gap:6px; align-items:center; padding:6px 8px; margin-bottom:5px; border-radius:10px; background:var(--surf2); border:1px solid transparent; font-size:12px; }
-  .ladder .lrow.cur { border-color:var(--tc); box-shadow:var(--tc) 50%, transparent); } .ladder .lrow b { color:var(--tc); font-size:14px; } .ladder .li { font-size:22px; } .ladder .lrow.got .lr { color:#7dff8a; }
+  .ladder .lrow.cur { border-color:var(--tc); box-shadow:0 0 10px var(--tc); } .ladder .lrow b { color:var(--tc); font-size:14px; } .ladder .li { font-size:22px; } .ladder .lrow.got .lr { color:#7dff8a; }
   .msec { margin-bottom:10px; }
   .claimall { display:flex; justify-content:center; margin:2px 0 10px; }
   .claimall button { animation: claimPulse 1.2s ease-in-out infinite; }
@@ -332,7 +332,7 @@
   #stChap.pop { animation:stPop .5s cubic-bezier(.2,1.5,.4,1); }
   @keyframes stPop { from { transform:translateY(-10px) scale(.92); opacity:0; } to { transform:none; opacity:1; } }
   .st-cast { position:absolute; left:0; right:0; bottom:128px; display:flex; justify-content:space-between; padding:0 4%; pointer-events:none; }
-  .st-cast canvas { width:min(38vw,430px); height:auto; pointer-events:auto; cursor:pointer; filter:brightness(.55) saturate(.7); transform:scale(.92); transform-origin:bottom center; transition:filter .2s, transform .2s; }
+  .st-cast canvas { width:min(38vw, 430px, max(120px, calc(100vh - 150px))); width:min(38vw, 430px, max(120px, calc(100dvh - 150px))); height:auto; pointer-events:auto; cursor:pointer; filter:brightness(.55) saturate(.7); transform:scale(.92); transform-origin:bottom center; transition:filter .2s, transform .2s; }
   .st-cast canvas.talk { filter:none; transform:scale(1.02); }
   #stR { transform:scaleX(-1) scale(.92); } #stR.talk { transform:scaleX(-1) scale(1.02); } #stR.gone { visibility:hidden; }
   #stBox { position:relative; z-index:2; margin:0 4% 22px; min-height:116px; padding:16px 22px 26px; border-radius:16px; background:rgba(10,12,34,0.92); border:2px solid rgba(255,255,255,0.22); cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.45); }
@@ -364,8 +364,9 @@
 
   /* ── 터치 조작 ── 단추는 경기장 양옆 빈자리(--gut)에만 놓아 선수·점수판을 가리지 않는다 */
   #touch, #rotate, #demoGo, .touchonly { display:none; } body:not(.touch) .touchbr { display:none; }
+  :root { --vh:100vh; } @supports (height:100dvh) { :root { --vh:100dvh; } } /* var()가 든 줄은 옛 브라우저용 대비 줄이 듣지 않아서 여기서 고른다 */
   body.touch { --gut:max(98px, env(safe-area-inset-left), env(safe-area-inset-right)); display:flex; align-items:center; justify-content:center; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
-  body.touch #wrap { width:min(calc(100vw - 2 * var(--gut)), calc(100vh * 16 / 9)); width:min(calc(100vw - 2 * var(--gut)), calc(100dvh * 16 / 9)); margin:0; flex:none; border-radius:0; }
+  body.touch #wrap { width:min(calc(100vw - 2 * var(--gut)), calc(var(--vh) * 16 / 9)); margin:0; flex:none; border-radius:0; }
   body.touch #hint, body.touch .keys, body.touch:not(.kbd) #btnLocal2, body.touch #btn3d { display:none; }
   body.touch.kbd #hint.two { display:block; position:fixed; left:0; right:0; bottom:4px; z-index:4; text-align:center; } /* 터치 되는 노트북에서 2인용: 키 안내는 보여 준다 */
   body.touch .overlay, body.touch #patchNote, body.touch #saveNote, body.touch #splash { position:fixed; } body.touch .overlay .card { touch-action:pan-y; }
@@ -388,7 +389,7 @@
   @media (max-height:360px) { #tBtns { gap:5px; } #tBtns [data-btn="UP"] { width:80px; height:80px; } #tBtns button { width:62px; height:62px; } #tBtns [data-btn="SUP"], #tBtns [data-btn="ITEM"] { width:52px; height:52px; } }
   /* 전체 화면이 아닌 휴대폰(주소창이 자리를 차지해 높이 220~270): 양옆이 넓게 남으므로 단추를 두 줄로, 위 단추는 가로로 */
   @media (max-height:270px) {
-    body.touch { --gut:max(118px, min(150px, calc((100vw - 100vh * 16 / 9) / 2))); --gut:max(118px, min(150px, calc((100vw - 100dvh * 16 / 9) / 2))); }
+    body.touch { --gut:max(118px, min(150px, calc((100vw - var(--vh) * 16 / 9) / 2))); }
     body.touch .topbtns { left:8px; top:6px; flex-direction:row; } body.touch .topbtns button { width:38px; height:32px; }
     #tArea { top:46px; } #tPad { --s:120px; bottom:10px; }
     #tBtns { right:6px; display:grid; grid-template-columns:auto auto; justify-content:end; justify-items:center; gap:8px; } #tBtns [data-btn="UP"] { width:74px; height:74px; } #tBtns [data-btn="ACT"] { width:60px; height:60px; }
@@ -399,12 +400,12 @@
   #rotate .ph { width:64px; height:108px; border:5px solid #f3f5ff; border-radius:14px; animation:turn 2.2s ease-in-out infinite; } @keyframes turn { 0%,25% { transform:none; } 60%,100% { transform:rotate(-90deg); } }
   #rotate b { font-weight:800; font-size:28px; color:var(--gold); margin-top:14px; }
   /* 낮은 화면(가로로 든 휴대폰): 메뉴를 촘촘하게 */
-  body.touch .card { max-width:calc(100vw - 16px); max-height:calc(100vh - 10px); max-height:calc(100dvh - 10px); border-radius:16px; }
+  body.touch { --safe:max(8px, env(safe-area-inset-left), env(safe-area-inset-right)); } body.touch .card { max-width:calc(100vw - 2 * var(--safe)); max-height:calc(100vh - 10px); max-height:calc(100dvh - 10px); border-radius:16px; }
   @media (max-height:500px) {
     body.touch .logoimg { height:74px; } body.touch .card.home { width:min(700px, 96vw); padding:6px 16px 8px; } body.touch .sub { display:none; } body.touch .namerow { margin-top:4px; }
     body.touch .homebtns { gap:7px; margin:8px 0 5px; } body.touch .homebtns .hb { padding:7px 10px !important; } body.touch .homebtns .hb b { font-size:18px !important; } body.touch .homebtns .hb small { font-size:11px; }
     body.touch #menu.first .homebtns { grid-template-columns:repeat(5,1fr); } body.touch #menu.first .homebtns .hb b { font-size:15px !important; white-space:nowrap; } body.touch #goNow { padding:12px 16px; margin-top:6px; }
-    body.touch .card.wide { zoom:0.8; width:calc((100vw - 16px) / 0.8); max-width:none; max-height:calc((100vh - 10px) / 0.8); max-height:calc((100dvh - 10px) / 0.8); padding:6px 14px 8px; }
+    body.touch .card.wide { zoom:0.8; width:calc((100vw - 2 * var(--safe)) / 0.8); max-width:none; max-height:calc((100vh - 10px) / 0.8); max-height:calc((100dvh - 10px) / 0.8); padding:6px 14px 8px; }
     body.touch #menu:not(.first) .homebtns { grid-template-columns:repeat(3,1fr); } body.touch .namerow input { padding:3px 10px; font-size:16px; } body.touch .touchonly .mini { padding:4px 10px; font-size:12px; } body.touch #patchNote .card { padding:8px 14px; } body.touch .pn-title { font-size:22px; }
     body.touch .big { font-size:36px; margin:0; } body.touch .cbody button.big { font-size:16px; padding:10px 6px; } body.touch .mapside { max-height:calc((100vh - 10px) / 0.8 - 112px); max-height:calc((100dvh - 10px) / 0.8 - 112px); } body.touch #resultScore { font-size:30px; } body.touch #result .card { padding:6px 14px 8px; } body.touch #result button { padding:8px 12px; font-size:14px; } body.touch #resultBtns { position:sticky; bottom:-8px; margin-top:8px !important; padding:6px 0 8px; background:rgb(18,20,38); }
     body.touch .lessons { grid-template-columns:repeat(2,1fr); }

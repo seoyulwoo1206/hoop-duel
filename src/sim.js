@@ -63,7 +63,7 @@ window.BB = window.BB || {};
   // 멈춤 효과를 거는 곳은 모두 여기로: 보호대 중이면 막힘
   function stunPlayer(s, o, idx, act, sec) {
     if (o.guardT > 0) { emit(s, 'guard', { who: idx }); return false; }
-    o.act = act; o.actT = Math.max(1, stunFrames(o, sec)); o.charging = 0; o.dunk = false; o.dashT = 0;
+    o.act = act; o.actT = Math.max(1, stunFrames(o, sec)); o.charging = 0; o.dunk = false; o.dashT = 0; o.oop = false; // 언 채로 앨리웁을 잡아 꽂던 것
     return true;
   }
 
@@ -448,7 +448,7 @@ window.BB = window.BB || {};
     if (!ok) { p.act = 'whiff'; p.actT = Math.round(C.stealWhiff / C.dt); emit(s, 'reach', { who: i }); return; }
     // [사용자 피드백] "대시가 X에 다 걸린다" → 대시·크로스오버 중인 선수는 스틸 불가, 손을 뻗은 쪽이 휘청(발목 빼앗김)
     if (o.evadeT > 0) {
-      p.act = 'whiff'; p.actT = Math.round(C.ankleTime * (has(o, 'ankle') ? 1.7 : 1) / C.dt); p.vx = 0;
+      endDash(p); p.act = 'whiff'; p.actT = Math.round(C.ankleTime * (has(o, 'ankle') ? 1.7 : 1) / C.dt); p.vx = 0;
       emit(s, 'ankle', { who: i, by: 1 - i }); return;
     }
     // 공은 상대가 바라보는 쪽에 있음 → 그쪽에서 손을 뻗으면 정면
@@ -606,7 +606,7 @@ window.BB = window.BB || {};
         }
       }
       if (hasBall && downPress && p.act !== 'fake' && p.act !== 'euro') {
-        p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; if (has(p, 'fake')) p.fakeBuff = Math.round(1.0 / dt); emit(s, 'fake', { who: i }); return;
+        endDash(p); p.act = 'fake'; p.actT = Math.round(C.fakeTime / dt); p.vx = 0; if (has(p, 'fake')) p.fakeBuff = Math.round(1.0 / dt); emit(s, 'fake', { who: i }); return;
       }
       if (!hasBall && upPress) {
         p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.jumpAt = s.tick; p.act = 'jump'; emit(s, 'jump', { who: i }); return;
@@ -678,7 +678,7 @@ window.BB = window.BB || {};
       const a = (Math.abs(target) > Math.abs(p.vx) && Math.sign(target) === Math.sign(p.vx || target)) ? C.groundAccel : C.groundDecel;
       if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt);
       else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
-      if (canMove && dir && dir !== p.facing && hasBall) { p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round((has(p, 'ankle') ? 0.4 : C.crossoverTime) / dt)); emit(s, 'crossover', { who: i });
+      if (canMove && dir && dir !== p.facing && b.holder === i) { /* 방금 쏜 공으로는 크로스오버를 못 한다 */ p.xoverT = C.crossoverTime; p.xoverFrom = p.facing; p.evadeT = Math.max(p.evadeT || 0, Math.round((has(p, 'ankle') ? 0.4 : C.crossoverTime) / dt)); emit(s, 'crossover', { who: i });
         // [사용자 요청] 크로스오버: 따라 뛰던 수비수를 반대로 제치면 발목 브레이커(휘청)
         const o = s.players[1 - i];
         if (!p.xoverCD && o.onGround && (o.act === 'idle' || o.act === 'run') && Math.abs(o.x - p.x) < C.ankleBreakRange && o.vx * p.facing > C.runSpeed * 0.55) {
@@ -688,7 +688,7 @@ window.BB = window.BB || {};
       }
       if (canMove && dir) p.facing = dir;
       p.act = p.act === 'idle' || p.act === 'run' ? (Math.abs(p.vx) > 0.2 ? 'run' : 'idle') : p.act;
-    } else if (!p.dunk && p.act !== 'super' && p.act !== 'hang' && !locked) {
+    } else if (!p.dunk && !p.oop && p.act !== 'super' && p.act !== 'hang' && !locked) { // 앨리웁은 공을 만나게 정해진 속도로 난다
       const target = dir * C.runSpeed * p.stats.speed;
       if (dir) p.vx += clamp(target - p.vx, -C.airAccel * dt, C.airAccel * dt);
     }

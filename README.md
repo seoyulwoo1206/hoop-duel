@@ -124,7 +124,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | 아래 검사를 모두 돌림(약 1분 반). 하나라도 틀리면 실패로 끝남. `npm test -- league`는 이름에 league가 든 것만, `JOBS=2 npm test`는 두 개까지만 함께(천천히, 덜 뜨겁게) |
+| `npm test` | 아래에서 `tools/browser/`를 뺀 검사를 모두 돌림(한가한 컴퓨터에서 약 1분 반, 바쁘면 10분 넘게). 하나라도 틀리면 실패로 끝남. `npm test -- league`는 이름에 league가 든 것만, `JOBS=2 npm test`는 두 개까지만 함께(천천히, 덜 뜨겁게) |
 | `npm run bump` | 배포 전에 캐시 버전 `?v=`를 모두 1 올림. `npm run bump -- 80`은 80으로, `npm run bump -- check`는 확인만 |
 | `npm run build3d` | `src3d/`를 고친 뒤 3D 파일 묶기(처음에는 `npm install`) |
 | `node tools/pack-models.js` | `models_src/`의 GLB를 게임 전용 형식으로 묶기 |
@@ -138,6 +138,8 @@
 | `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
 | `node tools/browser/online.js 50` | 진짜 브라우저 두 개로 온라인 경기(지연, 끊김, 새로고침, 재대전), 두 화면과 리그 기록이 같은지. 한 판에 1분 15초쯤 |
 | `node tools/browser/room.js` | 친구·모임방 경기: 남이 방을 닫음, 새로고침 취소, 한참 잠들었다 깨어남 |
+| `node tools/browser/draw.js` | 특수기·덩크·경기 끝에서 몸과 공이 어긋나지 않는지(매 프레임의 관절 자리를 적어 봄) |
+| `node tools/browser/play3d.js 12 폴더` | 3D를 켠 경기를 모든 선수·특수기로 끝까지. 초당 장수, 멈춤, 메모리, 사진. `ON3D=1`을 붙이면 `online.js`도 3D로 |
 | `node tools/browser/dials.js` | 꺼져 있는 친구에게 거는 연결이 쌓이지 않는지(2분 반) |
 | `node tools/browser/ui.js` | 겹친 창에서 Enter, 저장 알림, 바로 한 판·다시 시작, 명장면, 지도 단추가 장 이름을 안 가리는지(여러 창 크기) |
 | `node tools/browser/career.js` | 끝난 경기를 나가기로 버리지 않는지, 옛 저장에서도 엔딩이 나오는지, 랭크전에서 지다가 나가면 패배로 남는지, 불러오기 전 기록 되돌리기 |

@@ -23,6 +23,12 @@ const M = (CR, a, b, more) => Object.assign(CR.newMatchStats(), { won: a > b, po
   const CR = boot(), out = []; let n = 0; for (let p = 0; p <= 900 && n < 6; p += 37) { CR.load().weekly.pts = p; CR.load().weekly.games = 1; const a = CR.weeklyBoard(); if (a.me.rank === 1 || a.toNext <= 0) continue; n++; CR.load().weekly.pts = p + a.toNext; const b = CR.weeklyBoard().me.rank; CR.load().weekly.pts = p + a.toNext - 1; const c = CR.weeklyBoard().me.rank; out.push([b < a.me.rank, c === a.me.rank]); }
   is('가상 주간 순위: 적힌 점수를 더 얻으면 오르고, 1점 모자라면 그대로', out, Array(n).fill([true, true]));
 }
+{ // 데일리·미션 모두 받기로 열린 것도 알려 줌, 날짜가 바뀐 뒤 첫 별도 새 데일리에 셈, 진 뒤 '새 지역'이라고 하지 않음
+  const CR = boot(), d = CR.load(), ds = CR.dailyState(); d.level = 7; d.xp = CR.xpNeed(7) - 1; for (const k of ds.picks) ds.prog[k] = 99; const r = CR.claimAll(); is('모두 받기: 레벨이 올라 열린 것을 돌려줌', [r.levelUps.includes(8), (r.unlocks || []).length > 0], [true, true]);
+  const Real = Date; let tried = 0, miss = 0; for (let k = 0; k < 40; k++) { global.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + k * 864e5); } static now() { return Real.now() + k * 864e5; } }; const C = boot(); global.Date = Real; C.load().level = 10; if (!C.dailyState().picks.includes('star2')) continue; tried++; C.load().daily = { date: '2000-01-01', picks: [], prog: {}, claimed: [], bonus: false }; const o = C.ALL_STAGES[0]; C.finish(o, M(C, 10, 9), C.matchSetup(o).goals); if (!(C.dailyState().prog.star2 > 0) && C.dailyState().picks.includes('star2')) miss++; }
+  is('날짜가 바뀐 뒤 첫 별도 셈', [tried > 2, miss], [true, 0]);
+  const S = boot(), g = S.load(), A = S.ALL_STAGES, first = A.find((s) => s.ci === 0), later = A.find((s) => s.ci === 1); for (const s of A) if (s.ci === 1) g.wins[s.id] = 1; g.chapterDone = {}; const n = S.nextPlay(later.id); is('앞 지역으로 돌아가는 것을 새 지역이라고 하지 않음', n && n.stage.ci === first.ci ? n.why : '다른 곳', '다음 도장');
+}
 { // 출석 보상으로 레벨이 오르면 알 수 있어야 함
   const CR = boot(), d = CR.load(); d.level = 7; d.xp = CR.xpNeed(7) - 50; d.attend.days = 3; const r = CR.claimAttend(); is('출석으로 레벨이 오르면 오른 레벨과 열린 특수기를 돌려줌', [r.xp, r.levelUps, r.unlocks.length > 0], [100, [8], true]); is('두 번은 못 받음', CR.claimAttend(), null);
 }

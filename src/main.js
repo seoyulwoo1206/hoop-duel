@@ -373,6 +373,7 @@ window.BB = window.BB || {};
   // ── 화면 전환 ─────────────────────────────────────
   function showOnly(id) { for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('hidden', el.id !== id); setTimeout(saveNotice, 0); }
   function go(id) {
+    $('hlNav').classList.add('hidden'); if (app.hl && app.hl.live) { Object.assign(C, app.hl.live); app.hl.live = null; } // 하이라이트를 보다가 다른 화면으로 가도 넘기는 단추가 남지 않게
     app.screen = id; app.state = null; app.net = null; app.view = null; app.demo = null; app.cele = null;
     if (id === 'menu') refreshHome();
     if (id === 'quick') renderQuick();
@@ -540,7 +541,7 @@ window.BB = window.BB || {};
   // ── 이름 ──────────────────────────────────────────
   $('myName').value = app.name;
   $('myName').addEventListener('input', (e) => {
-    app.name = cleanName(e.target.value); store('hd_name', app.name);
+    app.name = cleanName(e.target.value); store('hd_name', app.name); $('frName').value = app.name;
     $('nameSaved').textContent = app.name ? '저장됨' : '';
     sendHello();
   });
@@ -685,6 +686,7 @@ window.BB = window.BB || {};
   function endHighlights() {
     app.screen = 'result'; app.view.replay = null; R.reset(); $('hlNav').classList.add('hidden'); if (app.hl && app.hl.live) { Object.assign(C, app.hl.live); app.hl.live = null; }
     showOnly('result');
+    if (app.mode === 'online' && O.peerAgain && !O.mineAgain) againMsg(O.ser ? '상대는 준비됐어요! 다음 판을 누르면 바로 시작해요' : '상대가 재대전을 원해요! 재대전을 누르면 바로 시작해요'); // 보는 동안 온 것
   }
   function lerpState(a, b, t) {
     const o = JSON.parse(JSON.stringify(b));
@@ -815,7 +817,7 @@ window.BB = window.BB || {};
     const L = O.link || freshLink(), S = app.net && app.net.S, p = L.ping.slice().sort((a, b) => a - b), q = (k) => (p.length ? Math.round(p[Math.min(p.length - 1, Math.floor(p.length * k))]) + 'ms' : '-');
     const sec = S ? S.frame / 60 : 0, pc = (v) => (S && S.ticks ? (v / S.ticks * 100).toFixed(1) : '0') + '%', ver = (document.querySelector('script[src*="main.js"]') || { src: '' }).src.split('v=')[1] || '?';
     const net = navigator.connection && navigator.connection.type ? { wifi: '와이파이', cellular: '휴대폰 데이터', ethernet: '유선' }[navigator.connection.type] : '';
-    return ['[후프 듀얼 연결 기록]', `버전 v${ver} · 온라인 규칙 ${NET_V} · ${BB.lite ? '휴대폰' : BB.touch ? '태블릿' : '컴퓨터'}${net ? ' · ' + net : ''}`, `경기 ${Math.floor(sec / 60)}분 ${Math.round(sec % 60)}초 · 연결 방식: ${L.path || '모름'}`,
+    return ['[후프 듀얼 연결 기록]', `버전 v${ver} · 온라인 규칙 ${NET_V} · ${BB.lite ? '휴대폰' : BB.touch ? '태블릿' : '컴퓨터'}${net ? ' · ' + net : ''}`, `경기 ${Math.floor(Math.round(sec) / 60)}분 ${Math.round(sec) % 60}초 · 연결 방식: ${L.path || '모름'}`,
       `핑: 보통 ${q(0.5)} · 가장 짧음 ${q(0)} · 느릴 때 ${q(0.95)} · 가장 김 ${q(1)} (${p.length}번 잼)`,
       `끊김: ${L.lost}번${L.lost ? ` · 다시 잇는 데 모두 ${((L.lostMs + (L.lostAt ? performance.now() - L.lostAt : 0)) / 1000).toFixed(1)}초` : ''}`,
       S ? `되감기: ${S.rollbacks}번 · 한 번에 평균 ${(S.rolled / Math.max(1, S.rollbacks)).toFixed(1)}프레임 · 최대 ${S.maxRollback}프레임 · 입력 지연 ${S.delay}프레임` : '', S ? `기다리느라 멈춤: ${pc(S.stalls)} · 두 화면 일치: ${S.desync == null ? '예' : '아니요(프레임 ' + S.desync + ')'}` : ''].filter(Boolean).join('\n');
@@ -840,13 +842,20 @@ window.BB = window.BB || {};
     onClose: (reason) => {
       O.lost = false; leagueGone('left');
       if (O.ser) { if (!O.ser.done) BB.Party.dropped(reason); return; } // 모임방 경기: 방으로 돌아감(끝난 뒤 상대가 먼저 나간 건 그대로 둠)
+      // [버그 수정 2026-12-31] 전에는 지난 경기의 점수와 단추가 그대로 남거나, 나갈 단추가 숨어 있어 갇혔다. 막 끝난 경기의 승패도 '연결 끊김'이 덮어썼다
+      const st = app.net && app.net.state, ended = !!st && st.phase === 'over';
+      if (app.screen === 'replay') endHighlights();
+      if (app.screen === 'ceremony' || (app.screen === 'match' && ended)) showResult(); // 끝난 경기는 결과를 그대로 보여 준다
       O.peer = null;
-      if (app.screen === 'match' || app.screen === 'ceremony' || app.screen === 'result' || app.screen === 'replay') {
-        if (app.view) app.view.replay = null;
-        $('hlNav').classList.add('hidden');
-        app.screen = 'result'; showOnly('result');
-        $('resultTitle').textContent = '연결 끊김'; $('resultDetail').innerHTML = `<div style="text-align:center">${reason}</div>`;
-        $('btnAgain').disabled = true; $('btnMenu2').textContent = '나가기'; BB.League.show();
+      if (app.screen === 'match' || app.screen === 'result') {
+        if (app.screen === 'match') {
+          app.screen = 'result'; $('result').classList.remove('win3d'); showOnly('result');
+          $('resultTitle').textContent = '연결 끊김'; $('resultDetail').innerHTML = ''; $('resultScore').textContent = st ? `${st.score[0]} : ${st.score[1]}` : '';
+          for (const id of ['btnNextStage', 'btnHL', 'btnHLFull']) $(id).classList.add('hidden');
+          app.hl = null; $('btnAgain').textContent = '재대전'; $('btnLink').classList.remove('hidden');
+        }
+        O.mineAgain = O.peerAgain = false; againMsg(reason);
+        $('btnAgain').disabled = true; $('btnMenu2').textContent = '나가기'; $('btnMenu2').classList.remove('hidden'); BB.League.show();
       } else { netStatus(reason, 'err'); renderOnline(); }
       O.phase = 'idle';
     },
@@ -916,11 +925,11 @@ window.BB = window.BB || {};
   const leagueWarn = () => (BB.League.live && !O.lost ? '\n리그 경기예요. 지금 나가면 몰수패예요(4점 이상 이기고 있으면 무효).' : '');
   // [버그 수정 2026-12-31] O.lost를 안 지워서, 끊긴 경기에서 나온 사람은 다음 경기에서 지다가 나가도 '상대가 나갔다'로 알려 몰수패를 피했다
   function onlineLeave() { leagueGone('quit'); BB.Online.leave(); O.lost = false; O.peer = null; O.phase = 'idle'; $('roomBox').classList.add('hidden'); netStatus('아직 연결 안 됨'); }
-  $('btnHost').addEventListener('click', () => { O.peer = null; BB.Online.host(callbacks).catch((e) => netStatus(e.message, 'err')); });
-  $('btnJoin').addEventListener('click', () => { O.peer = null; BB.Online.join($('joinCode').value, callbacks).catch((e) => netStatus(e.message, 'err')); });
+  $('btnHost').addEventListener('click', () => { O.peer = null; $('roomBox').classList.add('hidden'); BB.Online.host(callbacks).catch((e) => netStatus(e.message, 'err')); });
+  $('btnJoin').addEventListener('click', () => { O.peer = null; $('roomBox').classList.add('hidden'); BB.Online.join($('joinCode').value, callbacks).catch((e) => netStatus(e.message, 'err')); });
   $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
   $('btnCopyLink').addEventListener('click', () => { const t = BB.Online.inviteLink(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => netStatus('초대 링크를 복사했어요: ' + t, 'ok'), () => netStatus(t, 'ok')); });
-  $('btnCopyCode').addEventListener('click', () => { const t = BB.Online.code; navigator.clipboard && navigator.clipboard.writeText(t); netStatus('코드를 복사했어요: ' + t, 'ok'); });
+  $('btnCopyCode').addEventListener('click', () => { const t = BB.Online.code; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => netStatus('코드를 복사했어요: ' + t, 'ok'), () => netStatus('복사가 안 됐어요. 직접 알려 주세요: ' + t, 'ok')); });
   $('onlineBack').addEventListener('click', () => {
     if (BB.Friends.room) { if (!confirm(BB.Friends.isHost() ? '모임방을 닫고 처음으로 갈까요?' : '모임방에서 나가고 처음으로 갈까요?')) return; BB.Friends.leaveRoom(); }
     onlineLeave(); go('menu');
@@ -934,6 +943,7 @@ window.BB = window.BB || {};
   // 다른 창에서 이름을 바꾸면 이 창도 따라간다(옛 이름을 친구나 리그에 다시 알리지 않게). 커리어 화면을 켜 두었으면 새로 그린다
   window.addEventListener('storage', (e) => {
     if (e.key === 'hd_name') { app.name = savedName(); for (const id of ['myName', 'frName']) if (document.activeElement !== $(id)) $(id).value = app.name; }
+    if (/^hd_(char|super|kit)$/.test(e.key) && app.screen === 'quick') renderQuick(); // 고른 표시가 실제로 나올 선수와 같게
     if (e.key === 'hd_career_v2' && app.screen === 'career' && !(document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))) renderCareer(); // 코드를 붙여 넣는 중이면 그대로 둠
   });
   // 창을 닫거나 새로고침. 모임방 경기는 '나갈까요?'를 묻는데, 취소할 수 있으므로 정말 닫힐 때(pagehide)만 연결을 끊는다
@@ -964,13 +974,13 @@ window.BB = window.BB || {};
     tuneRows.push([key, inp, out]);
     inp.addEventListener('input', () => {
       // 커리어·온라인 경기 중에는 바꿀 수 없음(보상·동기화 보호)
-      if ((app.mode === 'online' || app.mode === 'career') && app.screen !== 'menu' && app.screen !== 'quick') { inp.value = C[key]; return; }
+      if (['online', 'career', 'watch'].includes(app.mode) && app.screen !== 'menu' && app.screen !== 'quick') { inp.value = C[key]; return; }
       if (app.screen === 'replay') { inp.value = C[key]; return; }
       C[key] = parseFloat(inp.value); out.textContent = inp.value; if (app.rec && ['match', 'ceremony'].includes(app.screen)) app.rec.tuned = true; if (key === 'threeDist') R.rebuild();
     });
     $('tuneRows').appendChild(row);
   }
-  $('tuneReset').addEventListener('click', () => { Object.assign(C, DEFAULTS); location.reload(); });
+  $('tuneReset').addEventListener('click', () => { if (['match', 'ceremony', 'replay'].includes(app.screen)) { if (app.mode === 'online' || app.mode === 'watch' || app.screen === 'replay') return; if (app.rec && Object.keys(DEFAULTS).some((k) => C[k] !== DEFAULTS[k])) app.rec.tuned = true; } resetTuning(); }); // 전에는 화면을 새로 열어서 하던 경기가 사라졌다
   $('tuneCopy').addEventListener('click', () => {
     const o = {}; for (const [k] of TUNE) o[k] = C[k];
     const text = JSON.stringify(o, null, 1);
@@ -986,7 +996,7 @@ window.BB = window.BB || {};
   const qs = new URLSearchParams(location.search);
   BB.App = app; BB.AppR = R;
   BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return has(R.CHARS, String(k)) ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
-  const partyLink = BB.Party.init({ netV: NET_V, app, store, go, setName, startSeries, leaveSeries, again: onlineAgain,
+  const partyLink = BB.Party.init({ netV: NET_V, app, store, go, setName, startSeries, leaveSeries, again: onlineAgain, endNow: () => { if (app.screen === 'ceremony' || (app.screen === 'match' && app.mode === 'career' && app.state && app.state.phase === 'over')) showResult(); },
     startWatch: (c) => startMatch({ mode: 'watch', seed: c.seed >>> 0, supers: c.supers.map((k) => (BB.SUPERS[k] ? k : 'meteor')), looks: c.looks.map((k) => (R.CHARS[k] ? k : 'jun')), kits: c.kits, arena: BB.ARENAS[c.arena] ? c.arena : 'dusk',
       items: Array.isArray(c.items) ? c.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null], names: [0, 1].map((i) => cleanName(c.names && c.names[i]) || '선수') }) });
   if (qs.has('demo')) BB.Dev && BB.Dev.run(qs, { app, R, startMatch, inputs });

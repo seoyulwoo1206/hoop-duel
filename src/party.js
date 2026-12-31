@@ -170,6 +170,7 @@ window.BB = window.BB || {};
       if (why && S && !S.done && app.screen === 'match' && (BB.Online.connected || BB.Online.resuming)) { cutSeries(S, why); render(); return; } // 까닭(why)이 없으면 내가 스스로 방을 나간 것
       if (S) A.leaveSeries(); if (why) toast({ kind: 'info', text: why }); if (busy) A.go('online'); render(); return;
     }
+    if (!app.online.ser && BB.Online.role && app.screen === 'online') A.leaveSeries(); // 코드로 만든 방이 뒤에 남아 있다가 엉뚱한 사람과 경기가 시작됐다
     const x = cur();
     { // 상대가 대회에서 빠짐(기권 처리): 다음 상대가 아직 없어도 이 판이 마지막이다
       const S = app.online.ser, old = S && !S.done && r.cup && S.no === r.no ? Cup.find(r.cup, S.mid) : null;
@@ -190,7 +191,7 @@ window.BB = window.BB || {};
     render();
   }
   function enter() {
-    const x = cur(); if (!x) return; auto = null; notes = notes.filter((n) => n.kind !== 'next');
+    const x = cur(); if (!x) return; if (A.endNow) A.endNow(); /* 막 끝난 커리어 경기의 승리와 보상을 먼저 적는다 */ auto = null; notes = notes.filter((n) => n.kind !== 'next');
     if (watch) endWatch(); if (app.online.ser) A.leaveSeries();
     inMe = x.key; F.send(x.opp, { t: 'rdy', k: x.key }); tab = 'room'; if (app.screen !== 'online') A.go('online'); else render(); tryBegin();
   }

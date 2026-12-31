@@ -19,12 +19,12 @@ module.exports=function world(){
  const chans=[];
  function browser(code){const map=new Map(),wins=[];const br={map,wins};
   const st=(m)=>({getItem:k=>m.has(k)?m.get(k):null,setItem(k,v){m.set(k,String(v));},removeItem(k){m.delete(k);}});
-  br.open=(ver,search,party)=>{const W={toasts:[],dead:false};const el={};const mk=(i)=>el[i]||(el[i]={id:i,innerHTML:'',textContent:'',value:'',dataset:{},l:{},c:new Set(),classList:{toggle(k,v){v?el[i].c.add(k):el[i].c.delete(k);},contains:k=>el[i].c.has(k),add(){},remove(){}},addEventListener(t,f){this.l[t]=f;}});
+  br.open=(ver,search,party,ses)=>{const W={toasts:[],dead:false,ses:ses||new Map()};const el={};const mk=(i)=>el[i]||(el[i]={id:i,innerHTML:'',textContent:'',value:'',dataset:{},l:{},c:new Set(),classList:{toggle(k,v){v?el[i].c.add(k):el[i].c.delete(k);},contains:k=>el[i].c.has(k),add(){},remove(){}},addEventListener(t,f){this.l[t]=f;}});
    class FD extends Date{constructor(...a){super(...(a.length?a:[T]));}static now(){return T;}}
    class BC{constructor(n){this.n=n;this.b=br;chans.push(this);this.W=W;}postMessage(d){for(const c of chans)if(c!==this&&c.b===br&&c.n===this.n)at(()=>c.onmessage&&c.onmessage({data:d}),5,c.W);}}
    const c={console,Math,JSON,Object,Array,Date:FD,Promise,Map,Set,Uint8Array,Uint32Array,TextEncoder,TextDecoder,URLSearchParams,crypto:globalThis.crypto,confirm:()=>true,navigator:{},history:{replaceState(){}},BroadcastChannel:BC,
     setTimeout:(f,ms)=>at(f,ms,W),clearTimeout:i=>{q=q.filter(t=>t.id!==i);},setInterval:(f,ms)=>{const i=at(f,ms,W);q.find(t=>t.id===i).every=ms;return i;},clearInterval(){},
-    location:{hostname:'x.io',search:search||'',origin:'http://x.io',pathname:'/'},localStorage:st(map),sessionStorage:st(new Map()),addEventListener(t,f){(W['on'+t]=f);},document:{hidden:false,getElementById:mk,querySelector:()=>mk('card'),querySelectorAll:()=>[],addEventListener(){}}};
+    location:{hostname:'x.io',search:search||'',origin:'http://x.io',pathname:'/'},localStorage:st(map),sessionStorage:st(W.ses),addEventListener(t,f){(W['on'+t]=f);},document:{hidden:false,getElementById:mk,querySelector:()=>mk('card'),querySelectorAll:()=>[],addEventListener(){}}};
    c.window=c;c.Peer=W.Peer=mkPeer(W);vm.createContext(c);const load=(f,d)=>vm.runInContext(fs.readFileSync(d+f,'utf8'),c,{filename:f});load('store.js',R);c.BB.Online={loadLib:async()=>{},ICE:{}};
    if(code&&!map.has('hd_friends'))map.set('hd_friends',JSON.stringify({on:true,code,tok:'t'.repeat(16),friends:[],out:[]}));
    load('friends.js',ver==='new'?N:R);W.F=c.BB.Friends;W.F.cb.toast=o=>W.toasts.push(o.text);W.F.cb.me=()=>({n:'P'+(code||'').slice(0,4),l:'jun',s:'menu'});
@@ -34,5 +34,5 @@ module.exports=function world(){
    else if(W.F.on)W.F.start();
    W.close=()=>{if(W.onpagehide)W.onpagehide();W.dead=true;for(const x of chans.slice())if(x.W===W)chans.splice(chans.indexOf(x),1);};
    W.st=()=>({fr:W.F.friends.map(f=>f.c+':'+f.k.slice(0,3)+(W.F.online(f.c)?'+':'-')).join(),out:W.F.out.length,in:W.F.inbox.length});return W;};return br;}
- const made=[];const api={dials:(code)=>made.filter((c)=>c.owner.id.endsWith(code)),browser,run,log,blocked,fuzz:0,now:()=>T};return api;
+ const made=[];const api={kill:(W)=>{W.dead=true;for(const [k,p] of peers)if(p.W===W){p.destroyed=true;peers.delete(k);}},dials:(code)=>made.filter((c)=>c.owner.id.endsWith(code)),browser,run,log,blocked,fuzz:0,now:()=>T};return api;
 };

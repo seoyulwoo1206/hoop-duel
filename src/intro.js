@@ -29,13 +29,13 @@ window.BB = window.BB || {};
     if (T.end) return;
     const me = s.players[0];
     if (T.wait > 0 && --T.wait === 0) { if (T.good) next(T, s, true); else place(T, s); return; }
-    if (T.at > LIMIT) { next(T, s, false); return; }
+    if (T.at > LIMIT && !(T.wait > 0 && T.good)) { next(T, s, false); return; }
     if (T.step === 0 && me.x > 6.2 && T.wait < 0) { T.msg = '좋아요!'; T.good = true; T.wait = 24; }
     for (const e of s.events) {
       if (T.step === 1 && e.type === 'score' && e.team === 0) { T.msg = '골인!'; T.good = true; T.wait = 55; }
-      if (T.step === 1 && e.type === 'shot' && e.who === 0) { T.msg = e.grade === 'perfect' ? '딱 맞았어요!' : e.grade === 'early' ? '조금 빨랐어요. 초록까지 기다려요' : '조금 늦었어요. 초록에서 떼요'; if (T.wait < 0) { T.good = false; T.wait = 125; } }
+      if (T.step === 1 && e.type === 'shot' && e.who === 0) { T.msg = e.touch === 'floater' ? '달리지 말고, 멈춰서 꾹 눌러요' : e.grade === 'perfect' ? '딱 맞았어요!' : e.grade === 'early' ? '조금 빨랐어요. 초록까지 기다려요' : '조금 늦었어요. 초록에서 떼요'; if (T.wait < 0) { T.good = false; T.wait = 125; } }
       if (T.step === 2 && e.type === 'steal' && e.who === 0) { T.msg = '스틸 성공!'; T.good = true; T.wait = 45; }
-      if (T.step === 2 && e.type === 'reach' && e.who === 0) T.msg = '조금 더 가까이!';
+      if (T.step === 2 && e.type === 'reach' && e.who === 0) T.msg = e.beat ? '다시 한 번! 공이 있는 앞쪽에서' : '조금 더 가까이!';
     }
   }
   function bot(T, s) { // 상대는 거의 가만히. 스틸 단계에서는 천천히 걸어온다

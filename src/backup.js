@@ -47,13 +47,14 @@ window.BB = window.BB || {};
       if (t[0] !== '{') {
         t = t.replace(/\s+/g, ''); const m = /^HD1\.([zp][\w-]+)\.(\w+)$/.exec(t); if (!m) throw new Error('shape');
         if (sum(m[1]) !== m[2]) throw new Error('sum');
+        if (m[1][0] === 'z' && typeof DecompressionStream !== 'function') throw new Error('old');
         const u = un64(m[1].slice(1)); t = new TextDecoder().decode(m[1][0] === 'z' ? await pipe(u, new DecompressionStream('deflate')) : u);
       }
       const o = JSON.parse(t); if (!o || o.g !== 'hoop-duel' || !o.career || typeof o.career !== 'object' || Array.isArray(o.career)) throw new Error('shape');
       if (!(o.v <= 1)) throw new Error('new');
       return { at: SAFE.test(o.at) ? o.at : '', career: known(clean(o.career, 0)), train: clean(o.train && typeof o.train === 'object' ? o.train : {}, 0) };
     } catch (e) {
-      throw new Error(e.message === 'sum' ? '코드가 중간에 잘렸거나 글자가 바뀌었어요. 처음부터 끝까지 다시 복사해 주세요' : e.message === 'new' ? '더 새로운 버전에서 내보낸 기록이에요. 새로고침(Ctrl+F5)한 뒤 다시 해 주세요' : '후프 듀얼 커리어 코드가 아니에요');
+      throw new Error(e.message === 'sum' ? '코드가 중간에 잘렸거나 글자가 바뀌었어요. 처음부터 끝까지 다시 복사해 주세요' : e.message === 'old' ? '이 브라우저는 코드를 풀 수 없어요. 브라우저를 업데이트하거나, 전에 하던 기기에서 \'파일로 저장\'한 것을 불러와 주세요' : e.message === 'new' ? '더 새로운 버전에서 내보낸 기록이에요. 새로고침(Ctrl+F5)한 뒤 다시 해 주세요' : '후프 듀얼 커리어 코드가 아니에요');
     }
   }
   const brief = (c) => { const L = (v) => Math.max(0, Math.floor(+v || 0)); return { level: Math.min(50, Math.max(1, L(c.level) || 1)), stars: Object.values(c.stars || {}).reduce((a, b) => a + (b | 0), 0), coins: L(c.coins), tokens: L(c.tokens), games: L(c.stats && c.stats.games) }; };

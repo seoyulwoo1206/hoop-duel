@@ -172,6 +172,7 @@ window.BB = window.BB || {};
   // 지금 뭘 해야 하는지 한 줄로
   function seasonGoal(I) {
     if (I.canUp) return I.winsUp <= 1 ? `⚔️ 한 번만 더 이기면 ${I.next.label} 승급!` : `${I.winsUp}번 더 이기면 ${I.next.label} 승급`;
+    if (!I.safe && !I.up && I.left > I.winsStay + 2) return `${I.winsStay}번 더 이기면 MAX 잔류`; // 시즌 첫 판부터 '강등 위기'라고 하지 않게
     if (!I.safe) return `⚠️ 강등 위기! ${I.winsStay}번 더 이겨야 잔류`;
     return I.up ? '잔류 확정' : 'MAX 잔류 확정 · 8승이면 보너스';
   }
@@ -261,12 +262,12 @@ window.BB = window.BB || {};
     }
     h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
     B.innerHTML = h;
-    B.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => { const r = CR.claimDaily(b.dataset.daily); say(r ? '보상을 받았어요' + (r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps.pop()}` : '') : ''); }));
+    B.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => { const r = CR.claimDaily(b.dataset.daily); say(r ? ['보상을 받았어요', r.levelUps.length ? `레벨 업! Lv ${r.levelUps[r.levelUps.length - 1]}` : ''].concat(r.unlocks).filter(Boolean).join(' · ') : ''); }));
     const bb = $('btnDBonus'); if (bb) bb.addEventListener('click', () => say(CR.claimDailyBonus() ? '보너스를 받았어요! 내일 또 만나요' : ''));
     B.querySelectorAll('[data-mission]').forEach((b) => b.addEventListener('click', () => say(CR.claimMission(b.dataset.mission) ? '미션 보상을 받았어요' : '')));
     const ca = $('btnClaimAll'); if (ca) ca.addEventListener('click', () => {
       const r = CR.claimAll();
-      say(r.count ? `보상 ${r.count}개를 받았어요: +${r.coins}c${r.tokens ? ` · +${r.tokens}🎟` : ''}${r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps[r.levelUps.length - 1]}` : ''}` : '');
+      say(r.count ? `보상 ${r.count}개를 받았어요: +${r.coins}c${r.tokens ? ` · +${r.tokens}🎟` : ''}${r.levelUps.length ? ` · 레벨 업! Lv ${r.levelUps[r.levelUps.length - 1]}` : ''}${r.unlocks.map((u) => ' · ' + u).join('')}` : '');
     });
   }
 

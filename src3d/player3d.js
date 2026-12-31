@@ -446,7 +446,8 @@ function poseModel(F, J0, dtIn, opt) {
   // 2D 관절은 옆에서 본 그림이다: 화면 가로(진행 방향) 성분 → 몸의 앞뒤 방향, 세로 → 위아래.
   // (화면 평면 그대로 쓰면 몸이 비스듬히 서 있어서 팔다리가 옆으로 벌어지고 다리가 꼬였다)
   const B = F.B, f = J.f;
-  const turn = 0.5, yawT = Math.atan2(f * Math.cos(turn), Math.sin(turn)) + (opt.spin || 0) * Math.PI * 2; // 스핀 무브: 몸을 한 바퀴
+  const face = opt.face || f; // 도는 동안 2D 그림은 좌우가 뒤집히지만(f) 3D는 spin으로 돌므로, 보는 방향은 그대로 둔다
+  const turn = 0.5, yawT = Math.atan2(face * Math.cos(turn), Math.sin(turn)) + (opt.spin || 0) * Math.PI * 2; // 스핀 무브: 몸을 한 바퀴
   // [사용자 피드백] "자세가 팔딱거림" → 2D 자세가 순간적으로 바뀌어도 3D는 직전 자세에서 짧게(약 0.07~0.1초) 따라간다
   const now = performance.now(), dtS = dtIn != null ? dtIn : F.lastT ? (now - F.lastT) / 1000 : 1; F.lastT = now; // 게임이 준 프레임 시간(없으면 실제 시계)
   const fresh = !(dtS < 0.12) || !!opt.fast; // [사용자 피드백] "대시 모션이 안 보임" → 대시·스핀처럼 짧고 빠른 동작은 부드럽게 늦추지 않고 그대로
@@ -473,7 +474,8 @@ function poseModel(F, J0, dtIn, opt) {
   G.updateMatrixWorld(true);
   // 몸통 기울기: 엉덩이→목 방향. 2D의 앞숙임을 그대로 따르면 구부정해 보여서 3D는 더 곧게 세우고(35%),
   //  가슴(Spine2)은 한 번 더 세워 등이 굽지 않게, 목·머리는 앞으로 빠지지 않게 위쪽으로
-  const ub = 1 - (J0.bend || 0); // bend: 세리머니에서 엎드리거나 고개를 푹 숙일 때는 곧게 세우지 않음
+  const ub = J0.spin ? 0 : 1 - (J0.bend || 0); // 공중에서 뒤집을 때도 세우지 않음(몸이 접혔다)
+  const spC = Math.cos(J0.spin || 0), spS = Math.sin(J0.spin || 0); // bend: 세리머니에서 엎드리거나 고개를 푹 숙일 때는 곧게 세우지 않음
   const tdir = d('hip', 'neck').normalize().lerp(UP, 0.35 * ub).normalize();
   aim(B.Hips, B.Neck, tdir);
   if (B.Spine2) aim(B.Spine2, B.Neck, tdir.clone().lerp(UP, 0.45 * ub).normalize());
@@ -485,7 +487,7 @@ function poseModel(F, J0, dtIn, opt) {
     B.Head.parent.getWorldQuaternion(qA).invert(); B.Head.quaternion.copy(qA.multiply(qC)); B.Head.updateMatrixWorld(true);
   }
   // 팔다리: 앞쪽(카메라 쪽)은 진행 방향 오른쪽 몸(f>0이면 Right)
-  const near = f > 0 ? 'Right' : 'Left', far = f > 0 ? 'Left' : 'Right';
+  const near = face > 0 ? 'Right' : 'Left', far = face > 0 ? 'Left' : 'Right';
   for (const [side, k] of [[near, 'N'], [far, 'F']]) {
     const o = side === 'Left' ? 1 : -1; // 몸 바깥쪽(왼팔은 모델 왼쪽으로)
     aim(B[side + 'Arm'], B[side + 'ForeArm'], d('sh' + k, 'el' + k, (0.22 + (J0.outU || 0)) * o));
@@ -494,7 +496,7 @@ function poseModel(F, J0, dtIn, opt) {
     if (wr && B[side + 'Hand'] && B[side + 'HandMiddle1']) { B[side + 'ForeArm'].getWorldPosition(vA); const fd = B[side + 'Hand'].getWorldPosition(new Vector3()).sub(vA).normalize().applyAxisAngle(LEFT, wr); aim(B[side + 'Hand'], B[side + 'HandMiddle1'], fd); }
     aim(B[side + 'UpLeg'], B[side + 'Leg'], d('hp' + k, 'kn' + k, 0.1 * o));
     aim(B[side + 'Leg'], B[side + 'Foot'], d('kn' + k, 'an' + k, 0.04 * o));
-    const toe = J['toe' + k] || 0; aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(Math.cos(toe)).addScaledVector(UP, -Math.sin(toe) - 0.2).addScaledVector(LEFT, 0.12 * o));
+    const toe = (J['toe' + k] || 0) * f, tx = Math.cos(toe), ty = Math.sin(toe) + 0.2; /* 2D 각도는 왼쪽을 볼 때 부호가 뒤집혀 있다 */ aim(B[side + 'Foot'], B[side + 'ToeBase'], FWD.clone().multiplyScalar(tx * spC - ty * spS).addScaledVector(UP, -(tx * spS + ty * spC)).addScaledVector(LEFT, 0.12 * o));
   }
   // 뼈 회전 이어 붙이기(팔은 빠르게, 몸통·다리는 조금 천천히)
   F.pq = F.pq || {};
@@ -644,7 +646,7 @@ function hero(J, T, S) {
   if (!figs[fk]) { J.ch.__key = J.look; figs[fk] = buildModel(J.ch, T); }
   for (const k in figs) if (figs[k]) figs[k].G.visible = false;
   const F = figs[fk], G = F.G; G.visible = true;
-  const hand = poseModel(F, J, 1, { spin: S.spin, fast: true });
+  const hand = poseModel(F, J, 1, { spin: S.spin, fast: true }); F.pq = F.yaw = null; // 경기와 같은 모델을 쓰므로 이어 붙이기 값을 비운다(카운트다운에 움찔했다)
   if (S.flip) { // 공중제비: 엉덩이를 축으로 몸 전체를 뒤로 돌림
     const c = F.B.Hips.getWorldPosition(new Vector3()), q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), S.flip * Math.PI * 2);
     G.position.sub(c).applyQuaternion(q).add(c); G.quaternion.premultiply(q); G.updateMatrixWorld(true);
@@ -664,7 +666,7 @@ function hero(J, T, S) {
     if (BASE[n2]) {
       const k2 = 'R|' + E.J.look + '|' + E.T.main + E.T.dark + E.T.trim + E.T.shoe + (E.J.look + E.T.main === J.look + T.main ? '|foe' : '');
       if (!figs[k2]) { E.J.ch.__key = E.J.look; figs[k2] = buildModel(E.J.ch, E.T); }
-      const F2 = figs[k2]; F2.G.visible = foeOn = true; poseModel(F2, E.J, 1, { spin: E.spin, fast: true }); F2.G.position.z += E.z; F2.G.updateMatrixWorld(true);
+      const F2 = figs[k2]; F2.G.visible = foeOn = true; poseModel(F2, E.J, 1, { spin: E.spin, fast: true }); F2.pq = F2.yaw = null; F2.G.position.z += E.z; F2.G.updateMatrixWorld(true);
     }
   }
   // 무대·골대
