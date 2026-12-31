@@ -227,7 +227,7 @@ window.BB = window.BB || {};
     }
     let cap = D.pass === 1 ? '먼저 한 번 잘 보세요!' : '이번엔 천천히!';
     for (const m of P.marks) if (m.f <= D.f + (D.pass === 2 ? 24 : 8)) cap = m.text; // 곧 나올 동작을 미리 알려 줌
-    const steal = app.lesson === 'steal'; // 터치에서 X를 '스틸'로 부르는 레슨
+    const steal = app.lesson === 'steal' || app.lesson === 'block'; // 터치에서 X를 '스틸'로 부르는 레슨
     const pk = keyLogView(D.klog, D.f).filter((p) => p.held || p.age < 0.35);
     app.view.coach = pk.length ? { k: pk.map((p) => KEY_LABEL[p.bit] || '?'), t: '', now: true, demo: true, steal } : null;
     app.view.paused = !!D.hold;
@@ -248,7 +248,7 @@ window.BB = window.BB || {};
   // 설명 상자의 아랫변이 경기장 그림(1280×720)의 어디쯤인가 → 도움말 말풍선을 그 아래에 그린다
   function hudY() { const a = $('trainHud').getBoundingClientRect(), c = canvas.getBoundingClientRect(); return a.height && c.height ? (a.bottom - c.top) / c.height * 720 : 0; }
   window.addEventListener('resize', () => { app.trainShown = ''; });
-  const keyX = (L) => (L.id === 'steal' ? '스틸' : ''); // 터치 글에서 X 단추를 부르는 이름(스틸 레슨만 스틸, 나머지는 제자리 슛)
+  const keyX = (L) => (L.id === 'steal' || L.id === 'block' ? '스틸' : ''); // 터치 글에서 단추를 부르는 이름: 상대가 공을 든 레슨이면 X는 스틸, ↑는 점프. 나머지는 제자리·슛
   function trainHud() {
     const T = app.train; if (!T) return; if (app.view && app.trainShown) app.view.hudY = app.hudY;
     const key = T.L.id + T.n + '|' + (T.msgT > 0 ? T.msg : '') + (T.okT > 0) + (app.demo ? 'demo' : '');
@@ -520,6 +520,7 @@ window.BB = window.BB || {};
   // 커리어 랭크전에서 지다가 나가거나 다시 시작하면 패배로 기록한다. 누르기 전에 알 수 있게 일시정지 화면에 적어 둔다
   const rankLosing = () => app.mode === 'career' && app.careerOpp.kind === 'rank' && !!app.state && app.state.phase !== 'over' && app.state.score[0] < app.state.score[1];
   function pauseText() {
+    if (!$('pauseNote')) return; // 배포 직후 잠깐, 저장돼 있던 옛 index.html과 새 코드가 섞일 수 있다
     const L = rankLosing(), sh = L && CR.load().cons.shield > 0; $('pauseNote').classList.toggle('hidden', !L); $('btnRestart').textContent = L ? '다음 랭크전' : '다시 시작';
     if (L) $('pauseNote').textContent = `지고 있어요 (${app.state.score[0]}:${app.state.score[1]}). 나가거나 다음 랭크전으로 넘어가면 ` + (sh ? '🔰 랭크 방패 1개를 쓰고, 이 판은 없던 걸로 해요' : '이 판은 패배로 기록돼요');
   }
