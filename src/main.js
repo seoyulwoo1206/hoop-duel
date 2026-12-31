@@ -101,7 +101,7 @@ window.BB = window.BB || {};
     app.screen = 'match'; app.paused = false; app.wAcc = 0; app.acc = 0; app.report = null;
     showOnly(null);
     $('trainHud').classList.toggle('hidden', cfg.mode !== 'train' && cfg.mode !== 'intro');
-    $('hint').textContent = cfg.mode === 'intro' ? '머리 위 말풍선의 키를 눌러 보세요 · Enter 건너뛰고 경기 시작' : cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
+    $('hint').classList.toggle('two', cfg.mode === 'local2'); $('hint').textContent = cfg.mode === 'intro' ? '머리 위 말풍선의 키를 눌러 보세요 · Enter 건너뛰고 경기 시작' : cfg.mode === 'train' ? '머리 위 말풍선의 키를 누르세요 · R 시범 다시 보기 · Esc 일시정지' : cfg.mode === 'local2'
       ? '1P: WASD · B 슛/스틸 · V 특수기 · C 아이템 · 왼Shift 대시    2P: 방향키 · L 슛/스틸 · K 특수기 · J 아이템 · 오른Shift 대시    Esc 일시정지'
       : cfg.mode === 'watch' ? '👀 관전 중 · Esc 모임방으로 · M 소리'
       : cfg.mode === 'online' ? '온라인 경기 중에는 일시정지가 없어요 · 다른 탭으로 가도 경기는 계속 흘러요 · Esc 나가기'
@@ -357,7 +357,7 @@ window.BB = window.BB || {};
     }
     const s = curState();
     if (s && app.view) { app.view.debug = app.debug; app.view.paused = app.paused; if (!bg) R.draw(s, app.view); }
-    else R.drawIdle();
+    else if (!(now - app.idleAt < 30)) { app.idleAt = now; R.drawIdle(); } // 메뉴 뒤의 흐린 배경은 1초에 30번이면 충분하다(배터리와 열)
   }
 
   // 관전: 받은 입력으로 같은 경기를 계산. 늦게 들어왔으면 소리·효과 없이 빨리 감는다
@@ -827,7 +827,7 @@ window.BB = window.BB || {};
   const askMissing = (r) => { if (app.net && app.cfg) BB.Online.send({ t: 'rs', s: app.cfg.seed >>> 0, f: app.net.S.remConfirmed + 1, r }); };
   const callbacks = {
     onStatus: netStatus,
-    onFail: (kind, title, fix, more) => { netStatus('', 'err'); $('netStatus').innerHTML = `<b>${esc(title)}</b>${more ? ` <small>(${esc(more)})</small>` : ''}<div class="netfix">👉 ${esc(fix)}</div>`; $('netStatus').dataset.fail = kind; if (O.ser) BB.Party.toast({ kind: 'info', once: 'fail', text: title + ' ' + fix }); },
+    onFail: (kind, title, fix, more) => { netStatus('', 'err'); $('netStatus').innerHTML = `<b>${esc(title)}</b>${more ? ` <small>(${esc(more)})</small>` : ''}<div class="netfix">👉 ${esc(fix)}</div>`; $('netStatus').dataset.fail = kind; if (O.ser) BB.Party.toast({ kind: 'info', once: 'fail', ttl: kind === 'version' ? 20000 : 5000, text: kind === 'version' ? `${more || title}. ${/^상대/.test(more || '') ? '상대가 ' : ''}창을 닫지 말고 새로고침하면 이 방으로 돌아와서 이어 할 수 있어요` : title + ' ' + fix }); },
     onPing: (ms) => { if (O.link && app.screen === 'match') { O.link.ping.push(ms); if (!O.link.path) { O.link.path = '…'; BB.Online.path().then((p) => { O.link.path = p; }); } } },
     canResume: () => app.mode === 'online' && !!app.net && O.phase === 'match' && !(O.ser && O.ser.done) && ['match', 'ceremony', 'result', 'replay'].includes(app.screen),
     onLost: () => { O.lost = true; BB.League.lost(); if (O.link) { O.link.lost++; O.link.lostAt = performance.now(); } if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
@@ -985,7 +985,7 @@ window.BB = window.BB || {};
   const qs = new URLSearchParams(location.search);
   BB.App = app; BB.AppR = R;
   BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return has(R.CHARS, String(k)) ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
-  const partyLink = BB.Party.init({ app, store, go, setName, startSeries, leaveSeries, again: onlineAgain,
+  const partyLink = BB.Party.init({ netV: NET_V, app, store, go, setName, startSeries, leaveSeries, again: onlineAgain,
     startWatch: (c) => startMatch({ mode: 'watch', seed: c.seed >>> 0, supers: c.supers.map((k) => (BB.SUPERS[k] ? k : 'meteor')), looks: c.looks.map((k) => (R.CHARS[k] ? k : 'jun')), kits: c.kits, arena: BB.ARENAS[c.arena] ? c.arena : 'dusk',
       items: Array.isArray(c.items) ? c.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null], names: [0, 1].map((i) => cleanName(c.names && c.names[i]) || '선수') }) });
   if (qs.has('demo')) BB.Dev && BB.Dev.run(qs, { app, R, startMatch, inputs });

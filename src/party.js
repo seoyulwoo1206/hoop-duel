@@ -215,7 +215,7 @@ window.BB = window.BB || {};
     if (!feed || !app.net || (!all && ++pumpN % 12)) return; const S = app.net.S, upto = Math.min(S.remConfirmed, S.frame - 1);
     for (const [c, W] of watchers) {
       if (W.key !== feed.key) continue;
-      if (W.at < 0) { F.send(c, { t: 'ws', k: feed.key, g: feed.g, cfg: feed.cfg, w: feed.w, need: feed.need, title: feed.title }); W.at = 0; }
+      if (W.at < 0) { F.send(c, { t: 'ws', v: A.netV, k: feed.key, g: feed.g, cfg: feed.cfg, w: feed.w, need: feed.need, title: feed.title }); W.at = 0; }
       for (let n = 0; W.at <= upto && n < (all ? 40 : 3); n++) { const b = [], e = Math.min(upto + 1, W.at + 500); for (let f = W.at; f < e; f++) b.push(S.inp[0][f] | 0, S.inp[1][f] | 0); if (!F.send(c, { t: 'wi', k: feed.key, g: feed.g, f: W.at, b })) { watchers.delete(c); break; } W.at = e; }
     }
   }
@@ -224,7 +224,7 @@ window.BB = window.BB || {};
     const r = F.room, m = r && r.cup && Cup.find(r.cup, mid); if (!m || m.s !== 'live') return;
     if (!F.linked(m.a)) { toast({ kind: 'info', text: '아직 그 선수와 연결 중이에요. 잠시 뒤 다시 눌러 주세요' }); F.connect(m.a); return; }
     if (watch) endWatch(); watch = { key: keyOf(r, m), from: m.a, g: -1, q: [], f: 0, dry: true, dryT: 0 };
-    F.send(m.a, { t: 'wt', k: watch.key, on: 1 }); toast({ kind: 'info', once: 'watch', text: '관전 준비 중… 경기가 시작되면 바로 보여요' });
+    F.send(m.a, { t: 'wt', v: A.netV, k: watch.key, on: 1 }); toast({ kind: 'info', once: 'watch', text: '관전 준비 중… 경기가 시작되면 바로 보여요' });
   }
   function endWatch() { if (!watch) return; F.send(watch.from, { t: 'wt', k: watch.key, on: 0 }); watch = null; }
   function leaveWatch(why) { endWatch(); if (app.mode === 'watch') { tab = 'room'; A.go('online'); } if (why) toast({ kind: 'info', text: why }); }
@@ -239,8 +239,9 @@ window.BB = window.BB || {};
   function onMsg(c, m) {
     if (m.t === 'lost') { watchers.delete(c); if (watch && watch.from === c) leaveWatch('관전하던 경기와 연결이 끊겼어요'); if (inOpp && cur() && cur().opp === c) inOpp = null; return; }
     if (m.t === 'rdy') { const x = cur(), S = app.online.ser; if (typeof m.k !== 'string' || (S && S.key === m.k)) return; if (!x || x.opp === c || x.key !== m.k) inOpp = m.k; tryBegin(); render(); return; }
-    if (m.t === 'wt' && typeof m.k === 'string') { if (!F.room || !F.room.members.some((q) => q.c === c)) return; if (m.on) watchers.set(c, { key: m.k, at: -1 }); else watchers.delete(c); return; }
+    if (m.t === 'wt' && typeof m.k === 'string') { if (!F.room || !F.room.members.some((q) => q.c === c)) return; if (m.on && m.v !== A.netV) F.send(c, { t: 'we', k: m.k, v: A.netV }); else if (m.on) watchers.set(c, { key: m.k, at: -1 }); else watchers.delete(c); return; } // 게임 버전이 다르면 규칙이 달라서 다른 경기가 보인다 → 안 된다고 답한다
     if (!watch || watch.from !== c || m.k !== watch.key) return;
+    if ((m.t === 'ws' || (m.t === 'we' && m.v !== undefined)) && m.v !== A.netV) { leaveWatch(); toast({ kind: 'info', once: 'watch', ttl: 8000, text: '그 선수와 게임 버전이 달라서 관전할 수 없어요. 둘 다 새로고침해 주세요' }); return; }
     if (m.t === 'ws' && m.cfg && Array.isArray(m.cfg.supers) && Array.isArray(m.cfg.looks)) {
       Object.assign(watch, { g: m.g, q: [], f: 0, dry: true, dryT: 0, end: false, w: Array.isArray(m.w) ? [m.w[0] | 0, m.w[1] | 0] : [0, 0], need: m.need | 0 || 1, title: String(m.title || '').slice(0, 12) }); A.startWatch(m.cfg); return;
     }
@@ -278,5 +279,5 @@ window.BB = window.BB || {};
     if (p) { const [h, id] = p.split('.'); history.replaceState(null, '', location.pathname + location.search.replace(/([?&])party=[^&]*&?/, '$1').replace(/[?&]$/, '')); if (F.norm(h).length === 8 && id) { F.enable(); F.join(F.norm(h), id.slice(0, 12)); tab = 'room'; return true; } }
     return false;
   }
-  BB.Party = { init, render, toast, enter, dropped, gameStart, gameOver, pump, stopFeed, watchSteps, watchNext, leaveWatch, endWatch, get watching() { return watch; }, setTab(t) { tab = t; } };
+  BB.Party = { init, render, toast, enter, startWatch, dropped, gameStart, gameOver, pump, stopFeed, watchSteps, watchNext, leaveWatch, endWatch, get watching() { return watch; }, setTab(t) { tab = t; } };
 })();

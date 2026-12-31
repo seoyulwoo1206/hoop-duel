@@ -138,6 +138,7 @@
 | `node tools/tabs-test.js` | 창을 두 개 켜도 서로의 기록을 덮지 않는지 |
 | `node tools/browser/online.js 50` | 진짜 브라우저 두 개로 온라인 경기(지연, 끊김, 새로고침, 재대전), 두 화면과 리그 기록이 같은지. 한 판에 1분 15초쯤 |
 | `node tools/browser/room.js` | 친구·모임방 경기: 남이 방을 닫음, 새로고침 취소, 한참 잠들었다 깨어남 |
+| `node tools/browser/dials.js` | 꺼져 있는 친구에게 거는 연결이 쌓이지 않는지(2분 반) |
 | `node tools/browser/ui.js` | 겹친 창에서 Enter, 저장 알림, 바로 한 판·다시 시작, 명장면, 지도 단추가 장 이름을 안 가리는지(여러 창 크기) |
 | `node tools/browser/career.js` | 끝난 경기를 나가기로 버리지 않는지, 옛 저장에서도 엔딩이 나오는지, 랭크전에서 지다가 나가면 패배로 남는지, 불러오기 전 기록 되돌리기 |
 | `node tools/rules-test.js` | 들어간 슛이 반드시 득점되는지, 몸이 순간이동하지 않는지, 끊긴 동작이 남지 않는지 |

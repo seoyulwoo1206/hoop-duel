@@ -89,7 +89,7 @@ window.BB = window.BB || {};
     const left = C.rounds - r; return left === 1 ? '결승' : left === 2 ? '준결승' : `${2 ** left}강`;
   }
   // 받은 대진표가 그릴 수 있는 모양인지(다른 사람이 보낸 값이라 한 번 확인)
-  function valid(C) { return !!C && MODE_NAME[C.mode] && NEEDS.includes(C.need) && Array.isArray(C.ps) && C.ps.length <= MAX && Array.isArray(C.out) && Array.isArray(C.ms) && C.ms.length <= 40 && C.ms.every((m) => m && typeof m.id === 'string' && Array.isArray(m.g) && Number.isInteger(m.wa) && Number.isInteger(m.wb) && Number.isInteger(m.r) && Number.isInteger(m.k)); }
+  function valid(C) { return !!C && MODE_NAME[C.mode] && NEEDS.includes(C.need) && Number.isInteger(C.rounds) && C.rounds <= MAX && Array.isArray(C.ps) && C.ps.length <= MAX && Array.isArray(C.out) && Array.isArray(C.ms) && C.ms.length <= 40 && C.ms.every((m) => m && /^m[\d-]{1,8}$/.test(m.id) && ['wait', 'live', 'done'].includes(m.s) /* 둘 다 화면의 태그 속성에 그대로 들어간다 */ && Array.isArray(m.g) && Number.isInteger(m.wa) && Number.isInteger(m.wb) && Number.isInteger(m.r) && Number.isInteger(m.k)); }
 
   BB.Cup = { NEEDS, needText, MODE_NAME, MAX, make, find, live, matchOf, report, drop, table, roundName, valid };
 })();

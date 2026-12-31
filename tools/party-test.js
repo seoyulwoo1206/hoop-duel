@@ -3,13 +3,13 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 let bad = 0; const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${ok ? '' : ` | 나온 값 ${JSON.stringify(got)} | 바란 값 ${JSON.stringify(want)}`}`); };
 const ME = 'BBBB2222', mem = (c) => ({ c, n: c, l: 'jun', on: true, off: 0 });
 function boot() {
-  let T = 1e6; const ivs = [], els = {}, log = [], el = () => ({ classList: { toggle() {}, contains: () => true, add() {}, remove() {} }, addEventListener() {}, style: {}, dataset: {}, textContent: '', innerHTML: '', value: '' });
+  let T = 1e6; const ivs = [], els = {}, log = [], sent = [], el = () => ({ classList: { toggle() {}, contains: () => true, add() {}, remove() {} }, addEventListener() {}, style: {}, dataset: {}, textContent: '', innerHTML: '', value: '' });
   const w = { BB: { AppR: { CHARS: { jun: 1 } }, Audio: { sfx() {} }, Screens: { portraits() {} }, League: { on: false, render() {} }, Online: { connected: true, resuming: false } }, document: { hidden: false, getElementById: (i) => els[i] || (els[i] = el()), querySelectorAll: () => [], querySelector: el }, addEventListener() {}, setInterval: (f) => ivs.push(f), setTimeout() {}, location: { search: '', pathname: '/' }, URLSearchParams, Date: { now: () => T }, console, confirm: () => true }; w.window = w;
-  const cb = {}, F = w.BB.Friends = { cb, room: null, code: ME, on: true, friends: [], inbox: [], out: [], linked: () => true, online: () => true, owes: () => false, isHost: () => false, send(c, m) { log.push(m.t); return true; }, result() {}, tunnel: () => ({}), redial() {}, start() {}, info() {} };
+  const cb = {}, F = w.BB.Friends = { cb, room: null, code: ME, on: true, friends: [], inbox: [], out: [], linked: () => true, online: () => true, owes: () => false, isHost: () => false, send(c, m) { log.push(m.t); sent.push(m); return true; }, result() {}, tunnel: () => ({}), redial() {}, start() {}, info() {} };
   vm.createContext(w); for (const f of ['cup.js', 'party.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), w, { filename: f });
   const app = { screen: 'online', mode: 'online', online: { ser: null, mineAgain: false, peerAgain: false } };
-  w.BB.Party.init({ app, store: () => 2, go(s) { app.screen = s; }, setName() {}, startSeries(c, a, r, ser) { app.online.ser = ser; app.screen = 'match'; log.push('시작'); }, leaveSeries() { log.push('빠짐:' + app.screen); app.online.ser = null; }, again() { log.push('다음 판'); app.online.mineAgain = true; } });
-  return { app, F, log, cb, els, Cup: w.BB.Cup, P: w.BB.Party, wait(s) { for (let i = 0; i < s * 2.5; i++) { T += 400; ivs.forEach((f) => f()); } } };
+  w.BB.Party.init({ netV: 8, startWatch() { log.push('관전 시작'); app.mode = 'watch'; app.screen = 'match'; }, app, store: () => 2, go(s) { app.screen = s; }, setName() {}, startSeries(c, a, r, ser) { app.online.ser = ser; app.screen = 'match'; log.push('시작'); }, leaveSeries() { log.push('빠짐:' + app.screen); app.online.ser = null; }, again() { log.push('다음 판'); app.online.mineAgain = true; } });
+  return { sent, app, F, log, cb, els, Cup: w.BB.Cup, P: w.BB.Party, wait(s) { for (let i = 0; i < s * 2.5; i++) { T += 400; ivs.forEach((f) => f()); } } };
 }
 // 네 명 토너먼트(2선승)의 준결승을 시작한 상태
 function semi() {
@@ -30,6 +30,12 @@ function semi() {
 { // 풀리그에서 내 경기를 모두 끝낸 사람에게 '다음 상대를 기다리는 중'이라고 하지 않음
   const x = boot(), cup = x.Cup.make('league', ['AAAA2222', 'CCCC2222', ME], 1), r = { id: 'R', host: 'AAAA2222', mode: 'league', need: 1, phase: 'play', members: ['AAAA2222', ME, 'CCCC2222'].map(mem), asked: [], cup, no: 1 }; for (let k = 0; k < 9; k++) { const m = x.Cup.matchOf(cup, ME) || (cup.ms.some((q) => q.s !== 'done' && (q.a === ME || q.b === ME)) ? x.Cup.live(cup)[0] : null); if (!m) break; x.Cup.report(cup, m.id, 0, 0, [5, 1]); }
   x.app.screen = 'online'; x.F.pretty = (c) => c; x.F.net = 'on'; x.F.room = r; x.P.setTab('room'); x.cb.room(r); const t = x.els.rmBody.innerHTML; is('풀리그: 내 경기가 모두 끝났으면 그렇다고 알려 줌', [cup.ms.some((q) => q.s !== 'done'), /내 경기는 끝났어요/.test(t)], [true, true]);
+}
+{ // 게임 버전이 다른 사람끼리는 관전하지 않음(규칙이 달라서 다른 경기가 보인다)
+  const cfg = { supers: ['meteor', 'meteor'], looks: ['jun', 'dre'] }, view = (v) => { const x = semi(); x.app.screen = 'online'; x.app.online.ser = null; const o = x.Cup.live(x.r.cup).find((q) => q.id !== x.m.id); x.P.startWatch(o.id); const ask = x.sent.filter((m) => m.t === 'wt').pop(); x.cb.msg(o.a, Object.assign({ t: 'ws', k: 'R.1.' + o.id, g: 0, cfg, w: [0, 0], need: 2, title: '' }, v === undefined ? {} : { v })); return [ask && ask.v, x.log.includes('관전 시작'), /버전이 달라서/.test((x.els.frNotes || {}).innerHTML || '')]; };
+  is('관전: 같은 버전이면 시작, 옛 버전(번호 없음)이나 다른 버전이면 까닭을 말하고 안 함', [view(8), view(undefined), view(9)], [[8, true, false], [8, false, true], [8, false, true]]);
+  const x = semi(); x.sent.length = 0; x.cb.msg('CCCC2222', { t: 'wt', k: 'R.1.' + x.m.id, on: 1 }); x.cb.msg('DDDD2222', { t: 'wt', v: 8, k: 'R.1.' + x.m.id, on: 1 }); is('관전 요청: 옛 버전에게는 안 된다고 답하고, 같은 버전은 받아 줌', x.sent.filter((m) => m.t === 'we').length, 1);
+  is('받은 대진표의 라운드 수가 이상하면 받지 않음', [x.Cup.valid(x.r.cup), x.Cup.valid(Object.assign({}, x.r.cup, { rounds: 300000 })), x.Cup.valid(Object.assign({}, x.r.cup, { rounds: '2' }))], [true, false, false]);
 }
 { // 알림 쪽지: 친구 기능을 안 켠 사람(기본)에게도 사라져야 함
   const x = boot(); x.F.on = false; x.app.screen = 'career'; const shown = () => /패배로 기록/.test(x.els.frNotes.innerHTML); x.P.toast({ kind: 'info', once: 'rq', text: '랭크전 패배로 기록했어요' }); const a = shown(); x.app.screen = 'match'; x.wait(1); const b = shown(); x.app.screen = 'career'; x.wait(1); const c = shown(); x.wait(6); is('쪽지: 보임, 경기 중에는 숨김, 끝나면 다시 보임, 5초 뒤 사라짐', [a, b, c, shown()], [true, false, true, false]); }

@@ -7,7 +7,7 @@
 //  - 모임방은 방장 컴퓨터가 기준: 방장이 바뀐 방 상태(ps)를 모두에게 보낸다.
 window.BB = window.BB || {};
 (function () {
-  const PRE = 'hoopduel-f1-', ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PROTO = 1;
+  const PRE = 'hoopduel-f1-', ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PROTO = 1, CODE = /^[A-Z0-9]{8}$/; // CODE = 친구 코드의 모양. 다른 사람이 보낸 코드는 화면의 태그 속성에 들어가므로 꼭 확인한다
   const MAX_FRIENDS = 30, GONE_ROOM = 20000, GONE_PLAY = 60000; // 방에서 끊긴 사람을 기다려 주는 시간
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const who = local ? (new URLSearchParams(location.search).get('who') || '').replace(/\W/g, '').slice(0, 8) : ''; // 개발용: 한 컴퓨터에서 여러 사람 흉내(?who=a)
@@ -55,7 +55,7 @@ window.BB = window.BB || {};
     if (peer || !D.on) return;
     const p = peer = new window.Peer(PRE + D.code, { debug: 0, token: D.tok, config: BB.Online.ICE });
     p.on('open', () => { if (p !== peer) return; reTry = 0; p.was = true; if (want) want.t = now(); /* 다른 창에 있던 접속을 가져온 것이면 기다린 시간을 새로 잰다 */ setNet('on'); for (const f of D.friends) connect(f.c); for (const o of D.out) connect(o.c); restoreRoom(); upkeep(); });
-    p.on('connection', (c) => { if (p === peer && String(c.peer).startsWith(PRE)) { const k = c.peer.slice(PRE.length); hit(link(k)); onMeta(k, c.metadata); wire(c, k, false); } });
+    p.on('connection', (c) => { if (p === peer && String(c.peer).startsWith(PRE)) { const k = c.peer.slice(PRE.length); if (!CODE.test(k)) { try { c.close(); } catch (e) { /* 무시 */ } return; } hit(link(k)); onMeta(k, c.metadata); wire(c, k, false); } });
     p.on('disconnected', () => { if (p !== peer) return; if (net === 'on') setNet('wait', '다시 접속하는 중…'); setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* 다음에 다시 */ } }, Math.min(20000, 1500 * 1.6 ** Math.min(6, reTry++)) + Math.random() * 1000); });
     p.on('error', (e) => {
       if (p !== peer) return; const t = e && e.type;
@@ -104,6 +104,9 @@ window.BB = window.BB || {};
   function tell(c, t, k) { if (linked(c) && send(c, { t, k })) return; const L = link(c); L.say = { [t]: k }; L.conns = L.conns.filter((x) => x.open); connect(c, 1); }
   function wire(x, c, mine) {
     const L = link(c); L.conns.push(x); x.mine = mine;
+    // 상대가 꺼져 있으면 PeerJS는 '없다'고만 알리고 연결은 열어 둔다 → 1분 안에 안 이어진 것은 닫는다
+    //  [버그 수정 2026-12-31] 안 닫아서, 꺼져 있는 친구가 있으면 한 시간에 수백 개가 쌓여 느려지고 결국 온라인 연결을 못 했다
+    if (mine) setTimeout(() => { if (!x.open) try { x.close(); } catch (e) { /* 무시 */ } }, 60000);
     x.on('open', () => {
       // [버그 수정 2026-12-28] 열리기 전에 tell()이 목록에서 뺀 연결이 뒤늦게 열리면 다시 넣는다. 전에는 상대만 이 연결을 알고 있어서,
       //  겹친 연결을 정리할 때 내가 아는 연결이 닫혀 버려 막 친구가 된 사람과의 첫 대전이 시작하다 끊겼다
@@ -122,7 +125,7 @@ window.BB = window.BB || {};
     if (!L.hi) return; const was = L.ok; L.hi = false; L.ok = false; L.tryT = 0; L.since = now(); L.nonce = rand(12);
     for (const k in tunnels) if (tunnels[k].to === L.c) tunnels[k].die();
     cb.msg(L.c, { t: 'lost' });
-    if (room && isHost()) { const m = mem(L.c); if (m) { m.on = false; m.off = now(); push(); } }
+    if (room && isHost()) { const m = mem(L.c); if (m && m.on) { m.on = false; m.off = now(); push(); } } // 이미 끊긴 사람의 시각은 그대로 둔다(잠깐 이어졌다 끊길 때마다 60초를 새로 세서 대회가 멈췄다)
     if (was) { const f = fr(L.c); if (f) { f.t = now(); save(); } }
     change();
   }
@@ -250,7 +253,7 @@ window.BB = window.BB || {};
     if (!room || room.phase !== 'play' || m.no !== room.no) return; const q = BB.Cup.find(room.cup, m.i); if (!q || (q.a !== c && q.b !== c)) return;
     if (BB.Cup.report(room.cup, m.i, m.g, m.w, Array.isArray(m.s) ? m.s : [0, 0])) { after(); push(); }
   }
-  function validRoom(r) { return !!r && typeof r.id === 'string' && Array.isArray(r.members) && r.members.length <= 12 && r.members.every((m) => m && typeof m.c === 'string') && ['room', 'play', 'done'].includes(r.phase) && BB.Cup.NEEDS.includes(r.need) && BB.Cup.MODE_NAME[r.mode] && (!r.cup || BB.Cup.valid(r.cup)) && (r.phase === 'room' || !!r.cup); }
+  function validRoom(r) { return !!r && typeof r.id === 'string' && Array.isArray(r.members) && r.members.length <= 12 && r.members.every((m) => m && CODE.test(m.c)) && ['room', 'play', 'done'].includes(r.phase) && BB.Cup.NEEDS.includes(r.need) && BB.Cup.MODE_NAME[r.mode] && (!r.cup || BB.Cup.valid(r.cup)) && (r.phase === 'room' || !!r.cup); }
   function roomMsg(L, m) {
     const c = L.c;
     if (m.t === 'pj') { // 들어오기: 방 번호를 아는 사람만(초대 받았거나 링크를 받은 사람)
