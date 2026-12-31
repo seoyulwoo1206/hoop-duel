@@ -3,6 +3,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { console, Math }; ctx.window = ctx; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'cup.js'), 'utf8'), ctx);
 const Cup = ctx.BB.Cup; let bad = 0, runs = 0;
+// 무작위 값은 번호로 고정(다시 돌려 볼 수 있게). 다른 번호로: node tools/cup-test.js 7
+let seed = (+process.argv[2] || 1) * 2654435761 >>> 0; const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const must = (ok, why) => { if (!ok) { bad++; if (bad < 20) console.log('실패:', why); } };
 for (let n = 2; n <= 8; n++) for (const mode of ['duel', 'cup', 'league']) for (const need of [1, 2, 3, 4]) for (let t = 0; t < 60; t++) {
   runs++;
@@ -13,8 +15,8 @@ for (let n = 2; n <= 8; n++) for (const mode of ['duel', 'cup', 'league']) for (
     must(L.length > 0, tag + ' 열린 경기가 없는데 안 끝남'); if (!L.length) break;
     must(new Set(busy).size === busy.length, tag + ' 한 사람이 두 경기');
     must(busy.every((c) => c && !C.out.includes(c)), tag + ' 나간 사람이 경기 중');
-    if (quit && Math.random() < 0.08) { Cup.drop(C, ps[Math.floor(Math.random() * n)]); continue; }
-    const m = L[Math.floor(Math.random() * L.length)], gi = m.wa + m.wb, s = Math.random() < 0.5 ? 0 : 1;
+    if (quit && rnd() < 0.08) { Cup.drop(C, ps[Math.floor(rnd() * n)]); continue; }
+    const m = L[Math.floor(rnd() * L.length)], gi = m.wa + m.wb, s = rnd() < 0.5 ? 0 : 1;
     must(Cup.report(C, m.id, gi, s, s ? [3, 7] : [8, 2]), tag + ' 결과 거부');
     must(!Cup.report(C, m.id, gi, s, [1, 0]), tag + ' 같은 판을 두 번 셈');
   }

@@ -12,6 +12,7 @@ const pair = (p) => { const w = world(), A = w.browser(p ? HI : LO), B = w.brows
     { // 상대가 꺼져 있을 때 친구를 지움 → 상대가 다시 켜고 코드를 넣으면 다시 친구가 될 수 있음
       const { w, A, B, a, b } = pair(p); let x = A.open('new', '', true), y = B.open('new', '', true); await w.run(3000); x.F.request(b); await w.run(3000); y.F.accept(a); await w.run(3000); x.close(); await w.run(3000); y.F.remove(a); await w.run(2000); x = A.open('new', '', true); await w.run(12000); const said = x.F.request(b); await w.run(3000); if (y.F.inbox.length) y.F.accept(a); await w.run(3000); is('나를 지운 친구에게 다시 신청할 수 있음' + tag, [said, both(x, y)], ['', GOOD]); is('진짜 친구에게는 그대로 "이미 친구예요"' + tag, x.F.request(b), '이미 친구예요'); }
   }
+  { const w = world(), x = w.browser(LO).open('new', '', true); await w.run(3000); is('내 코드를 넣으면 안 된다고 함', [/내 코드/.test(x.F.request(LO)), x.F.out.length], [true, 0]); }
   { // 대전 신청을 거절하거나 1분 동안 답이 없음
     for (const how of ['거절', '무시']) { const { w, A, B, a, b } = pair(0), x = A.open('new', '', true), y = B.open('new', '', true); await w.run(3000); x.F.request(b); await w.run(3000); y.F.accept(a); await w.run(3000); x.F.createRoom({ mode: 'duel', need: 1, auto: true }); x.F.invite(b); await w.run(2000); const on = !!x.F.room; if (how === '거절') y.F.refuse(a, x.F.room.id); await w.run(how === '거절' ? 3000 : 70000); is(`대전 신청을 ${how}하면 신청한 쪽의 기다리는 방이 닫힘`, [on, !!x.F.room], [true, false]); }
   }

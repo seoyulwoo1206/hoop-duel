@@ -6,7 +6,7 @@
 //  - 여기서 하는 시험은 모두 내 컴퓨터 안에서만 돈다(공개 서버에 아무것도 보내지 않음)
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), HEAVY = ['hard-test', 'exploit-test', 'league-fuzz-test'], LONG = ['headless-test', 'cup-test', 'net-test', 'broken-test 뒤', 'broken-test 앞', 'career-test'], LIMIT = 10 * 60e3;
-const EXTRA = [['net-lag', ['tools/net-lag.js']], ['shot-table', ['tools/shot-table.js']], ['버전 숫자', ['tools/bump.js', 'check']], ['broken-test 앞', ['tools/broken-test.js', '1500', '0']], ['broken-test 뒤', ['tools/broken-test.js', '1500', '1500']]], SPLIT = ['broken-test'], ARGS = { 'net-test': ['60', '20'], 'league-fuzz-test': ['3000'] };
+const EXTRA = [['net-lag', ['tools/net-lag.js']], ['net-lag 높은 핑', ['tools/net-lag.js', '150', '30']], ['shot-table', ['tools/shot-table.js']], ['버전 숫자', ['tools/bump.js', 'check']], ['broken-test 앞', ['tools/broken-test.js', '1500', '0']], ['broken-test 뒤', ['tools/broken-test.js', '1500', '1500']]], SPLIT = ['broken-test'], ARGS = { 'net-test': ['60', '20'], 'league-fuzz-test': ['3000'] };
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* 못 낮춰도 검사는 된다 */ }
 const ls = (d, re) => fs.readdirSync(path.join(ROOT, d)).filter((f) => re.test(f)).map((f) => d + '/' + f);
 const syntax = [...ls('src', /\.js$/), ...ls('tools', /\.js$/), ...ls('tools/browser', /\.js$/), 'lock.js', 'server/league/worker.mjs'];

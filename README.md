@@ -141,6 +141,7 @@
 | `node tools/browser/dials.js` | 꺼져 있는 친구에게 거는 연결이 쌓이지 않는지(2분 반) |
 | `node tools/browser/ui.js` | 겹친 창에서 Enter, 저장 알림, 바로 한 판·다시 시작, 명장면, 지도 단추가 장 이름을 안 가리는지(여러 창 크기) |
 | `node tools/browser/career.js` | 끝난 경기를 나가기로 버리지 않는지, 옛 저장에서도 엔딩이 나오는지, 랭크전에서 지다가 나가면 패배로 남는지, 불러오기 전 기록 되돌리기 |
+| `node tools/core-test.js` | 득점값, 초록 폭, 양쪽 공평, 연장, 승급선, 별, 날짜·주가 바뀔 때, 대진표와 리그 순위, 다시 연결 |
 | `node tools/rules-test.js` | 들어간 슛이 반드시 득점되는지, 몸이 순간이동하지 않는지, 끊긴 동작이 남지 않는지 |
 | `node tools/lesson-test.js` | 기술 배우기: 배운 대로 해야 성공으로 세는지, 말풍선대로 하면 되는지, 터치 설명 글 |
 | `node tools/net-events-test.js` | 핑이 높거나 흔들려도 상대의 소리·글자가 빠지지 않는지 |
