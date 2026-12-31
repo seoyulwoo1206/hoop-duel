@@ -508,11 +508,26 @@ window.BB = window.BB || {};
     if (app.mode === 'watch') { BB.Party.leaveWatch(); return; }
     if (app.mode === 'online' && app.online.ser) { if (confirm('경기를 멈추고 모임방으로 돌아갈까요? (이 판은 처음부터 다시 해요)' + leagueWarn())) serLeave(); return; }
     if (app.mode === 'online') { if (confirm('온라인 경기를 나갈까요?' + leagueWarn())) { onlineLeave(); go('online'); } return; }
-    app.paused = !app.paused;
+    app.paused = !app.paused; pauseText();
     showOnly(app.paused ? 'pause' : null);
     BB.Input.clear();
   }
+  // 커리어 랭크전에서 지다가 나가거나 다시 시작하면 패배로 기록한다. 누르기 전에 알 수 있게 일시정지 화면에 적어 둔다
+  const rankLosing = () => app.mode === 'career' && app.careerOpp.kind === 'rank' && !!app.state && app.state.phase !== 'over' && app.state.score[0] < app.state.score[1];
+  function pauseText() {
+    const L = rankLosing(), sh = L && CR.load().cons.shield > 0; $('pauseNote').classList.toggle('hidden', !L); $('btnRestart').textContent = L ? '다음 랭크전' : '다시 시작';
+    if (L) $('pauseNote').textContent = `지고 있어요 (${app.state.score[0]}:${app.state.score[1]}). 나가거나 다음 랭크전으로 넘어가면 ` + (sh ? '🔰 랭크 방패 1개를 쓰고, 이 판은 없던 걸로 해요' : '이 판은 패배로 기록돼요');
+  }
+  // 기록했으면 true. 이 판으로 시즌이 끝났으면 커리어 화면에서 결과를 보여 준다
+  function rankGiveUp(next) {
+    if (!rankLosing()) return false;
+    const m = app.mstats; m.points = app.state.score[0]; m.allowed = app.state.score[1]; const K = CR.giveUp(app.careerOpp, m).rank;
+    if (next && !K.end) { rankStart(); return true; }
+    go('career'); BB.Party.toast({ kind: 'info', once: 'rq', text: K.shielded ? '🔰 랭크 방패를 써서 이 판은 없던 걸로 했어요' : `랭크전 패배로 기록했어요 (${m.points}:${m.allowed})` });
+    if (K.end) BB.Screens.seasonPop(K); return true;
+  }
   function quitMatch() {
+    if (rankGiveUp(false)) return;
     if (app.mode === 'intro') go('menu'); else if (app.mode === 'career') go('career'); else if (app.mode === 'solo') go('quick'); else if (app.mode === 'train') go('train'); else go('menu');
   }
 
@@ -556,7 +571,7 @@ window.BB = window.BB || {};
   $('btnTrainList').addEventListener('click', () => go('train'));
   document.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => quickStart(b.dataset.style)));
   $('btnResume').addEventListener('click', togglePause);
-  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') careerStart(app.careerOpp); else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
+  $('btnRestart').addEventListener('click', () => { if (app.mode === 'train') trainStart(app.lesson, true); else if (app.mode === 'career') { if (!rankGiveUp(true)) careerStart(app.careerOpp); } else if (app.mode === 'local2') local2Start(); else quickStart(app.style); });
   $('btnMenu').addEventListener('click', quitMatch);
   $('btnAgain').addEventListener('click', resultAgain);
   function goNextPlay() { const n = app.nextPlay; if (!n) return; if (n.ending) playStory(['out:world'], () => { BB.Screens.cv.tab = 'story'; go('career'); }); else careerStart(n.stage); }

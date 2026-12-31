@@ -32,6 +32,17 @@ const tick = () => new Promise((r) => setImmediate(r)), brokenOf = (W) => JSON.p
   { // 기술 배우기 저장만 실패(커리어는 글자 수가 안 늘어 저장됨): 첫 완료 보상은 한 번만
     const W = boot({}), C = W.BB.Career, T = W.BB.Train, set = W.st; C.addReward({ coins: 100 }); set.only = 'hd_train_v1'; const L = T.LESSONS[0]; for (let k = 0; k < 3; k++) { const s = W.BB.Sim.createMatch({ seed: 1 }), t = T.begin(L.id, s); t.n = t.L.goal - 1; const o = t.L.count; t.L.count = () => true; s.events = [{ type: 'x' }]; T.update(t, s); t.L.count = o; await tick(); }
     is('기술 배우기 저장이 실패해도 첫 완료 보상은 한 번만, 이 창에서는 완료로 남음', [C.load().coins, T.load()[L.id], W.notes().map((n) => n[0])], [130, 3, ['full']]); }
+  { // 커리어 불러오기의 되돌리기: 세 벌까지
+    const load = (W) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'backup.js'), 'utf8'), W.ctx), lv = (W) => W.BB.Career.load().level, U = (W) => W.BB.Backup.undos().map((x) => x.brief.level), imp = async (W, n) => { await tick(); W.BB.Backup.apply({ career: { v: 2, level: n }, train: { ['t' + n]: 1 } }); await tick(); };
+    const W = boot({ hd_career_v2: JSON.stringify({ v: 2, level: 7 }) }); load(W); is('불러온 적이 없으면 되돌릴 것이 없음', [W.BB.Backup.canUndo(), W.BB.Backup.undo()], [false, false]);
+    await imp(W, 11); await imp(W, 12); is('엉뚱한 것을 불러온 뒤 맞는 것을 또 불러와도 맨 처음 기록이 남음(새것부터)', [lv(W), U(W)], [12, [11, 7]]);
+    const first = W.BB.Backup.undos()[1]; is('맨 처음 기록을 골라 되돌리면 그것만 목록에서 빠짐', [W.BB.Backup.undo(first.id), lv(W), U(W), W.BB.Backup.undo(first.id)], [true, 7, [11], false]);
+    for (const n of [21, 22, 23]) await imp(W, n); is('세 벌까지만 남고 오래된 것부터 빠짐', [lv(W), U(W)], [23, [22, 21, 7]]);
+    await imp(W, 22); await imp(W, 23); is('똑같은 기록은 자리를 두 번 차지하지 않음', [U(W).length, new Set(U(W)).size], [3, 3]);
+    const before = U(W), c0 = lv(W); W.st.only = 'hd_train_v1'; let threw = false; try { await imp(W, 30); } catch (e) { threw = true; } W.st.only = null; await tick(); is('저장에 실패하면 지금 기록도 되돌리기 목록도 그대로', [threw, lv(W), U(W)], [true, c0, before]);
+    const O = boot({ hd_career_v2: JSON.stringify({ v: 2, level: 9 }), hd_career_undo: JSON.stringify({ career: { v: 2, level: 4 }, train: {} }) }); load(O); is('v78까지의 한 벌짜리 기록도 되돌릴 수 있음', [U(O), O.BB.Backup.undo(), lv(O), O.BB.Backup.canUndo()], [[4], true, 4, false]);
+    for (const x of ['{', '[1,null,{"career":3}]', '7', '{"career":[]}', '[{"career":{"stars":"x","level":"<b>"},"at":"<b>"}]']) { const B = boot({ hd_career_undo: x }); load(B); let ok = true; try { for (const u of B.BB.Backup.undos()) if (typeof u.id !== 'number' || typeof u.brief.level !== 'number' || !Number.isFinite(u.brief.stars)) ok = false; B.BB.Backup.undo(); } catch (e) { ok = String(e); } is('깨진 되돌리기 기록에도 멈추지 않음: ' + x.slice(0, 24), ok, true); }
+  }
   console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);
 })();
 function sort(o) { return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, sort(o[k])])) : o; }

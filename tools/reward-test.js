@@ -25,4 +25,17 @@ const M = (CR, a, b, more) => Object.assign(CR.newMatchStats(), { won: a > b, po
 { // 연장 패(career-test는 연장 패를 안 만듦)
   const CR = boot(); CR.load().level = 10; for (const [a, b, ot] of [[5, 7, true], [5, 7, false], [9, 7, false]]) rank(CR, a, b, { ot }); is('랭크: 연장 패 1점, 패 0점, 승 3점', [CR.load().rank.season.pts, CR.load().rank.season.log], [4, ['O', 'L', 'W']]);
 }
+{ // 랭크전에서 지다가 나가기: 패배만 남고, 경기를 끝까지 해야 받는 것은 없음
+  const CR = boot(), d = CR.load(); d.level = 10; d.stats.streak = 4; d.rank.streak = 4; Object.assign(d.cons, { xpBoost: 2, coinBoost: 2 }); const ds = JSON.stringify(CR.dailyState().prog), c0 = d.coins, x0 = d.xp, w0 = CR.weeklyBoard().me.pts, n0 = d.rank.n;
+  const r = CR.giveUp(CR.rankOpp(), M(CR, 4, 7, { dunks: 2, threes: 1, ot: true })), e = CR.load(), s = e.stats;
+  is('지다가 나가면 랭크 패배 0점(연장이어도)', [e.rank.season.log, e.rank.season.pts, e.rank.streak, e.rank.hist[0], e.rank.n - n0], [['L'], 0, -1, { w: false, s: '4:7', d: 0 }, 1]);
+  is('지다가 나가면 전적에 패배가 남고 연승이 끊김', [s.games, s.wins, s.losses, s.streak, r.rank.k], [1, 0, 1, 0, 'L']);
+  is('지다가 나가면 코인·경험치·오늘의 미션·주간 포인트·기록이 안 늘고 부스터도 안 줄어듦', [e.coins - c0, e.xp - x0, JSON.stringify(CR.dailyState().prog) === ds, CR.weeklyBoard().me.pts - w0, s.dunks, s.threes, e.cons.xpBoost, e.cons.coinBoost], [0, 0, true, 0, 0, 0, 2, 2]);
+  const C2 = boot(), f = C2.load(); f.level = 10; f.cons.shield = 1; const q = C2.giveUp(C2.rankOpp(), M(C2, 4, 7)); is('방패가 있으면 나가도 방패를 쓰고 없던 걸로 함', [C2.load().cons.shield, C2.load().rank.season.log, q.rank.shielded], [0, [], true]);
+  const C3 = boot(), g = C3.load(); g.level = 10; g.rank.tier = 1; g.rank.div = 2; let end = null; for (let i = 0; i < 10 && !end; i++) end = C3.giveUp(C3.rankOpp(), M(C3, 0, 2)).rank.end; is('계속 나가면 강등됨', [end, C3.load().rank.tier, C3.load().rank.div], ['down', 1, 3]);
+}
+{ // 관장 보상 유니폼을 이미 가졌으면 카드처럼 코인 150
+  const run = (have) => { const CR = boot(), d = CR.load(), ci = CR.CHAPTERS.findIndex((c) => c.reward.kit === 'royal'), o = CR.ALL_STAGES.find((s) => s.ci === ci && s.boss); if (have) d.kits.push('royal'); const c0 = d.coins, r = CR.finish(o, M(CR, 10, 9), CR.matchSetup(o).goals), first = [CR.load().coins - c0, r.unlocks.filter((t) => /유니폼/.test(t))], c1 = CR.load().coins, r2 = CR.finish(o, M(CR, 10, 9), CR.matchSetup(o).goals); return [first[0], first[1], CR.load().kits.filter((k) => k === 'royal').length, r2.unlocks.filter((t) => /유니폼/.test(t)).length, CR.load().coins - c1 < 150]; };
+  const a = run(false), b = run(true); is('유니폼이 없으면 전처럼 유니폼을 받음', [a[1].length, /해금/.test(a[1][0]), a[2]], [1, true, 1]); is('이미 있으면 150코인을 더 받고 알려 줌, 다시 이겨도 또 주지 않음', [b[0] - a[0], b[1], b[2], b[3], b[4]], [150, ['이미 가진 유니폼이라 코인 +150'], 1, 0, true]);
+}
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

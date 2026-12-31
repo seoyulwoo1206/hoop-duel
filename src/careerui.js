@@ -125,7 +125,7 @@ window.BB = window.BB || {};
     if (hd && st.boss && !won) h += `<div class="bossrw">하드 관장 보상: ${rewardText(ch.reward)}${st.ci === CR.CHAPTERS.length - 1 ? ` · 유니폼 '${esc(BB.KITS.blaze.name)}'` : ''}</div>`;
     if (stt === 'needStars') h += `<div class="warn">관장에게 도전하려면 이 지역에서 별 ${CR.BOSS_STARS}개가 필요해요 (지금 ${CR.chapterStars(st.ci)}개). 앞 도장에서 별을 더 모으세요.</div>`;
     else {
-      if (!hd && st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
+      if (!hd && st.boss && !d.chapterDone[CR.CHAPTERS[st.ci].id]) { const Rw = ch.reward; h += `<div class="bossrw">관장 보상: ${rewardText(Rw)}${Rw.super ? ` · 특수기 '${esc(BB.SUPERS[Rw.super].name)}'` : ''}${Rw.kit ? ` · 유니폼 '${esc(BB.KITS[Rw.kit].name)}'${d.kits.includes(Rw.kit) ? '(이미 있어서 150코인)' : ''}` : ''}${Rw.perk ? ` · 능력 카드 '${esc(BB.PERKS[Rw.perk].name)}'` : ''}</div>`; }
     }
     const myItem = d.item && d.items[d.item] ? `${BB.ITEMS[d.item].icon} ${esc(BB.ITEMS[d.item].name)} Lv${d.items[d.item]}` : '<span class="dim">없음</span>';
     const eq = d.equipped.slice(0, CR.slots(d.level));
@@ -184,7 +184,7 @@ window.BB = window.BB || {};
       ${stairsHTML(RI.step, d.rank.top)}
       <div class="${!RI.safe && !RI.canUp || RI.match ? 'promo' : 'sgoal'}">${esc(seasonGoal(RI))}</div>
       ${seasonHTML(RI)}
-      <div class="dim small">한 단계에 10판 · 이기면 +${CR.PT_WIN}점, 연장에서 지면 +${CR.PT_OT}점${RI.prev ? ` · ${RI.stay}점이 안 되면 ${esc(RI.prev.label)}로 강등` : ' · 여기서는 강등 없음'}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : ''}${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''}</div>
+      <div class="dim small">한 단계에 10판 · 이기면 +${CR.PT_WIN}점, 연장에서 지면 +${CR.PT_OT}점${RI.prev ? ` · ${RI.stay}점이 안 되면 ${esc(RI.prev.label)}로 강등` : ' · 여기서는 강등 없음'}${d.rank.streak > 1 ? ` · 🔥 ${d.rank.streak}연승` : ''}${d.cons.shield ? ` · 🔰 방패 ${d.cons.shield}개` : ''} · 지다가 나가면 패배</div>
       ${o.level === 'genius' ? '<div class="promo" style="background:#3a1060;border-color:#c86bff">🧠 학습형 출몰! 내 버릇을 읽고 전술을 바꿔요</div>' : ''}
       <div class="ropp"><canvas width="220" height="110" data-look="${o.char}" data-team="1"></canvas><div><b>다음 상대: ${esc(o.title)}</b> <span class="dim">${esc(R.CHARS[o.char].name)}</span>
         <div class="meta">${tag(S.STYLE_NAME[o.style])}${tag(S.LEVEL_NAME[o.level])}${o.perks.map((k) => tag(esc(BB.PERKS[k].name))).join('')}${o.item ? itemTag(o.item, o.itemLv) : ''}${o.super ? tag('특수기 ' + esc(BB.SUPERS[o.super].name)) : ''}</div>
@@ -349,19 +349,23 @@ window.BB = window.BB || {};
       ${cell('아이템 사용', s.items)}${cell('역전승', s.comebacks)}${cell('선수', d.chars.length + '/' + R.ROSTER.length)}${cell('출석', s.attendDays + '일')}</div>
       <div class="bkbox"><b>💾 다른 기기로 옮기기 · 백업</b>
         <div class="dim">진행 상황은 이 브라우저에만 저장돼요. 코드나 파일로 내보내 두면 다른 기기에서 이어 하거나, 브라우저 기록이 지워져도 되살릴 수 있어요. 이름과 친구 목록은 들어가지 않아요.</div>
-        <div class="row"><button class="mini primary" id="bkCopy">코드 복사</button><button class="mini" id="bkSave">파일로 저장</button><button class="mini alt" id="bkOpen">불러오기</button>${BB.Backup.canUndo() ? '<button class="mini" id="bkUndo">불러오기 전으로 되돌리기</button>' : ''}</div>
+        <div class="row"><button class="mini primary" id="bkCopy">코드 복사</button><button class="mini" id="bkSave">파일로 저장</button><button class="mini alt" id="bkOpen">불러오기</button></div>
         <div id="bkIn" class="hidden"><textarea id="bkText" rows="3" placeholder="내보낸 코드를 여기에 붙여 넣으세요" spellcheck="false"></textarea>
           <div class="row"><button class="mini" id="bkRead">코드 확인</button><label class="mini filebtn">파일 고르기<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></div></div>
-        <div id="bkMsg"></div></div>
+        <div id="bkMsg"></div>${undoHTML()}</div>
       <div class="row" style="margin-top:12px"><button class="mini" id="btnCReset">커리어 처음부터</button></div>`;
     backupUI(d);
     $('btnCReset').addEventListener('click', () => { if (confirm('커리어를 처음부터 다시 시작할까요? 레벨·코인·토큰·해금·별·랭크가 모두 지워져요.')) { BB.Career.reset(); cv.sel = null; cv.scroll = null; rerender(); } });
   }
 
   // 내보내기·불러오기(backup.js). 불러오기는 두 기록을 나란히 보여 주고, 덮어쓴다는 것을 알린 다음에만 한다
+  const recLine = (b) => `Lv ${b.level} · ⭐ ${b.stars} · ${b.coins}코인 · 🎟 ${b.tokens} · ${b.games}경기`;
+  function undoHTML() { // 불러오기 전 기록(새것부터 세 벌까지)
+    const L = BB.Backup.undos(), at = (t) => { const x = new Date(t); return t ? `${x.getMonth() + 1}월 ${x.getDate()}일 ${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}에 불러오기 전` : '불러오기 전'; };
+    return L.length ? `<div class="bkundo"><b>↩ 불러오기 전 기록</b> <span class="dim">세 벌까지 남아요</span>${L.map((x) => `<div><span><small>${at(x.id)}</small>${recLine(x.brief)}</span><button class="mini" data-undo="${x.id}">되돌리기</button></div>`).join('')}</div>` : '';
+  }
   function backupUI() {
-    const K = BB.Backup, msg = (h, bad) => { $('bkMsg').innerHTML = h ? `<div class="bkmsg${bad ? ' bad' : ''}">${h}</div>` : ''; };
-    const line = (b) => `Lv ${b.level} · ⭐ ${b.stars} · ${b.coins}코인 · 🎟 ${b.tokens} · ${b.games}경기`;
+    const K = BB.Backup, line = recLine, msg = (h, bad) => { $('bkMsg').innerHTML = h ? `<div class="bkmsg${bad ? ' bad' : ''}">${h}</div>` : ''; };
     async function check(text) {
       msg('');
       try {
@@ -369,7 +373,7 @@ window.BB = window.BB || {};
         msg(`<b>⚠️ 지금 기록을 덮어써요</b><div class="bkcmp"><div><small>지금 기록 (사라져요)</small>${line(K.brief(BB.Career.load()))}</div><div><small>불러올 기록${x.at ? ' · ' + esc(x.at) + '에 내보냄' : ''}</small>${line(K.brief(x.career))}</div></div>
           <div class="row"><button class="mini primary" id="bkGo">덮어쓰고 불러오기</button><button class="mini" id="bkNo">그만두기</button></div>`);
         $('bkNo').addEventListener('click', () => msg(''));
-        $('bkGo').addEventListener('click', () => { try { K.apply(x); } catch (e) { msg('저장하지 못했어요. 지금 기록은 그대로예요', true); return; } cv.sel = null; cv.scroll = null; rerender(); $('bkMsg').innerHTML = '<div class="bkmsg">불러왔어요! 잘못 불러왔다면 \'불러오기 전으로 되돌리기\'를 누르세요</div>'; });
+        $('bkGo').addEventListener('click', () => { try { K.apply(x); } catch (e) { msg('저장하지 못했어요. 지금 기록은 그대로예요', true); return; } cv.sel = null; cv.scroll = null; rerender(); $('bkMsg').innerHTML = '<div class="bkmsg">불러왔어요! 잘못 불러왔다면 아래 \'불러오기 전 기록\'에서 되돌리세요</div>'; });
       } catch (e) { msg(esc(e.message), true); }
     }
     $('bkCopy').addEventListener('click', async () => {
@@ -383,7 +387,7 @@ window.BB = window.BB || {};
     $('bkOpen').addEventListener('click', () => { $('bkIn').classList.toggle('hidden'); msg(''); });
     $('bkRead').addEventListener('click', () => check($('bkText').value));
     $('bkFile').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 200000) { msg('너무 큰 파일이에요. 후프 듀얼에서 저장한 파일이 맞는지 확인해 주세요', true); return; } check(await f.text()); e.target.value = ''; });
-    if ($('bkUndo')) $('bkUndo').addEventListener('click', () => { if (confirm('불러오기 전의 기록으로 되돌릴까요? 불러온 뒤에 한 경기는 사라져요.') && K.undo()) { cv.sel = null; cv.scroll = null; rerender(); } });
+    document.querySelectorAll('[data-undo]').forEach((b) => b.addEventListener('click', () => { if (!confirm('이 기록으로 되돌릴까요? 지금 기록은 사라져요.')) return; if (K.undo(+b.dataset.undo)) { cv.sel = null; cv.scroll = null; rerender(); } else msg('되돌리지 못했어요. 지금 기록은 그대로예요', true); }));
   }
 
   // ── 커리어 경기 결과 ──────────────────────────────

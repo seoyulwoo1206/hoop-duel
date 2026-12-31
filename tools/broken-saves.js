@@ -20,7 +20,7 @@ function bases() {
     hd_friends: JSON.stringify({ on: false, code: 'ABCD2345', tok: 'T'.repeat(16), friends: [F('BCDE2345', '친구'), F('CDEF2345', '둘째')], out: [{ c: 'DEFG2345', k: 'q'.repeat(20), t: 1.79e12 }] }),
     hd_league: JSON.stringify({ tok: 'a'.repeat(48), id: 'b'.repeat(20), n: '가나다', l: 'dre', got: '2026-12-21', q: [{ k: 'left', seed: 5, side: 0, opp: 'c'.repeat(20), score: [5, 2], ot: false, at: Date.now(), n: 2 }] }) };
   const v1 = JSON.stringify({ xp: 120, level: 9, coins: 900, chars: ['jun', 'tae', 'dre'], supers: ['meteor'], perks: ['battery'], equipped: ['battery'], kits: ['classic'], kit: 'classic', char: 'dre', superKind: 'meteor', league: 2, champion: false, stats: { games: 30, wins: 20 } });
-  return [6, 40, 160].map((n, i) => Object.assign({}, common, { hd_career_v2: career(n, i + 1), hd_career_undo: JSON.stringify({ career: { level: 3, coins: 5 }, train: {} }) })).concat(Object.assign({}, common, { hd_career_v1: v1 }));
+  return [6, 40, 160].map((n, i) => Object.assign({}, common, { hd_career_v2: career(n, i + 1), hd_career_undo: JSON.stringify(i === 1 ? { career: { level: 3, coins: 5 }, train: {} } : [{ at: 1767000000000, career: { level: 3, coins: 5 }, train: {} }, { at: 1766000000000, career: { level: 8, stars: { 'street-1': 2 } }, train: { shoot: 1 } }]) })).concat(Object.assign({}, common, { hd_career_v1: v1 }));
 }
 const JUNK = () => [null, 0, -1, 1, 3, 0.5, 1e15, -1e15, 99999, true, false, '', 'x', '0', '가', 'jun', '__proto__', 'constructor', 'toString', [], [null], [1, 'x', {}], [[]], {}, { a: 1 }, { length: 3 }, { street: { a: 1 } }, 'z'.repeat(3000)];
 function twist(o, r) { // 안쪽 어딘가 한 곳을 망가뜨림

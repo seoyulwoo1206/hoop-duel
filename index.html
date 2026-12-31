@@ -352,6 +352,7 @@
   /* 커리어 내보내기·불러오기 */
   .bkbox { margin-top:12px; padding:10px 14px; border:1px solid var(--line); border-radius:14px; background:var(--surf); text-align:left; } .bkbox .row { margin-top:8px; justify-content:flex-start; } .bkbox textarea { width:100%; margin-top:8px; border-radius:10px; border:1px solid var(--line); background:#0b0d24; color:#fff; padding:8px; font:12px Consolas,monospace; resize:vertical; -webkit-user-select:text; user-select:text; }
   .filebtn { cursor:pointer; display:inline-block; font-weight:900; border-radius:14px; background:var(--surf2); padding:5px 10px; font-size:12px; } .filebtn input { display:none; }
+  .bkundo { margin-top:10px; font-size:13px; } .bkundo > div { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; } .bkundo small { display:block; opacity:.75; }
   .bkmsg { margin-top:9px; padding:8px 11px; border-radius:10px; background:rgba(60,160,90,0.22); border:1px solid #7dff8a; font-size:13px; } .bkmsg.bad { background:rgba(190,60,60,0.25); border-color:#ff8a8a; } .bkcmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; } .bkcmp small { display:block; color:var(--gold); }
 
   /* ── 처음 온 사람의 첫 화면: '바로 한 판'이 가장 크게 ── */
@@ -598,6 +599,7 @@
   <div id="pause" class="overlay hidden">
     <div class="card">
       <div class="big">일시정지</div>
+      <div id="pauseNote" class="warn hidden"></div>
       <div class="row">
         <button id="btnResume" class="primary">계속 (Esc)</button>
         <button id="btnRestart">다시 시작</button>

@@ -1,11 +1,11 @@
 // 커리어 내보내기·불러오기: 코드(글자)나 파일로 옮긴다. 서버에는 아무것도 보내지 않는다
 // [사용자 요청 2026-12-23] "커리어를 코드나 파일로 내보내고 불러오게. 불러오기 전에 지금 기록을 덮어쓴다고 알려줘"
 //  - 담는 것: 커리어 기록과 기술 배우기 완료 기록. 이름·친구 목록·친구 코드는 담지 않는다(남에게 코드를 보여 줘도 괜찮게)
-//  - 덮어쓰기 직전의 기록은 한 벌 남겨 두고 '되돌리기'로 되살릴 수 있다
+//  - 덮어쓰기 직전의 기록은 세 벌까지 남겨 두고 골라서 되살릴 수 있다(엉뚱한 코드를 불러온 뒤 맞는 코드를 또 불러와도 맨 처음 것이 남게)
 //  - 코드의 끝 숫자는 복사하다 빠진 글자가 있는지 보는 용도(속임수를 막는 것은 아님)
 window.BB = window.BB || {};
 (function () {
-  const CAREER = 'hd_career_v2', TRAIN = 'hd_train_v1', UNDO = 'hd_career_undo', MAX = 200000;
+  const CAREER = 'hd_career_v2', TRAIN = 'hd_train_v1', UNDO = 'hd_career_undo', UNDO_N = 3, MAX = 200000;
   const day = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   function sum(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
@@ -58,7 +58,21 @@ window.BB = window.BB || {};
   }
   const brief = (c) => { const L = (v) => Math.max(0, Math.floor(+v || 0)); return { level: Math.min(50, Math.max(1, L(c.level) || 1)), stars: Object.values(c.stars || {}).reduce((a, b) => a + (b | 0), 0), coins: L(c.coins), tokens: L(c.tokens), games: L(c.stats && c.stats.games) }; };
   function put(career, train) { localStorage.setItem(CAREER, JSON.stringify(career)); localStorage.setItem(TRAIN, JSON.stringify(train)); BB.Career.reload(); }
-  function apply(d) { const keep = { career: BB.Career.load(), train: lessons() }; localStorage.setItem(UNDO, JSON.stringify(keep)); try { put(d.career, d.train); } catch (e) { put(keep.career, keep.train); throw e; } }
-  function undo() { const k = get(UNDO); if (!k || !k.career) return false; put(k.career, k.train || {}); localStorage.removeItem(UNDO); return true; }
-  BB.Backup = { day, code, pack, read, apply, undo, brief, canUndo: () => !!get(UNDO) };
+  // 되돌리기 목록: [{ at, career, train }] 새것부터. v78까지는 한 벌만 그대로 적었다(at 없음)
+  const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), same = (x) => JSON.stringify([x.career, x.train]);
+  function kept() { const v = get(UNDO), ids = new Set(); return (Array.isArray(v) ? v : [v]).filter((x) => isObj(x) && isObj(x.career)).slice(0, UNDO_N).map((x) => { let at = Number.isFinite(x.at) ? x.at : 0; while (ids.has(at)) at++; ids.add(at); return { at, career: x.career, train: isObj(x.train) ? x.train : {} }; }); }
+  const setKept = (L) => { if (L.length) localStorage.setItem(UNDO, JSON.stringify(L)); else localStorage.removeItem(UNDO); };
+  const now = () => ({ career: BB.Career.load(), train: lessons() });
+  function apply(d) {
+    const keep = now(), old = localStorage.getItem(UNDO), L = kept(), k = same(keep); let at = Date.now(); while (L.some((x) => x.at === at)) at++;
+    setKept([{ at, career: keep.career, train: keep.train }].concat(L.filter((x) => same(x) !== k)).slice(0, UNDO_N));
+    try { put(d.career, d.train); } catch (e) { try { put(keep.career, keep.train); } finally { if (old === null) localStorage.removeItem(UNDO); else localStorage.setItem(UNDO, old); } throw e; }
+  }
+  const undos = () => kept().map((x) => ({ id: x.at, brief: brief(x.career) }));
+  function undo(id) { // id가 없으면 가장 새것
+    const L = kept(), k = id === undefined ? L[0] : L.find((x) => x.at === id); if (!k) return false;
+    const keep = now(); try { put(k.career, k.train); } catch (e) { put(keep.career, keep.train); return false; }
+    setKept(L.filter((x) => x !== k)); return true;
+  }
+  BB.Backup = { day, code, pack, read, apply, undo, undos, brief, canUndo: () => kept().length > 0 };
 })();

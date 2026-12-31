@@ -538,6 +538,7 @@ window.BB = window.BB || {};
 
   // ── 경기 결과 반영 → 보고서 ─────────────────────────
   // o = 도장(stage) 또는 rankOpp(), m = 경기 기록, goalKeys = 목표
+  // m.quit = 지다가 나감(giveUp): 패배와 랭크 판 수만 남고, 끝까지 해야 받는 것(기본 보상·미션·부스터·주간 포인트)은 없다
   function finish(o, m, goalKeys) {
     const d = load();
     const isRank = o.kind === 'rank', hard = !!o.hard, SR = hard ? d.hstars : d.stars, WN = hard ? d.hwins : d.wins;
@@ -548,11 +549,11 @@ window.BB = window.BB || {};
     // 기본 보상(도장: 별을 다 모은 곳은 반복 보상이 크게 줆)
     const prevStars = isRank ? 0 : SR[o.id] | 0;
     const repeatK = isRank ? 1 : prevStars >= 3 ? 0.4 : WN[o.id] ? 0.7 : 1;
-    add('경기 완료', Math.round(25 * repeatK), Math.round(8 * repeatK));
+    if (!m.quit) add('경기 완료', Math.round(25 * repeatK), Math.round(8 * repeatK));
     if (won) add('승리', Math.round(25 * repeatK), Math.round(12 * repeatK));
     if (won && hard) add('🔥 하드 승리', Math.round(25 * repeatK), Math.round(15 * repeatK));
     const play = Math.min(25, m.perfect * 2 + m.dunks * 2 + m.threes * 3 + m.blocks * 3 + m.steals * 2);
-    if (play > 0) add('좋은 플레이', Math.round(play * repeatK), 0);
+    if (play > 0 && !m.quit) add('좋은 플레이', Math.round(play * repeatK), 0);
     let goalsOk = 0;
     for (const k of goalKeys || []) {
       const ok = GOALS[k].ok(m);
@@ -594,7 +595,7 @@ window.BB = window.BB || {};
           add(`${ch.name} 관장 격파!`, 80, R.coins, R.tokens);
           if (R.super && d.supers.indexOf(R.super) < 0) { d.supers.push(R.super); rep.unlocks.push(`특수기 해금: ${BB.SUPERS[R.super].name}`); }
           if (R.perk) { if (d.perks.indexOf(R.perk) < 0) { d.perks.push(R.perk); rep.unlocks.push(`능력 카드 획득: ${BB.PERKS ? BB.PERKS[R.perk].name : R.perk}`); } else { d.coins += 150; rep.unlocks.push('이미 가진 능력 카드라 코인 +150'); } }
-          if (R.kit && d.kits.indexOf(R.kit) < 0) { d.kits.push(R.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[R.kit].name : R.kit}`); }
+          if (R.kit) { if (d.kits.indexOf(R.kit) < 0) { d.kits.push(R.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[R.kit].name : R.kit}`); } else { d.coins += 150; rep.unlocks.push('이미 가진 유니폼이라 코인 +150'); } }
           rep.promoted = o.ci < CHAPTERS.length - 1 ? `새 지역 열림: ${CHAPTERS[o.ci + 1].name}` : '월드 투어 정복!';
         }
       }
@@ -636,22 +637,25 @@ window.BB = window.BB || {};
       rep.rank = { before: B0.label, after: rankInfo(r).label, gain, k, shielded, msg: promoMsg, end, from, to: stepIdx(r), info: S0 };
     }
     // 소모품: 부스터
-    if (d.cons.xpBoost > 0 && d.level < MAX_LEVEL) { // 최고 레벨에서는 효과가 없으니 쓰지 않는다
+    if (!m.quit && d.cons.xpBoost > 0 && d.level < MAX_LEVEL) { // 최고 레벨에서는 효과가 없으니 쓰지 않는다
       const b = Math.round(xp * 0.5); if (b) add('📘 XP 부스터', b, 0); d.cons.xpBoost--; }
-    if (d.cons.coinBoost > 0) { const b = Math.round(coins * 0.5); if (b) add('💰 코인 부스터', 0, b); d.cons.coinBoost--; }
+    if (!m.quit && d.cons.coinBoost > 0) { const b = Math.round(coins * 0.5); if (b) add('💰 코인 부스터', 0, b); d.cons.coinBoost--; }
 
     // 기록·데일리
     const st = d.stats;
     st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
-    st.points += m.points; st.allowed += m.allowed; st.perfect += m.perfect; st.dunks += m.dunks; st.threes += m.threes;
-    st.blocks += m.blocks; st.steals += m.steals; st.superScore += m.superScore; st.items += m.items;
-    if (won && m.maxDeficit >= 5) st.comebacks++;
-    dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
-    for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
-    dailyAdd(d, 'goals', goalsOk + (won ? 1 : 0)); dailyAdd(d, 'points', m.points); if (won) for (const n of [3, 6]) if (m.points - m.allowed >= n) dailyAdd(d, 'lead' + n, 1);
+    st.points += m.points; st.allowed += m.allowed;
+    if (!m.quit) {
+      st.perfect += m.perfect; st.dunks += m.dunks; st.threes += m.threes;
+      st.blocks += m.blocks; st.steals += m.steals; st.superScore += m.superScore; st.items += m.items;
+      if (won && m.maxDeficit >= 5) st.comebacks++;
+      dailyAdd(d, 'games', 1); if (won) dailyAdd(d, 'wins', 1);
+      for (const k of ['dunks', 'threes', 'steals', 'blocks', 'perfect', 'supers', 'items']) dailyAdd(d, k, m[k]);
+      dailyAdd(d, 'goals', goalsOk + (won ? 1 : 0)); dailyAdd(d, 'points', m.points); if (won) for (const n of [3, 6]) if (m.points - m.allowed >= n) dailyAdd(d, 'lead' + n, 1);
+    }
     // (서버가 있으면 주간 리그는 온라인 대전으로만 겨루므로 커리어 경기로는 포인트가 안 쌓임)
     // 주간 리그 포인트: 경기 10 + 승리 20 + 3점 차·6점 차 승리마다 5 + 랭크전 승리 10 + 이긴 점수 차(최대 10)
-    if (!(BB.League && BB.League.on)) {
+    if (!m.quit && !(BB.League && BB.League.on)) {
       const w = weeklyState(), margin = Math.max(0, m.points - m.allowed);
       const gain = 10 + (won ? 20 : 0) + 5 * goalsOk + (isRank && won ? 10 : 0) + (won ? Math.min(10, margin) : 0);
       const before = weeklyBoard().me;
@@ -669,6 +673,8 @@ window.BB = window.BB || {};
     save();
     return rep;
   }
+  // [사용자 요청 2026-12-31] 랭크전에서 지다가 '나가기'나 '다시 시작'을 누르면 패배로 기록한다(전에는 아무것도 안 남아서 공짜 방패였다). 연장이어도 1점은 없다
+  function giveUp(o, m) { return finish(o, Object.assign(m, { quit: true, won: false, ot: false }), []); }
 
   // ── 주간 리그(가상) ─────────────────────────────────
   // [사용자 요청 2026-12-21] "주간 랭크나 순위도 보여 주면 좋을 듯" → 서버가 없으므로 먼저 게임 안 가상 리그:
@@ -833,7 +839,7 @@ window.BB = window.BB || {};
     PERK_PRICE, KIT_PRICE, CHAR_PRICE, ITEM_PRICE, ITEM_UP, SLOT_LEVELS, SUPER_UNLOCK_LEVEL, START_CHARS, MAX_LEVEL, RANK_LEVEL,
     SEASON, SEASON_N, PT_WIN, PT_OT, GENIUS_CHANCE, STEP_N, stepAt, seasonResult,
     load, save, reset, xpNeed, slots, stageById, stageStatus, nextStage, hardOf, hardStatus, hardStars, HARD_HEAD, starSummary, nextPlay, chapterStars, chapterOpen, goalsFor, matchSetup, rankOpp, rankInfo,
-    newMatchStats, countEvents, goalsLive, finish, dailyState, myPicks, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
+    newMatchStats, countEvents, goalsLive, finish, giveUp, dailyState, myPicks, claimDaily, claimDailyBonus, missionState, claimMission, claimableCount, claimAll, weeklyBoard, claimWeekly, addReward, WEEK_REWARDS, attendState, claimAttend, today,
     buyChar, buyPerk, buyKit, buyItem, upgradeItem, setItem, buyCons, toggleEquip, setChar, setSuper, setKit,
     _set: (d) => { D = d; }, // 검사용
   };

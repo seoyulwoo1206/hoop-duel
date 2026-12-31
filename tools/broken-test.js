@@ -16,7 +16,7 @@ for (let i = FROM; i < FROM + N; i++) {
     CR.matchSetup(st); const r = CR.finish(st, ms(), CR.goalsFor()); if (nums(r, 'rep', []).length) throw new Error('보상 숫자 깨짐'); const ro = CR.rankOpp(); CR.matchSetup(ro); CR.finish(ro, ms(), []); CR.claimAttend(); CR.claimWeekly(); CR.claimAll(); CR.buyChar('mina'); CR.buyPerk('ankle'); CR.toggleEquip('ankle'); CR.buyItem('glove'); CR.upgradeItem('shoes'); CR.buyCons('shield'); CR.setChar(d.char); look();
     const s = BB.Sim.createMatch(Object.assign({ seed: i }, CR.matchSetup(st))); for (let k = 0; k < 5; k++) BB.Sim.step(s, [0, 0]);
     BB.AI.learnInsights(); const ai = BB.AI.createAI(1, 'slasher', 3, 'genius'); BB.AI.think(ai, s); if (nums(ai.prof || {}, 'learn', []).length) throw new Error('학습 숫자 깨짐');
-    BB.Train.LESSONS.forEach((l) => BB.Train.load()[l.id]); BB.Backup.canUndo(); BB.Backup.pack(); BB.Backup.undo(); BB.Backup.brief(CR.load());
+    BB.Train.LESSONS.forEach((l) => BB.Train.load()[l.id]); BB.Backup.canUndo(); BB.Backup.undos(); BB.Backup.pack(); BB.Backup.undo(); BB.Backup.brief(CR.load());
     const F = BB.Friends; F.pretty(F.code); F.friends.map((f) => F.pretty(f.c) + f.n.length + F.linked(f.c)); F.out.map((o) => F.pretty(o.c)); F.request('ZZZZ2222'); F.cancel('ZZZZ2222'); F.refresh(); if (F.friends[0]) F.remove(F.friends[0].c);
     BB.League.init({ name: () => '가', look: () => 'jun', toast: noop, shown: () => false, setName: noop }); if (typeof BB.League.id !== 'string') throw new Error('리그 번호가 글자가 아님'); BB.League.matchStart({ seed: 1, side: 0, opp: 'c'.repeat(20) }); BB.League.gone('left', [3, 1]); BB.League._.flush().catch(noop);
     for (const k of ['hd_career_v2', 'hd_friends', 'hd_league']) JSON.parse(m.get(k) || '{}');
