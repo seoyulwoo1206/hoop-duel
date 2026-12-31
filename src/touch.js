@@ -78,7 +78,7 @@ window.BB = window.BB || {};
   let shown = '';
   function show(on, s, me) {
     const p = on && s ? s.players[me] : null, ball = !!p && s.ball.holder === me;
-    const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 20) * 5;
+    const pc = (v) => Math.floor( /* 반올림하면 97.5%가 이미 100이라, 정말 다 찼을 때 금색 테두리로 안 바뀐다 */ Math.max(0, Math.min(1, v)) * 20) * 5;
     const key = !on ? '' : [ball, pc(p ? p.superM : 0), p ? p.item : '', pc(p ? p.itemM : 0), p && p.stealCD > 0 && !ball].join();
     if (key === shown) return; shown = key;
     document.body.classList.toggle('playing', !!on);
@@ -97,7 +97,7 @@ window.BB = window.BB || {};
     while ((n = w.nextNode())) {
       const e = n.parentElement, t = n.data; if (!e || !/[A-Za-z↑↓←→]/.test(t)) continue;
       let v = t;
-      if (e.closest('button')) v = t.replace(/ \((Enter|Esc)\)/g, '');
+      if (e.closest('button')) v = t.replace(/ \((Enter|Esc|H|F)\)/g, '');
       else if (e.closest('.st-foot')) v = t.replace('클릭 · Enter ▶', '눌러서 다음 ▶');
       else if (e.tagName === 'KBD') v = NAME[t] || t;
       else if (e.closest('h3')) v = BB.keyText(t.replace(/C 키/, 'C'));
@@ -107,6 +107,6 @@ window.BB = window.BB || {};
   words(document.body);
   new MutationObserver((ms) => { if (BB.touch) for (const m of ms) words(m.target.nodeType === 3 ? m.target.parentElement : m.target); }).observe(document.body, { childList: true, characterData: true, subtree: true });
   // 마우스가 기본인 노트북이라도 화면을 손으로 만지면 그때부터 단추를 보여 준다
-  window.addEventListener('touchstart', () => { if (!BB.touch && !q.has('touch')) { BB.touch = true; apply(); words(document.body); shown = '?'; window.dispatchEvent(new Event('resize')); } }, { passive: true, once: true });
+  window.addEventListener('touchstart', () => { if (!BB.touch && !q.has('touch')) { BB.touch = true; document.body.classList.add('kbd'); /* 키보드도 있는 노트북: 2인용은 남겨 둔다 */ apply(); words(document.body); shown = '?'; window.dispatchEvent(new Event('resize')); } }, { passive: true, once: true });
   BB.Touch = { bits, clear, show, get portrait() { return BB.touch && innerHeight > innerWidth && Math.min(innerWidth, innerHeight) < 600; } };
 })();

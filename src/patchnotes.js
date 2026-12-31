@@ -443,7 +443,8 @@ window.BB = window.BB || {};
         const on = n.id === openId, isNew = seen !== null && NEWS.findIndex((q) => q.id === seen) > k || seen === null && k === 0;
         return `<div class="pn-card${on ? ' on' : ''}" data-news="${n.id}"><div class="pn-row"><span class="pn-date">${esc(n.date)}</span><span class="pn-tag">${esc(n.tag)}</span>${isNew ? '<span class="pn-new">NEW</span>' : ''}<b>${esc(n.title)}</b><span class="pn-more">${on ? '▲' : '▼'}</span></div><div class="pn-s">${esc(n.sub)}</div>${on ? `<div class="pn-art">${article(n)}</div>` : ''}</div>`;
       }).join('');
-    document.querySelectorAll('[data-news]').forEach((el) => el.querySelector('.pn-row').addEventListener('click', () => { openId = openId === el.dataset.news ? '' : el.dataset.news; render(); }));
+    document.querySelectorAll('[data-news]').forEach((el) => el.querySelector('.pn-row').addEventListener('click', () => { // 위의 소식이 접혀도 누른 제목이 제자리에 있게
+      const b = document.getElementById('pnBody'), id = el.dataset.news, y = el.offsetTop - b.scrollTop; openId = openId === id ? '' : id; render(); b.scrollTop = b.querySelector(`[data-news="${id}"]`).offsetTop - y; }));
   }
   function lastSeen() { try { const v = localStorage.getItem(KEY); return v === '2026-12-21' ? '2026-12-21b' : v; } catch (e) { return NEWS[0].id; } } // (첫 공고의 옛 id)
   // [사용자 요청 2026-12-22] "새로운 거 안 올라왔으면 다시 안 뜨는 걸로" → 본 소식 id를 모두 기억한다.

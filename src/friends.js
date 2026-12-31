@@ -159,7 +159,7 @@ window.BB = window.BB || {};
     if (m.t === 'fd') { if (L.ok) { D.friends = D.friends.filter((f) => f.c !== c); L.ok = false; save(); change(); } return; }
     // 대전 신청(초대): 진짜 친구가 보낸 것만
     if (m.t === 'iv') { if (L.ok && typeof m.id === 'string') cb.toast({ kind: 'invite', code: c, rid: m.id.slice(0, 12), once: 'iv' + c, ttl: 60000, text: m.auto ? `${L.n} 님이 대전을 신청했어요 (${BB.Cup.needText(m.need | 0)})` : `${L.n} 님이 모임방에 초대했어요` }); return; }
-    if (m.t === 'in') { if (room && room.id === m.id) { cb.toast({ kind: 'info', text: `${L.n} 님은 지금 못 한대요` }); if (isHost() && room.auto && room.members.length < 2) endRoom(''); else if (isHost() && room.asked) { room.asked = room.asked.filter((q) => q !== c); push(); } } return; } // 1:1 신청이 거절되면 기다리는 방을 닫는다
+    if (m.t === 'in') { if (room && room.id === m.id) { cb.toast({ kind: 'info', text: `${L.n} 님은 지금 못 한대요` }); if (isHost() && room.asked) { room.asked = room.asked.filter((q) => q !== c); if (room.auto && room.members.length < 2 && !room.asked.length) endRoom(''); else push(); } } return; } // 1:1 신청을 받은 친구가 모두 거절하면 기다리는 방을 닫는다
     if (m.t === 'x') { const T = tunnels[c + '|' + m.i]; if (T) T.take(m.m); return; }
     if (roomMsg(L, m)) return;
     cb.msg(c, m);
@@ -168,7 +168,7 @@ window.BB = window.BB || {};
   // 상대도 같은 열쇠를 갖고 있다 = 진짜 친구
   function proved(L, k) { const f = fr(L.c); if (!f || f.k !== k) return false; if (linked(L.c) && !L.ok) { L.ok = true; change(); } return true; }
   function gotReq(L, key) {
-    const c = L.c, k = String(key || '').slice(0, 40); if (k.length < 12 || nope[c] === k) return;
+    const c = L.c, k = String(key || '').slice(0, 40); if (k.length < 12 || nope[c] === k) { if (k.length >= 12) tell(L.c, 'fn', k); return; } // 상대가 꺼져 있을 때 거절한 것이면 다시 만났을 때 알려 준다
     const f = fr(c); if (proved(L, k)) { tell(c, 'fk', k); return; }
     if (f && crossed[c] === k) { tell(c, 'fq', f.k); return; }
     const o = D.out.find((q) => q.c === c);
@@ -213,7 +213,8 @@ window.BB = window.BB || {};
     room = { id: rand(6), host: D.code, mode: o.mode || 'cup', need: o.need || 2, auto: !!o.auto, phase: 'room', members: [{ c: D.code, n: me.n, l: me.l, on: true, off: 0 }], asked: [], cup: null, no: 0 };
     push(); return room;
   }
-  function invite(c) { if (!isHost() || !online(c)) return false; if (!room.asked.includes(c)) room.asked.push(c); send(c, { t: 'iv', id: room.id, need: room.need, auto: room.auto }); push(); return true; }
+  let askedAt = 0; // 마지막으로 초대한 때
+  function invite(c) { if (!isHost() || !online(c)) return false; askedAt = now(); if (!room.asked.includes(c)) room.asked.push(c); send(c, { t: 'iv', id: room.id, need: room.need, auto: room.auto }); push(); return true; }
   const refuse = (c, id) => send(c, { t: 'in', id });
   function join(host, id) { if (room) leaveRoom(); want = { host, id, t: now() }; if (linked(host)) roomHi(host); else { link(host).tryT = 0; connect(host); } change(); }
   function joinFail(why) { want = null; try { sessionStorage.removeItem(ROOM); } catch (e) { /* 무시 */ } cb.toast({ kind: 'info', text: '모임방에 못 들어갔어요: ' + why }); change(); }
@@ -285,6 +286,8 @@ window.BB = window.BB || {};
   function upkeep() {
     if (!peer) return; beat++;
     const inf = meInfo(), s = JSON.stringify(inf); if (s !== myS) { myS = s; for (const c in links) if (linked(c)) send(c, Object.assign({ t: 'me' }, inf)); if (isHost()) { const m = mem(D.code); if (m && (m.n !== inf.n || m.l !== inf.l)) { m.n = inf.n; m.l = inf.l; push(); } } }
+    // 신청받은 친구가 게임을 닫거나 새로고침하면 답이 안 온다 → 1분 남짓 뒤에는 그만 기다린다
+    if (isHost() && room.auto && room.members.length < 2 && room.asked.length && now() - askedAt > 65000) { cb.toast({ kind: 'info', text: '친구가 답하지 않아서 대전 신청을 끝냈어요' }); endRoom(''); }
     const inRoom = (c) => !!room && room.members.some((m) => m.c === c);
     for (const c in links) {
       const L = links[c];

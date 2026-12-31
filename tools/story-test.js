@@ -1,0 +1,15 @@
+// 이야기 글 검사: 카드·아이템·특수기를 게임과 같은 이름으로 부르는지, 이름을 안 정한 사람을 이상하게 부르지 않는지, 조사가 맞는지, 터치에서 키 이름이 안 남는지. 실행: node tools/story-test.js
+const fs = require('fs'), path = require('path'), vm = require('vm'); let bad = 0; const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${ok ? '' : ` | 나온 값 ${JSON.stringify(got).slice(0, 700)} | 바란 값 ${JSON.stringify(want)}`}`); };
+function boot(touch) {
+  const m = {}, el = () => ({ classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, style: {}, dataset: {}, set textContent(v) { this.t = v; }, get textContent() { return this.t || ''; }, innerHTML: '' }), els = {}, c = { console, Math, JSON, Object, Array, Date, Promise, Map, Set, URLSearchParams, location: { search: touch ? '?touch=1' : '?touch=0' }, screen: { width: 800, height: 400 }, localStorage: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }, NodeFilter: { SHOW_TEXT: 4 }, MutationObserver: class { observe() {} }, performance, innerWidth: 800, innerHeight: 400, addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {} };
+  c.document = Object.assign(el(), { getElementById: (i) => els[i] || (els[i] = el()), body: el(), createTreeWalker: () => ({ nextNode: () => null }) }); c.window = c; vm.createContext(c); for (const f of ['config.js', 'store.js', 'sim.js', 'ai.js', 'career.js', 'touch.js', 'story.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), c, { filename: f });
+  c.BB.Screens = { getR: () => ({ CHARS: new Proxy({}, { get: (_, k) => ({ name: String(k) }) }) }), portraits() {} }; return c.BB;
+}
+const lines = (BB, me) => { const out = []; for (const id of Object.keys(BB.Story.SCENES).concat(Object.keys(BB.Story.ST).map((k) => 'pre:' + k))) for (const l of BB.Story.SCENES[id] || BB.Story.ST[id.slice(4)].pre || []) out.push([id, BB.Story.resolve(l, id, me).text]); for (const s of BB.Career.ALL_STAGES) for (const w of [true, false]) out.push([s.id + (w ? ' 이김' : ' 짐'), BB.Story.resultLine(s, w, me).replace(/<[^>]*>/g, ' ')]); return out; };
+const K = boot(false), T = boot(true), who = (name) => ({ name, look: 'jun', kit: 'classic' }), all = lines(K, who('민준'));
+is('이야기 글이 모두 읽힘', all.length > 300 && all.every((x) => x[1] && !/undefined|\{me\}/.test(x[1])), true);
+is('이름을 안 정했을 때 "나"라고 부르지 않음', lines(K, who('나')).filter(([, t]) => /(^|[^가-힣])나[,!.]|네가 나냐|만났던 나|응원할게, 나/.test(t)), []);
+is('받침 있는 이름 뒤의 조사가 맞음', all.filter(([, t]) => /민준(냐|야|가|를|는|와|로|라)(?![가-힣])/.test(t)), []);
+const WRONG = /배터리 카드|빠른 걸음|점프 스프링|미끌 왁스|강철 몸|보호 패드|토네이도|마지막 30초|스틸이 잘 안 된다/; is('카드·아이템·특수기를 게임과 같은 이름으로 부름', all.filter(([, t]) => WRONG.test(t)), []);
+is('터치에서 키보드 키 이름이 남지 않음', lines(T, who('민준')).filter(([, t]) => /[↑↓←→]|(^|[^A-Za-z])[XZC](?![A-Za-z])/.test(t)), []);
+console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

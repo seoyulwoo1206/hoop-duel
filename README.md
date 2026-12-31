@@ -145,6 +145,7 @@
 | `node tools/net-events-test.js` | 핑이 높거나 흔들려도 상대의 소리·글자가 빠지지 않는지 |
 | `node tools/sound-test.js` | 화면을 누르면 소리가 켜지는지(아이폰), 꺼진 동안의 소리가 쌓이지 않는지 |
 | `node tools/friends-test.js` | 친구 맺기(서로 꺼져 있을 때, 취소, 삭제), 대전 신청 거절, 초대 링크를 다른 창에서 열기. 가짜 접속은 `friends-world.js` |
+| `node tools/story-test.js` | 이야기 글: 카드·아이템 이름이 게임과 같은지, 이름이 없거나 받침이 있을 때, 터치의 키 이름 |
 | `node tools/party-test.js` | 모임방 진행: 하던 경기에서 끌려 나오지 않는지, 알림 쪽지 |
 | `node tools/reward-test.js` | 커리어 보상이 화면에 적힌 약속과 같은지 |
 | `node tools/browser/shots.js 폴더` | 휴대폰·태블릿 크기의 화면을 찍고 겹침·잘림을 찾음 |

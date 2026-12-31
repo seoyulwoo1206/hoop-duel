@@ -554,7 +554,9 @@ window.BB = window.BB || {};
   const fullScreen = () => { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f) return; Promise.resolve(f.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* 아이폰은 직접 돌려야 함 */ }); };
   // [2026-12-24 갤럭시 S21 실측] 주소창·단추줄이 있으면 게임 자리가 725×224로 줄어든다 → 휴대폰은 메뉴를 누르거나 경기를 시작할 때 전체 화면으로. 직접 빠져나왔으면 다시 켜지 않는다
   let fsLeft = false, fsWas = false;
-  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; if (fsWas && !on && !document.hidden) fsLeft = true; if (on) fsLeft = false; fsWas = on; });
+  // 확인 창이 뜨면 안드로이드 크롬은 전체 화면을 끝낸다. 직접 빠져나온 것이 아니므로 다음에 다시 켠다. 창이 떠 있는 동안 손을 떼도 조이스틱·단추가 눌린 채 남지 않게 지운다
+  let askT = -1e9; const ask0 = window.confirm; window.confirm = (t) => { BB.Input.clear(); const r = ask0.call(window, t); askT = performance.now(); return r; };
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; if (fsWas && !on && !document.hidden && performance.now() - askT > 1000) fsLeft = true; if (on) fsLeft = false; fsWas = on; });
   autoFull = () => { if (!BB.lite || fsLeft || document.fullscreenElement || !document.fullscreenEnabled || !(navigator.userActivation && navigator.userActivation.isActive)) return; fullScreen(); };
   $('menu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'btnFull') autoFull(); });
   $('btnFull').addEventListener('click', fullScreen); $('btnTurn').addEventListener('click', fullScreen);
@@ -604,7 +606,7 @@ window.BB = window.BB || {};
     if (!app.rec || !inputs.length || app.rec.tuned) return { clips: [], full: [], sets: { best: [], full: [] }, inputs };
     const s = BB.Sim.createMatch(JSON.parse(JSON.stringify(app.rec.setup)));
     const cand = [];
-    const me = app.mode === 'online' ? app.cfg.me : 0;
+    const me = app.mode === 'online' ? app.cfg.me : app.mode === 'local2' || app.mode === 'watch' ? -1 : 0; // 2인용·관전은 어느 쪽 편도 들지 않는다
     const who = (t) => app.view.names[t];
     for (let f = 0; f < inputs.length; f++) {
       BB.Sim.step(s, inputs[f]); if (f % 40 === 39) yield;
@@ -785,7 +787,7 @@ window.BB = window.BB || {};
     let help = box.nextElementSibling;
     if (!help || !help.classList.contains('itemhelp')) { help = document.createElement('div'); help.className = 'itemhelp'; box.after(help); }
     const I = BB.ITEMS[sel];
-    help.innerHTML = '<b>아이템이란?</b> 경기 중 <kbd>C</kbd>로 쓰는 한 번짜리 기술이에요. 내 이름표 옆 원이 다 차서 초록으로 깜빡이면 쓸 수 있고, 쓰고 나면 다시 차요. 지고 있으면 더 빨리 차요(3점 차 ×1.4, 6점 차 ×1.8).' +
+    help.innerHTML = '<b>아이템이란?</b> 경기 중 <kbd>C</kbd>' + (BB.touch ? '으로' : '로') + ' 쓰는 한 번짜리 기술이에요. 내 이름표 옆 원이 다 차서 초록으로 깜빡이면 쓸 수 있고, 쓰고 나면 다시 차요. 지고 있으면 더 빨리 차요(3점 차 ×1.4, 6점 차 ×1.8).' +
       (I ? `<div class="ih-sel">${I.icon} <b>${esc(I.name)}</b> <span class="ih-type">${esc(I.type)}</span> — ${esc(I.desc)} <span class="dim">(다시 차는 데 ${I.rc[2]}초)</span></div>` : '<div class="ih-sel dim">아이템 없이 경기해요.</div>');
   }
   // ── 커리어 화면 ───────────────────────────────────
@@ -950,6 +952,7 @@ window.BB = window.BB || {};
   const DEFAULTS = Object.assign({}, C);
   const tuneRows = [];
   function resetTuning() {
+    if (C.threeDist !== DEFAULTS.threeDist) R.rebuild(); // 바닥의 3점 선도 다시 그린다
     Object.assign(C, DEFAULTS);
     for (const [key, inp, out] of tuneRows) { inp.value = C[key]; out.textContent = C[key]; }
   }

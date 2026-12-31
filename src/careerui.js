@@ -304,7 +304,7 @@ window.BB = window.BB || {};
     }
     h += `</div></div><div class="msg">${esc(cv.msg)}</div>`;
     B.innerHTML = h;
-    B.querySelectorAll('[data-ibuy]').forEach((b) => b.addEventListener('click', () => say(paid(CR.buyItem(b.dataset.ibuy)) ? `${BB.ITEMS[b.dataset.ibuy].name} 획득! 장착하면 경기에서 C로 써요` : '토큰이 부족해요(데일리 미션·출석·미션·별 3개로 모아요)')));
+    B.querySelectorAll('[data-ibuy]').forEach((b) => b.addEventListener('click', () => say(paid(CR.buyItem(b.dataset.ibuy)) ? BB.keyText(`${BB.ITEMS[b.dataset.ibuy].name} 획득! 장착하면 경기에서 C로 써요`) : '토큰이 부족해요(데일리 미션·출석·미션·별 3개로 모아요)')));
     B.querySelectorAll('[data-iup]').forEach((b) => b.addEventListener('click', () => { if (Date.now() - paidAt < 500) return; say(paid(CR.upgradeItem(b.dataset.iup)) ? '강화 완료! 충전이 빨라졌어요' : '토큰이 부족해요'); }));
     B.querySelectorAll('[data-ieq]').forEach((b) => b.addEventListener('click', () => { CR.setItem(b.dataset.ieq); rerender(); }));
     B.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => say(CR.buyCons(b.dataset.cbuy) ? `${CR.CONSUMABLES[b.dataset.cbuy].name}을(를) 샀어요` : '코인이 부족해요')));

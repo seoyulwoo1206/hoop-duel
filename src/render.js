@@ -1810,7 +1810,7 @@ window.BB = window.BB || {};
           case 'guard': pop(p.x, p.y + 2.3, '🛡️ 막음!', '#bfe9ff'); ring(sx(p.x), sy(p.y) - 70, '#bfe9ff', 110, 7); break;
           case 'slip': pop(p.x, p.y + 2.3, '미끌!', '#ffe14a'); sparks(sx(p.x), FLOOR, 14, ['#ffffff', '#ffe14a', '#9dffb0'], 220); fx.shake = Math.max(fx.shake, 5); break;
           case 'magnetMiss': pop(p.x, p.y + 2.3, '허공…', '#d7b0ff'); break;
-          case 'handsNoX': pop(p.x, p.y + 2.3, '✋ 손 든 수비 앞이라 X슛 불가!', '#9fd8ff'); break;
+          case 'handsNoX': pop(p.x, p.y + 2.3, '✋ 손 든 수비 앞이라 제자리슛 불가!', '#9fd8ff'); break;
           case 'handsShot': pop(p.x, p.y + 2.3, '✋ 손 든 수비: 초록 좁아짐', '#9fd8ff'); break;
           case 'magnetFar': pop(p.x, p.y + 2.3, '🧲 너무 멀어요 (4.5m 안)', '#d7b0ff'); break;
           case 'clutch': pop(p.x, p.y + 2.5, '더블 클러치!', '#c9a6ff'); ring(sx(p.x), sy(p.y) - 90, '#c9a6ff', 70, 4); fx.cheer = Math.max(fx.cheer, 0.8); break;
@@ -2064,7 +2064,7 @@ window.BB = window.BB || {};
       layer('hud', [s.score, clk, view.names, s.clock < 10].join('|'), cx - 270, 0, 540, 116, () => paintBoard(s, view, clk));
       for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1;
-        const p = s.players[i], sm = Math.round(p.superM * 90) / 90, im = p.itemM >= 1 ? 1 : Math.min(0.99, Math.round(p.itemM * 60) / 60), kn = view.itemKeys && (BB.keyName ? BB.keyName(view.itemKeys[i]) : view.itemKeys[i]);
+        const p = s.players[i], sm = Math.round(p.superM * 90) / 90, im = p.itemM >= 1 ? 1 : Math.min(0.99, Math.round(p.itemM * 60) / 60), kn = view.itemKeys && (BB.keyName && view.cdIdx !== null ? BB.keyName(view.itemKeys[i]) : view.itemKeys[i]);
         const face = view.use3d && BB.R3D && BB.R3D.portrait ? BB.R3D.portrait(view.looks[i], kitColors(i, curKits[i])) : null, kc = kitColors(i, curKits[i]);
         // 게이지는 눈금이 바뀔 때만 다시 그린다
         layer('face' + i, [view.looks[i], kc.main, kc.dark, face ? 1 : view.use3d && wait3d(view.looks[i]) ? 2 : 0, p.superM >= 1 ? 'r' + (Math.sin(time * 12) > 0) : Math.min(0.99, sm), p.item, im, im === 1 && Math.sin(time * 10) > 0, kn].join(), cx + side * 240 - 90, 0, 180, 112, () => {
