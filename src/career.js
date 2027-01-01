@@ -629,7 +629,7 @@ window.BB = window.BB || {};
         r.reached[r.tier] = true;
         const T = TIERS[r.tier];
         add(`${T.icon} ${T.name} 첫 도달`, 100, T.reward.coins, T.reward.tokens);
-        if (T.reward.kit && d.kits.indexOf(T.reward.kit) < 0) { d.kits.push(T.reward.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[T.reward.kit].name : T.reward.kit}`); }
+        if (T.reward.kit && d.kits.indexOf(T.reward.kit) < 0) { d.kits.push(T.reward.kit); rep.unlocks.push(`유니폼 해금: ${BB.KITS ? BB.KITS[T.reward.kit].name : T.reward.kit}`); } else if (T.reward.kit) { d.coins += 150; rep.unlocks.push('이미 가진 유니폼이라 코인 +150'); }
       }
       r.best = Math.max(r.best, r.tier * 10 + (4 - r.div));
       r.hist.unshift({ w: won, s: `${m.points}:${m.allowed}`, d: gain });

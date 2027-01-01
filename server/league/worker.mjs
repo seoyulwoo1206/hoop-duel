@@ -160,6 +160,12 @@ async function lost(db, b, now) {
   // 상대는 경기가 끝났다는데 나는 하던 중에 끊겼다고 함 → 자동으로 인정하지 않음
   await db.prepare(`UPDATE matches SET ${x.side ? 'lb' : 'la'} = ?2, claim = CASE WHEN cside = ?3 THEN NULL ELSE claim END, cside = CASE WHEN cside = ?3 THEN NULL ELSE cside END WHERE id = ?1 AND state = 0`).bind(x.mid, now, foe).run(); return { state: 'wait' };
 }
+// 끊겼다가 다시 이어졌음: 내가 적은 끊김 기록만 지운다(상대 것을 지우게 하면, 껐다 켠 사람이 남은 사람의 기록을 없앨 수 있다)
+//  → 안 지우면 잠시 뒤 한쪽이 정말 나갔을 때 그 기록 때문에 '둘 다 끊김'이 되어 몰수패를 피했다
+async function back(db, b, now) {
+  const x = await open(db, b, now); if (!x) return { state: 'noopp' };
+  await db.prepare(`UPDATE matches SET ${x.side ? 'lb' : 'la'} = NULL WHERE id = ?1 AND state = 0 AND claim IS NULL`).bind(x.mid).run(); return { state: 'wait' };
+}
 // 내가 나감
 async function quit(db, b, now) {
   if (!Array.isArray(b.score)) throw new Bad('result');
@@ -243,7 +249,7 @@ export default {
       const lim = async (rl, key) => { if (rl && !(await rl.limit({ key: key || ip })).success) throw new Bad('busy', 429); };
       await lim(env.RL); if (ip) daily(ip, now);
       if (R === 'GET /table') return say(await table(env.DB, url.searchParams, now, env.CACHE === undefined ? CACHE_MS : env.CACHE));
-      const job = { 'POST /join': join, 'POST /start': start, 'POST /result': result, 'POST /lost': lost, 'POST /quit': quit, 'POST /left': left, 'POST /leave': leave }[R]; if (!job) return say({ error: 'path' }, 404);
+      const job = { 'POST /join': join, 'POST /start': start, 'POST /result': result, 'POST /lost': lost, 'POST /back': back, 'POST /quit': quit, 'POST /left': left, 'POST /leave': leave }[R]; if (!job) return say({ error: 'path' }, 404);
       if (job === join) await lim(env.RL_JOIN);
       const text = await req.text(); if (text.length > 1000) throw new Bad('big', 413);
       let b = null; try { b = JSON.parse(text); } catch (e) { /* 아래에서 거름 */ } if (!b || typeof b !== 'object') throw new Bad('json');

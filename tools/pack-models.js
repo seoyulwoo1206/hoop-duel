@@ -70,7 +70,8 @@ module.exports = { squeeze, reorder, fileId, mix }; if (require.main !== module)
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith('.hdm')) fs.unlinkSync(path.join(OUT, f));
 const list = {};
-for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.glb'))) {
+const HAVE = /const HAVE = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, '..', 'src3d', 'player3d.js'), 'utf8'))[1]; // 게임이 쓰는 모델만 묶는다
+for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.glb') && HAVE.includes(`'${x.slice(0, -4)}'`))) {
   const name = f.slice(0, -4), id = fileId(name);
   fs.writeFileSync(path.join(OUT, id + '.hdm'), Buffer.concat([Buffer.from('HDM2'), mix(squeeze(fs.readFileSync(path.join(SRC, f))), name)]));
   list[name] = id;

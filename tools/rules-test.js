@@ -55,4 +55,22 @@ const has = (s, type, who) => s.events.some((e) => e.type === type && (who === u
   const q = start({ seed: 3, x0: 6, x1: 7.4 }), o = q.players[1]; q.players[0].facing = 1; S.step(q, [0, B.L | B.DASH]); S.step(q, [B.R | B.DASH, B.L]); S.step(q, [B.R, B.L]); let x1 = null, far = 0; for (let t = 0; t < 30; t++) { S.step(q, [B.R, t === 0 ? B.L | B.ACT : 0]); if (x1 == null && has(q, 'ankle', 1)) x1 = o.x; if (x1 != null && o.act === 'whiff') far = Math.max(far, Math.abs(o.x - x1)); }
   is('대시 중 페이크: 그 자리에 멈춤', [fake, Math.abs(p.x - x) < 0.2], ['fake', true]); is('대시 중 발목을 빼앗긴 수비: 그 자리에 멈춤', [x1 != null, far < 0.2], [true, true]);
 }
+{ // 스텝백: 골대 반대쪽으로 대시하다 ↑를 누르면 남은 대시가 몸을 골대 쪽으로 밀지 않음. X 세트슛은 그 자리에 섬
+  const out = []; for (const [nm, key, max] of [['↑', B.UP, 0.05], ['X', B.ACT, 0.05]]) for (const d of [3, 4.5, 6.5]) for (const k of [1, 3, 6, 10]) for (const hold of [0, B.L]) { const s = start({ seed: 4, x0: rim - d, x1: 1 }), p = s.players[0]; S.step(s, [B.L | B.DASH, 0]); for (let t = 1; t < k; t++) S.step(s, [B.L, 0]); const x = p.x; let far = 0; for (let t = 0; t < 30; t++) { S.step(s, [key | hold, 0]); far = Math.max(far, p.x - x); if (key === B.ACT) far = Math.max(far, x - p.x - 0.12); } if (far > max) out.push([nm, d, k, hold ? '누른 채' : '', +far.toFixed(2)]); }
+  is('뒤로 대시하다 슛: 골대 쪽으로 튀어 나가지 않고, X 세트슛은 미끄러지지 않음', out, []);
+  const f = start({ seed: 4, x0: rim - 7, x1: 1 }), q = f.players[0]; S.step(f, [B.R | B.DASH, 0]); S.step(f, [B.R, 0]); const x = q.x; for (let t = 0; t < 12; t++) S.step(f, [B.R | B.UP, 0]); is('골대 쪽으로 대시하다 쏘는 슛은 전처럼 앞으로 나가며 뜸', q.x - x > 1, true);
+}
+{ // 대시 덩크: 골대를 지나쳤다가 꽂는 순간 되돌아오지 않음
+  const out = []; let n = 0; for (const d of [0.7, 1, 1.35, 2, 2.6, 3]) for (let k = 1; k <= 11; k++) { const s = start({ seed: 5, x0: rim - d, x1: 1 }), p = s.players[0]; let px = p.x, jump = 0, over = 0, slam = false, side = 0; for (let t = 0; t < 90 && !slam; t++) { if (t === k) side = Math.sign(rim - p.x) || 1; /* 뛰는 순간 골대의 어느 쪽에 있었나 */ S.step(s, [t === 0 ? B.R | B.DASH : t < k ? B.R : B.UP, 0]); slam = has(s, 'slam', 0) && !has(s, 'alley', 0); if (slam) jump = Math.abs(p.x - px); else if (side) over = Math.max(over, (p.x - rim) * side); px = p.x; if (p.oop) break; } if (slam) { n++; if (jump > 0.35 || over > 0.1) out.push([d, k, +jump.toFixed(2), +over.toFixed(2)]); } }
+  is('대시 덩크: 골대를 지나치지 않고 꽂는 순간 튀지 않음', [n > 15, out], [true, []]);
+}
+{ // AI: 수비하다 뜻 없이 대시하지 않음(대시 단추를 안 눌렀는데 나온 대시), 공중에 뜬 사람이나 못 뺏는 특수기에 손과 자석을 쓰지 않음, 학습형이 상대의 스틸을 모두 셈
+  const st = Object.keys(c.BB.AI_STYLES); let dash = 0, air = 0, mag = 0, real = 0, seen = 0; for (let g = 0; g < 30; g++) { const s = S.createMatch({ seed: 7000 + g * 11, supers: ['magnet', ['meteor', 'thunder', 'tornado'][g % 3]] }), lv = ['normal', 'hard', 'genius'][g % 3], ai = [0, 1].map((i) => AI.createAI(i, st[(g + i * 2) % 5], g + i, i ? 'hard' : lv)), n0 = ai[0].prof ? ai[0].prof.stealTries : 0;
+    for (let t = 0; t < 60 * 300 && s.phase !== 'over'; t++) { const h = s.ball.holder, up = s.players.map((p) => !p.onGround), act = s.players.map((p) => p.act), b = [0, 1].map((i) => AI.think(ai[i], s)); S.step(s, b); for (const e of s.events) { if (e.type === 'dash' && h === 1 - e.who && !(b[e.who] & B.DASH)) dash++; if (e.type === 'reach' && h === 1 - e.who && up[h]) air++; if (e.type === 'super' && e.kind === 'magnet' && h === 1 - e.who && ['super', 'thunder', 'spin', 'hang'].includes(act[h])) mag++; if (ai[0].prof && e.who === 1 && h === 0 && ['reach', 'steal', 'ankle'].includes(e.type)) real++; } } if (ai[0].prof) seen += Math.round(ai[0].prof.stealTries - n0); }
+  is('AI: 뜻 없는 대시, 공중에 대고 뻗는 손, 안 통하는 자석 손이 없음', [dash, air, mag], [0, 0, 0]); is('학습형 AI: 성공한 스틸까지 모두 셈', [real > 30, Math.abs(real - seen) <= 1], [true, true]);
+}
+{ // AI: 페이크 바로 뒤의 슛도 반응 시간이 지나야 막으러 뜸(수비형 어려움 = 0.16초, 전에는 0~2틱)
+  let fast = 0, jumps = 0; for (let seed = 1; seed <= 120; seed++) { const s = start({ seed, x0: rim - 5, x1: rim - 4 }), ai = AI.createAI(1, 'lockdown', seed, 'hard'); let up = -1; for (let t = 0; t < 60; t++) { const a = t === 2 ? B.DOWN : t >= 14 ? B.UP : 0, was = s.players[1].onGround; S.step(s, [a, AI.think(ai, s) & ~B.ACT]); if (up < 0 && has(s, 'jump', 0)) { up = t; if (!s.players[1].onGround) break; } else if (up >= 0 && was && has(s, 'jump', 1)) { jumps++; if (t - up < 9) fast++; break; } } }
+  is('AI: 페이크 뒤의 슛을 반응 시간 없이 막지 않음', [jumps > 20, fast], [true, 0]);
+}
 console.log(bad ? `\n${bad}개 실패` : '\n모두 통과'); process.exit(bad ? 1 : 0);

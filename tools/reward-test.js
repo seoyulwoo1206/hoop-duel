@@ -48,6 +48,10 @@ const M = (CR, a, b, more) => Object.assign(CR.newMatchStats(), { won: a > b, po
   const run = (have) => { const CR = boot(), d = CR.load(), ci = CR.CHAPTERS.findIndex((c) => c.reward.kit === 'royal'), o = CR.ALL_STAGES.find((s) => s.ci === ci && s.boss); if (have) d.kits.push('royal'); const c0 = d.coins, r = CR.finish(o, M(CR, 10, 9), CR.matchSetup(o).goals), first = [CR.load().coins - c0, r.unlocks.filter((t) => /유니폼/.test(t))], c1 = CR.load().coins, r2 = CR.finish(o, M(CR, 10, 9), CR.matchSetup(o).goals); return [first[0], first[1], CR.load().kits.filter((k) => k === 'royal').length, r2.unlocks.filter((t) => /유니폼/.test(t)).length, CR.load().coins - c1 < 150]; };
   const a = run(false), b = run(true); is('유니폼이 없으면 전처럼 유니폼을 받음', [a[1].length, /해금/.test(a[1][0]), a[2]], [1, true, 1]); is('이미 있으면 150코인을 더 받고 알려 줌, 다시 이겨도 또 주지 않음', [b[0] - a[0], b[1], b[2], b[3], b[4]], [150, ['이미 가진 유니폼이라 코인 +150'], 1, 0, true]);
 }
+{ // MAX 레전드에 처음 오를 때 골드 유니폼을 이미 가졌으면 말없이 빠지지 않고 코인 150
+  const run = (have) => { const CR = boot(), d = CR.load(); d.level = 30; Object.assign(d.rank, { tier: 5, div: 1 }); d.rank.reached = d.rank.reached || {}; for (let i = 0; i < 6; i++) d.rank.reached[i] = true; if (have) d.kits.push('gold'); const c0 = d.coins; let r = null; for (let i = 0; i < 12 && CR.load().rank.tier < 6; i++) r = CR.finish(CR.rankOpp(), M(CR, 10, 4), []); return [CR.load().rank.tier, CR.load().coins - c0, r.unlocks.filter((t) => /유니폼/.test(t)), CR.load().kits.filter((k) => k === 'gold').length]; };
+  const a = run(false), b = run(true); is('MAX 레전드: 골드 유니폼이 없으면 받고, 이미 있으면 150코인', [a[0], /해금/.test(a[2][0]), a[3], b[0], b[1] - a[1], b[2], b[3]], [6, true, 1, 6, 150, ['이미 가진 유니폼이라 코인 +150'], 1]);
+}
 { // 연장에서는 첫 골로 끝나므로 6점 차 목표는 이룰 수 없음
   const CR = boot(), k = CR.matchSetup(CR.ALL_STAGES[0]).goals, at = (a, b, ot, phase) => CR.goalsLive(k, { phase: phase || 'play', overtime: ot, score: [a, b] }).map((g) => g.state).join(); is('목표 표시: 연장 동점이면 6점 차는 실패로, 정규 시간에는 그대로', [at(5, 5, true), at(5, 5, false), at(8, 5, true, 'over'), at(9, 2, false)], ['ing,ing,fail', 'ing,ing,ing', 'done,done,fail', 'keep,keep,keep']);
 }

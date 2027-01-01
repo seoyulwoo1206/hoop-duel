@@ -195,7 +195,7 @@ window.BB = window.BB || {};
     </section><section class="ladder"><h3>티어 <span class="dim">(처음 도달하면 보상)</span></h3>`;
     CR.TIERS.slice().reverse().forEach((t) => {
       const idx = CR.TIERS.indexOf(t), got = d.rank.reached[idx], cur = idx === RI.tierIdx;
-      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}<br><b style="font-size:11px;color:#aeb6ff">${CR.SEASON[idx].up ? `10판 중 ${CR.SEASON[idx].up / 3}승이면 승급` : '최상위'}${idx ? ` · ${CR.SEASON[idx].stay / 3}승 잔류` : ''}</b></span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' + (d.kits.includes(t.reward.kit) ? '(이미 있음)' : '') : '')}</span></div>`;
+      h += `<div class="lrow ${cur ? 'cur' : ''} ${got ? 'got' : ''}" style="--tc:${t.color}"><span class="li">${t.icon}</span><b>${esc(t.name)}</b><span class="dim">${S.LEVEL_NAME[t.level]}${t.id === 'master' ? ' + 🧠 학습형' : ''} 상대${t.perks ? ` · 카드 ${t.perks}` : ''}${t.item ? ' · 아이템' : ''}<br><b style="font-size:11px;color:#aeb6ff">${CR.SEASON[idx].up ? `10판 중 ${CR.SEASON[idx].up / 3}승이면 승급` : '최상위'}${idx ? ` · ${CR.SEASON[idx].stay / 3}승 잔류` : ''}</b></span><span class="lr">${idx === 0 ? '' : got ? '✔ 받음' : rewardText(t.reward) + (t.reward.kit ? ' + 골드 유니폼' + (d.kits.includes(t.reward.kit) ? '(이미 있어서 150코인)' : '') : '')}</span></div>`;
     });
     h += `</section></div>`;
     B.innerHTML = h;

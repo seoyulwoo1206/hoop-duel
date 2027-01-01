@@ -36,12 +36,14 @@ window.BB = window.BB || {};
       for (let k = Math.min(f, S.remLatest); k >= 0; k--) if (S.inp[rem][k] !== undefined) return S.inp[rem][k];
       return 0;
     }
+    // [2027-01-01] 연결이 0.2초 넘게 막힌 동안에는 상대가 피했을지 모르는 것(스틸·발목 브레이커)을 미리 외치지 않고, 확정되면 내보낸다
+    const HOLD = 12, UNSURE = ['steal', 'broke', 'ankle'];
     // 되감아 다시 계산하면 상대의 사건(스틸·슛·대시 등)이 그때 처음 나타난다. [버그 수정 2026-12-31] 전에는 이것을 버려서 핑이 높으면 상대의 소리와 글자가 절반 가까이 안 나왔다
     //  → 이미 내보낸 것(최대로 되감는 20틱 안의 같은 사건)과 짝지어 보고, 짝이 없는 새 사건만 한 번 내보낸다
     function show(e, f, out, again) {
       const k = [e.type, e.who, e.team, e.pts, e.grade, e.beat].join(); let hit = null;
       for (const o of S.shown) if (o.gone && o.k === k && Math.abs(o.f - f) <= maxAhead && (!hit || Math.abs(o.f - f) < Math.abs(hit.f - f))) hit = o;
-      if (hit) { hit.gone = false; hit.f = f; } else if (again && f > S.remConfirmed) S.later.push({ e, f }); else { S.shown.push({ k, f, gone: false }); out.push(e); }
+      if (hit) { hit.gone = false; hit.f = f; } else if (f > S.remConfirmed && (again || (f - S.remConfirmed > HOLD && UNSURE.includes(e.type)))) S.later.push({ e, f }); else { S.shown.push({ k, f, gone: false }); out.push(e); }
     }
     function simOne(f, out, again) {
       S.snaps[f] = clone(S.state);

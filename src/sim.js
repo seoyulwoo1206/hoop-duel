@@ -292,7 +292,9 @@ window.BB = window.BB || {};
     p.greenHalf = (C.perfectHalf + (C.perfectHalfFar - C.perfectHalf) * t) * (p.fireT > 0 ? C.fireGreenMul : 1);
     if (p.scopeT > 0) { p.greenHalf *= 1.7; p.scopeT = 0; p.scopeOn = true; }
     if (kind === 1 && handsOn(s, i)) { p.greenHalf *= C.guardGreenMul; emit(s, 'handsShot', { who: i }); }
-    p.facing = Math.sign(rimX(targetHoop(p.team)) - p.x) || p.facing;
+    // [버그 수정 2027-01-01] 뒤로 대시하다 쏘면 몸이 골대 쪽으로 돌면서 남은 대시가 앞으로 2m 밀었다. X 세트슛도 대시가 남아 미끄러졌다
+    const face = Math.sign(rimX(targetHoop(p.team)) - p.x) || p.facing; if (kind === 2 || face !== p.facing) endDash(p);
+    p.facing = face;
     if (kind === 1) { p.vy = C.jumpV * p.stats.jump * springK(p); p.onGround = false; p.jumpAt = s.tick; p.act = 'jump'; emit(s, 'jump', { who: i }); }
     else { p.act = 'charge'; p.vx = 0; }
   }
@@ -303,7 +305,7 @@ window.BB = window.BB || {};
     const dir = Math.sign(rx - p.x) || towardTarget(p.team);
     const vy = C.jumpV * C.dunkJumpMul * p.stats.jump * springK(p);
     const tApex = vy / C.gravity;
-    p.facing = dir;
+    p.facing = dir; p.dashT = 0; // [버그 수정 2027-01-01] 대시가 남아 골대를 지나쳤다가 꽂는 순간 1m 되돌아왔다
     p.vy = vy; p.onGround = false;
     p.vx = (rx - dir * 0.3 - p.x) / tApex;
     p.dunk = true; p.dunkT = 0; p.act = 'dunk'; fgAtt(s, i, 0);

@@ -138,12 +138,13 @@ window.BB = window.BB || {};
       if (opHas && o.holder !== 1 - i) p.poss++;
       const opRim = BB.Sim.rimX(BB.Sim.targetHoop(op.team)), opDist = Math.abs(opRim - op.x);
       if (opHas && (op.charging && !o.opCharging)) p.shots[op.dunk || opDist <= C.dunkRange + 0.3 ? 0 : opDist > C.threeDist ? 2 : 1]++;
+      if (op.oop && !o.opOop) p.shots[0]++; else if (op.act === 'float' && o.opAct !== 'float') p.shots[1]++; // 앨리웁과 플로터는 게이지 없이 나간다
       if (op.act === 'fake' && o.opAct !== 'fake') p.fakes++;
       if (opHas && op.dashT > 0 && !o.opDash) p.dashes++;
       const gap = Math.abs(op.x - me.x);
+      if ((meHas || o.holder === i) && op.stealCD > 0 && !o.opSteal) p.stealTries++; // 성공하면 공이 이미 내 손에 없으므로 직전에 들고 있었는지를 본다
       if (meHas) {
         if (gap < 1.0) p.closeT += dt;
-        if (op.stealCD > 0 && !o.opSteal) p.stealTries++;
         const myRim = BB.Sim.rimX(BB.Sim.targetHoop(me.team));
         if (Math.abs(myRim - me.x) > 2 && Math.abs(myRim - me.x) < 6.5) { p.gapSum += Math.min(3, gap); p.gapN++; }
       }
@@ -155,7 +156,7 @@ window.BB = window.BB || {};
       if (o.shotWatch > 0) { o.shotWatch -= dt; if (jumped && !o.jumpDone) { p.blockJumps++; o.jumpDone = true; } }
     }
     o.holder = b.holder; o.opCharging = !!op.charging; o.opAct = op.act; o.opDash = op.dashT > 0; o.opSteal = op.stealCD > 0;
-    o.meAct = me.act; o.meCharging = !!me.charging; o.opGround = op.onGround;
+    o.opOop = op.oop; o.meAct = me.act; o.meCharging = !!me.charging; o.opGround = op.onGround;
   }
   // 공격권이 끝나면 그 전술의 성적을 기록(공격: 낸 점수, 수비: 내준 점수의 음수)
   function closePoss(ai, s) {
@@ -276,6 +277,8 @@ window.BB = window.BB || {};
     // 수비 손 들기(↓)는 계속 누르고 있어야 하므로 상대가 공을 가졌을 때는 떼지 않는다
     const edge = s.ball.holder === 1 - ai.team ? EDGE & ~BTN.DOWN : EDGE;
     if (!me.charging && !me.dunk) out &= ~(out & ai.mem.last & edge);
+    // [버그 수정 2027-01-01] 자리를 맞추다 같은 방향을 짧게 두 번 누르면 규칙이 대시로 봐서, 수비하다 뜻 없이 튀어 나갔다 → 그 짧은 동안은 다시 누르지 않는다
+    if (s.ball.holder === 1 - ai.team && !(out & BTN.DASH) && me.onGround && me.dashCD <= 1 && s.tick - me.tapT <= C.doubleTapWindow / C.dt + 1) out &= ~(me.tapDir > 0 ? BTN.R : me.tapDir < 0 ? BTN.L : 0) | me.prevBtn;
     ai.mem.last = out;
     return out;
   }
@@ -348,11 +351,11 @@ window.BB = window.BB || {};
         const inPref = dist >= st.preferDist[0] && dist <= st.preferDist[1];
         if (inPref && open && rnd(ai) < 0.75) m.plan = 'shoot';
         else if (opBetween && gap < 0.9) {
-          const r = rnd(ai);
+          const r = rnd(ai), du = me.dashCD === 0 ? st.dashUse : 0; // 대시를 못 쓸 때는 그 몫을 페이크가 아니라 나머지 모두가 나눠 갖는다
           if (st.wiggle && r < st.wiggle) { m.plan = 'wiggle'; m.hold = 0; }
-          else if (r < st.dashUse && me.dashCD === 0) m.plan = 'dash';
-          else if (r < st.dashUse + st.fakeUse * 0.5) m.plan = 'fake';
-          else if (r < st.dashUse + st.fakeUse * 0.5 + (1 - st.driveBias) * 0.5) m.plan = 'stepback';
+          else if (r < du) m.plan = 'dash';
+          else if (r < du + st.fakeUse * 0.5) m.plan = 'fake';
+          else if (r < du + st.fakeUse * 0.5 + (1 - st.driveBias) * 0.5) m.plan = 'stepback';
           else m.plan = 'drive';
         } else if (open && dist < st.preferDist[1] + 0.5 && rnd(ai) < 0.25) m.plan = 'shoot';
         else if (s.clock < 4 && !s.overtime) m.plan = 'shoot';
@@ -403,19 +406,21 @@ window.BB = window.BB || {};
       else if (driveIn && !m.rimSet) { m.rimSet = true; m.rimGo = rnd(ai) < (rd === 'dunk' || rd === 'oop' ? Math.max(0.9, st.rim) : rd ? st.rim * 0.5 : st.rim); }
       if (m.rimGo && m.rimSet && me.onGround && opDist < C.dunkRange + 0.12 && Math.abs(op.x - me.x) < 1.4) { m.rimGo = false; m.react = 1e9; return BTN.UP; }
       // 공이 없을 때 쓰는 특수기: 자석 손은 상대가 골밑에 오거나 슛을 준비할 때, 불꽃 손은 미리
-      if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
+      //  (메테오·번개·회오리 중이거나 림에 매달린 공은 못 끌어오므로 그때는 아낀다)
+      if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && !['super', 'thunder', 'spin', 'hang'].includes(op.act) && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && (op.charging || opDist < 3) && rnd(ai) < 0.2 * st.superUse) return BTN.SUP;
       if (me.superM >= 1 && me.onGround && me.superKind === 'fire' && rnd(ai) < 0.02 * st.superUse) return BTN.SUP;
       // 얼음 땡: 상대가 골밑에 오거나 슛을 준비할 때
       if (me.superKind === 'freeze' && me.superM >= 1 && me.onGround && Math.abs(op.x - me.x) < C.freezeRange * 0.8 &&
           (op.charging || Math.abs(drx - op.x) < 3.5) && rnd(ai) < 0.25 * st.superUse) return BTN.SUP;
       // 상대 점프슛·덩크 → 반응 후 블록 점프 (학습형은 상대가 자주 하는 공격이면 더 빨리 반응)
       if ((op.charging || op.dunk) && !op.onGround) {
-        const outer = rd === 'three' || rd === 'mid' || rd === 'fade'; // 읽은 외곽 슛은 뜨자마자 따라 뛴다
+        m.fakeSeen = false; const outer = rd === 'three' || rd === 'mid' || rd === 'fade'; // 읽은 외곽 슛은 뜨자마자 따라 뛴다
         if (m.react < 0) m.react = s.tick + Math.round(((st.anticipate && op.dunk ? 0.05 : outer ? 0.04 : st.reaction) + rnd(ai) * 0.1) / dt);
         if (s.tick >= m.react && me.onGround && Math.abs(op.x - me.x) < 1.5 && rnd(ai) < (outer ? 0.95 : st.blockRate)) { m.react = 1e9; return BTN.UP; }
       } else if (op.act === 'fake') {
-        if (m.react < 0) { m.react = s.tick; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
-      } else m.react = -1;
+        m.react = -1; // [버그 수정 2027-01-01] 페이크를 본 때를 슛을 본 때로 적어 둬서, 페이크 바로 뒤의 슛은 반응 시간 없이 막았다
+        if (!m.fakeSeen) { m.fakeSeen = true; if (rnd(ai) < st.bite && me.onGround && Math.abs(op.x - me.x) < 1.4) return BTN.UP; }
+      } else { m.react = -1; m.fakeSeen = false; }
       // [사용자 요청 2026-12-21] 손 들기(↓): 슛 거리 안의 상대 앞에 붙으면 손을 들어 슛을 방해(난이도가 높을수록 자주)
       if (b.holder === 1 - i && me.onGround) {
         const ahead = (me.x - op.x) * toDef;
@@ -426,7 +431,7 @@ window.BB = window.BB || {};
       //  읽힌 뒤에는 공이 드러날 때만 노린다(헛손질하면 크게 뚫리므로)
       const bare = op.act === 'fake' || op.charging === 2 || op.stillT > 30;
       const wise = bare || !me.readN || rnd(ai) < Math.max(0, st.thinkAdd || 0) * 2; // 낮은 난이도는 가끔 무리한다
-      if (wise && Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
+      if (wise && Math.abs(op.x - me.x) < C.stealRange && me.stealCD === 0 && me.onGround && op.onGround && !(st.smart && (op.dashT > 0 || op.xoverT > 0)) && !(st.patient && op.dashCD > 0 && op.dashT > 0) && rnd(ai) < st.stealRate * 0.12) btn |= BTN.ACT;
       return btn;
     }
 
@@ -444,7 +449,7 @@ window.BB = window.BB || {};
     // [버그 수정] 루즈볼은 정확히 따라간다(쉬운 난이도의 넓은 '느슨함'이 줍는 거리 0.42m보다 커서 공 옆에 서 있기만 하던 문제)
     { const d = lead - me.x; if (d < -0.1) btn |= BTN.L; else if (d > 0.1) btn |= BTN.R; }
     // 자석 손: 상대 쪽에 더 가까운 루즈볼을 끌어옴
-    if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && b.state === 'loose' && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && Math.abs(op.x - b.x) + 0.5 < Math.abs(me.x - b.x) && rnd(ai) < 0.1 * st.superUse) return BTN.SUP;
+    if (me.superM >= 1 && me.onGround && me.superKind === 'magnet' && b.state === 'loose' && !b.superShot && !b.dunk && Math.abs(b.x - me.x) < C.magnetRange - 0.3 && Math.abs(op.x - b.x) + 0.5 < Math.abs(me.x - b.x) && rnd(ai) < 0.1 * st.superUse) return BTN.SUP;
     // 림 위에 있는 공(바스켓 인터페어런스로 못 잡음)에는 점프하지 않고, 떨어져 나오기를 기다린다
     const onRim = b.y > C.rimY - 0.3 && [0, 1].some((h) => Math.abs(b.x - BB.Sim.rimX(h)) < C.rimR + 0.35);
     if (me.onGround && !onRim && Math.abs(b.x - me.x) < (st.crash ? 1.1 : 0.8) && b.y > C.playerH + 0.3 && b.y < C.playerH + 2.2 && b.vy < 1) btn |= BTN.UP;

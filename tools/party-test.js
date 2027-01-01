@@ -3,13 +3,13 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 let bad = 0; const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '통과' : '실패'} · ${name}${ok ? '' : ` | 나온 값 ${JSON.stringify(got)} | 바란 값 ${JSON.stringify(want)}`}`); };
 const ME = 'BBBB2222', mem = (c) => ({ c, n: c, l: 'jun', on: true, off: 0 });
 function boot() {
-  let T = 1e6; const ivs = [], els = {}, log = [], sent = [], el = () => ({ classList: { toggle() {}, contains: () => true, add() {}, remove() {} }, addEventListener() {}, style: {}, dataset: {}, textContent: '', innerHTML: '', value: '' });
+  let T = 1e6; const ivs = [], els = {}, log = [], sent = [], el = () => ({ classList: { toggle() {}, contains: () => true, add() {}, remove() {} }, addEventListener(t, f) { this['on' + t] = f; }, style: {}, dataset: {}, textContent: '', innerHTML: '', value: '' });
   const w = { BB: { AppR: { CHARS: { jun: 1 } }, Audio: { sfx() {} }, Screens: { portraits() {} }, League: { on: false, render() {} }, Online: { connected: true, resuming: false } }, document: { hidden: false, getElementById: (i) => els[i] || (els[i] = el()), querySelectorAll: () => [], querySelector: el }, addEventListener() {}, setInterval: (f) => ivs.push(f), setTimeout() {}, location: { search: '', pathname: '/' }, URLSearchParams, Date: { now: () => T }, console, confirm: () => true }; w.window = w;
   const cb = {}, F = w.BB.Friends = { cb, room: null, code: ME, on: true, friends: [], inbox: [], out: [], linked: () => true, online: () => true, owes: () => false, isHost: () => false, pretty: (c) => c, link: () => '', info: () => ({}), send(c, m) { log.push(m.t); sent.push(m); return true; }, result() {}, tunnel: () => ({}), redial() {}, start() {} };
   vm.createContext(w); for (const f of ['cup.js', 'party.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), w, { filename: f });
   const app = { screen: 'online', mode: 'online', online: { ser: null, mineAgain: false, peerAgain: false } };
-  w.BB.Party.init({ netV: 8, startWatch() { log.push('관전 시작'); app.mode = 'watch'; app.screen = 'match'; }, app, store: () => 2, go(s) { app.screen = s; }, setName() {}, startSeries(c, a, r, ser) { app.online.ser = ser; app.screen = 'match'; log.push('시작'); }, leaveSeries() { log.push('빠짐:' + app.screen); app.online.ser = null; }, endNow() { log.push('결과 적기'); }, again() { log.push('다음 판'); app.online.mineAgain = true; } });
-  return { w, sent, app, F, log, cb, els, Cup: w.BB.Cup, P: w.BB.Party, wait(s) { for (let i = 0; i < s * 2.5; i++) { T += 400; ivs.forEach((f) => f()); } } };
+  const opts = { netV: 8, startWatch() { log.push('관전 시작'); app.mode = 'watch'; app.screen = 'match'; }, app, store: () => 2, go(s) { app.screen = s; }, setName() {}, startSeries(c, a, r, ser) { app.online.ser = ser; app.screen = 'match'; log.push('시작'); }, leaveSeries() { log.push('빠짐:' + app.screen); app.online.ser = null; }, endNow() { log.push('결과 적기'); }, again() { log.push('다음 판'); app.online.mineAgain = true; } }; w.BB.Party.init(opts);
+  return { opts, w, sent, app, F, log, cb, els, Cup: w.BB.Cup, P: w.BB.Party, wait(s) { for (let i = 0; i < s * 2.5; i++) { T += 400; ivs.forEach((f) => f()); } } };
 }
 // 네 명 토너먼트(2선승)의 준결승을 시작한 상태
 function semi() {
@@ -38,6 +38,10 @@ function semi() {
   is('관전: 같은 버전이면 시작, 옛 버전(번호 없음)이나 다른 버전이면 까닭을 말하고 안 함', [view(8), view(undefined), view(9)], [[8, true, false], [8, false, true], [8, false, true]]);
   const x = semi(); x.sent.length = 0; x.cb.msg('CCCC2222', { t: 'wt', k: 'R.1.' + x.m.id, on: 1 }); x.cb.msg('DDDD2222', { t: 'wt', v: 8, k: 'R.1.' + x.m.id, on: 1 }); is('관전 요청: 옛 버전에게는 안 된다고 답하고, 같은 버전은 받아 줌', x.sent.filter((m) => m.t === 'we').length, 1);
   is('받은 대진표의 라운드 수가 이상하면 받지 않음', [x.Cup.valid(x.r.cup), x.Cup.valid(Object.assign({}, x.r.cup, { rounds: 300000 })), x.Cup.valid(Object.assign({}, x.r.cup, { rounds: '2' }))], [true, false, false]);
+}
+{ // 쪽지의 '지금 입장'을 직접 누르면 지고 있던 랭크전을 패배로 적고, 시간이 되어 저절로 넘어가면 적지 않음. 누르기 전에 미리 알려 줌
+  const go = (click, lose) => { const x = boot(), cup = x.Cup.make('cup', ['AAAA2222', 'CCCC2222', 'DDDD2222', ME], 1), r = { id: 'R', host: 'DDDD2222', mode: 'cup', need: 1, phase: 'play', members: ['AAAA2222', ME, 'CCCC2222', 'DDDD2222'].map(mem), asked: [], cup, no: 1 }; x.app.screen = 'match'; x.app.mode = 'career'; x.opts.losing = () => lose && x.app.screen === 'match'; x.opts.giveUp = () => { if (x.opts.losing()) x.log.push('패배'); }; x.F.room = r; x.cb.room(r); x.wait(1); const html = x.els.frNotes.innerHTML, id = (/data-n="(\d+)"/.exec(html) || [])[1]; if (click) { const b = { dataset: { a: 'yes' }, blur() {} }; x.els.frNotes.onclick({ target: { closest: (q) => (q === 'button' ? b : { dataset: { n: id } }) } }); } else x.wait(40); return [/패배로 기록돼요/.test(html), x.log.filter((t) => t === '패배').length, x.app.screen]; };
+  is("모임방 쪽지: '지금 입장'을 누르면 지던 랭크전은 패배, 저절로 넘어가거나 지고 있지 않으면 그대로", [go(true, true), go(false, true), go(true, false)], [[true, 1, 'online'], [true, 0, 'online'], [false, 0, 'online']]);
 }
 { // 알림 쪽지: 친구 기능을 안 켠 사람(기본)에게도 사라져야 함
   const x = boot(); x.F.on = false; x.app.screen = 'career'; const shown = () => /패배로 기록/.test(x.els.frNotes.innerHTML); x.P.toast({ kind: 'info', once: 'rq', text: '랭크전 패배로 기록했어요' }); const a = shown(); x.app.screen = 'match'; x.wait(1); const b = shown(); x.app.screen = 'career'; x.wait(1); const c = shown(); x.wait(6); is('쪽지: 보임, 경기 중에는 숨김, 끝나면 다시 보임, 5초 뒤 사라짐', [a, b, c, shown()], [true, false, true, false]); }

@@ -27,7 +27,7 @@ window.BB = window.BB || {};
     notes = notes.filter((n) => t - n.at < n.ttl && !(n.kind === 'req' && !F.inbox.some((q) => q.c === n.code)));
     const seeing = app.screen === 'online' && !$('otFr').classList.contains('hidden');
     put($('frNotes'), notes.filter((n) => (!busy || n.kind === 'next') && !(seeing && n.kind === 'req')) // 친구 목록을 보고 있으면 요청은 목록에 있으니 쪽지는 숨김
-     .map((n) => `<div class="fnote ${n.kind}" data-n="${n.id}"><span>${esc(n.text)}</span>${n.kind === 'req' || n.kind === 'invite' ? '<button class="yes" data-a="yes">수락</button><button data-a="no">거절</button>' : n.kind === 'next' ? '<button class="yes" data-a="yes">지금 입장</button>' : ''}</div>`).join(''));
+     .map((n) => `<div class="fnote ${n.kind}" data-n="${n.id}"><span>${esc(n.text + (n.kind === 'next' && A.losing && A.losing() ? '. 지고 있는 랭크전은 \'지금 입장\'을 누르면 패배로 기록돼요' : ''))}</span>${n.kind === 'req' || n.kind === 'invite' ? '<button class="yes" data-a="yes">수락</button><button data-a="no">거절</button>' : n.kind === 'next' ? '<button class="yes" data-a="yes">지금 입장</button>' : ''}</div>`).join(''));
   }
   function noteClick(e) {
     const b = e.target.closest('button'), box = e.target.closest('.fnote'); if (!box) return;
@@ -35,7 +35,7 @@ window.BB = window.BB || {};
     notes = notes.filter((x) => x !== n); const yes = b && b.dataset.a === 'yes';
     if (n.kind === 'req') { if (yes) F.accept(n.code); else F.decline(n.code); }
     if (n.kind === 'invite') { if (yes) { if (F.room && F.room.phase === 'play' && !confirm('지금 모임방에서 나가고 옮길까요?')) return; F.join(n.code, n.rid); open('room'); } else F.refuse(n.code, n.rid); }
-    if (n.kind === 'next') enter();
+    if (n.kind === 'next') { if (cur() && A.giveUp) A.giveUp(); enter(); }
     drawNotes();
   }
 

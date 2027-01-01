@@ -8,7 +8,7 @@ window.BB = window.BB || {};
   const R = BB.Render.makeRenderer(canvas);
   const $ = (id) => document.getElementById(id);
   const CR = BB.Career;
-  const NET_V = 8; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
+  const NET_V = 9; // 온라인 규칙 버전: 경기 규칙이나 주고받는 내용이 바뀌면 올린다(다르면 연결할 때 알려 줌)
   BB.Screens.init(R);
 
   const app = {
@@ -533,6 +533,12 @@ window.BB = window.BB || {};
     go('career'); BB.Party.toast({ kind: 'info', once: 'rq', text: K.shielded ? '🔰 랭크 방패를 써서 이 판은 없던 걸로 했어요' : `랭크전 패배로 기록했어요 (${m.points}:${m.allowed})` });
     if (K.end) BB.Screens.seasonPop(K); return true;
   }
+  // 모임방 쪽지의 '지금 입장'을 직접 누름: 지고 있던 랭크전은 패배로 기록(시간이 되어 저절로 넘어갈 때는 기록하지 않음)
+  const losingNow = () => app.screen === 'match' && rankLosing();
+  function rankToRoom() {
+    if (!losingNow()) return; const m = app.mstats; m.points = app.state.score[0]; m.allowed = app.state.score[1]; const K = CR.giveUp(app.careerOpp, m).rank;
+    BB.Party.toast({ kind: 'info', once: 'rq', ttl: 20000, text: (K.shielded ? '🔰 랭크 방패를 써서 그 판은 없던 걸로 했어요' : `랭크전 패배로 기록했어요 (${m.points}:${m.allowed})`) + (K.end && K.msg ? '. ' + K.msg : '') });
+  }
   function quitMatch() {
     if (rankGiveUp(false)) return;
     if (app.mode === 'intro') go('menu'); else if (app.mode === 'career') go('career'); else if (app.mode === 'solo') go('quick'); else if (app.mode === 'train') go('train'); else go('menu');
@@ -835,7 +841,7 @@ window.BB = window.BB || {};
     canResume: () => app.mode === 'online' && !!app.net && O.phase === 'match' && !(O.ser && O.ser.done) && ['match', 'ceremony', 'result', 'replay'].includes(app.screen),
     onLost: () => { O.lost = true; BB.League.lost(); if (O.link) { O.link.lost++; O.link.lostAt = performance.now(); } if (app.screen === 'result') againMsg('연결이 끊겨서 다시 연결하는 중…'); },
     onReopen: () => askMissing(0),
-    onResumed: () => { O.lost = false; if (O.link && O.link.lostAt) { O.link.lostMs += performance.now() - O.link.lostAt; O.link.lostAt = 0; } askMissing(0); if (O.mineAgain) sendAgain(); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
+    onResumed: () => { O.lost = false; BB.League.back(); if (O.link && O.link.lostAt) { O.link.lostMs += performance.now() - O.link.lostAt; O.link.lostAt = 0; } askMissing(0); if (O.mineAgain) sendAgain(); if (app.screen === 'result') againMsg(O.mineAgain ? '상대를 기다리는 중…' : '다시 연결됐어요!'); BB.Party.toast({ kind: 'info', once: 'net', text: '다시 연결됐어요. 이어서 해요!' }); },
     onCode: (code) => { $('roomBox').classList.remove('hidden'); $('roomCode').textContent = code; netStatus('친구를 기다리는 중 · 코드나 링크를 보내세요', 'wait'); },
     onOpen: (role) => { O.phase = 'lobby'; O.me = role === 'host' ? 0 : 1; netStatus(role === 'host' ? '친구가 들어왔어요!' : '방에 들어왔어요!', 'ok'); sendHello(); },
     onMsg: onNetMsg,
@@ -996,7 +1002,7 @@ window.BB = window.BB || {};
   const qs = new URLSearchParams(location.search);
   BB.App = app; BB.AppR = R;
   BB.League.init({ name: savedName, look: () => { const k = store('hd_ochar'); return has(R.CHARS, String(k)) ? k : app.oChar; }, setName, toast: (text) => BB.Party.toast({ kind: 'info', once: 'lg', ttl: 8000, text }), shown: (seed) => app.screen === 'result' && app.mode === 'online' && !!app.cfg && app.cfg.seed >>> 0 === seed, rewarded: () => { if (app.screen === 'career') renderCareer(); } });
-  const partyLink = BB.Party.init({ netV: NET_V, app, store, go, setName, startSeries, leaveSeries, again: onlineAgain, endNow: () => { if (app.screen === 'ceremony' || (app.screen === 'match' && app.mode === 'career' && app.state && app.state.phase === 'over')) showResult(); },
+  const partyLink = BB.Party.init({ netV: NET_V, app, store, go, setName, startSeries, leaveSeries, again: onlineAgain, losing: losingNow, giveUp: rankToRoom, endNow: () => { if (app.screen === 'ceremony' || (app.screen === 'match' && app.mode === 'career' && app.state && app.state.phase === 'over')) showResult(); },
     startWatch: (c) => startMatch({ mode: 'watch', seed: c.seed >>> 0, supers: c.supers.map((k) => (BB.SUPERS[k] ? k : 'meteor')), looks: c.looks.map((k) => (R.CHARS[k] ? k : 'jun')), kits: c.kits, arena: BB.ARENAS[c.arena] ? c.arena : 'dusk',
       items: Array.isArray(c.items) ? c.items.map((x) => (x && BB.ITEMS[x.k] ? { k: x.k, lv: 3 } : null)) : [null, null], names: [0, 1].map((i) => cleanName(c.names && c.names[i]) || '선수') }) });
   if (qs.has('demo')) BB.Dev && BB.Dev.run(qs, { app, R, startMatch, inputs });

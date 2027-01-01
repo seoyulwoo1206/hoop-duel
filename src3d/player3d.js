@@ -273,7 +273,7 @@ function tripoMap(name, map, T) {
   const t = new CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = SRGBColorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 4;
   TEXC[key] = t; return t;
 }
-const HAVE = ['remy', 'bryce', 'shannon', 'leonard', 'josh', 'lewis', 'sophie', 'brian', 'megan', 'james', 'david', 'tjun', 'tmax', 'tdre', 'tkofi', 'tleo', 'ttae', 'tray', 'tyuna', 'tsol', 'tzion', 'tmina', 'tkai', 'tcoach']; // assets/models 에 있는 것
+const HAVE = ['tjun', 'tmax', 'tdre', 'tkofi', 'tleo', 'ttae', 'tray', 'tyuna', 'tsol', 'tzion', 'tmina', 'tkai', 'tcoach']; // assets/models 에 있는 것
 // 옷과 몸이 한 장의 그림(텍스처)으로 합쳐진 모델: 옷 색 픽셀을 찾아 팀 색으로 바꾼다
 //  hue: 이 색상 범위(도)인 픽셀 / dark: 채도·밝기가 낮은(검은 옷) 픽셀. split보다 밝으면 상의(main), 어두우면 하의(dark)
 const RECOLOR = { lewis: { hue: [165, 265], sMin: 0.05, split: 0.4, alsoDark: { cMax: 0.1, vMax: 0.42 } }, james: { dark: true, cMax: 0.08, vMax: 0.36, split: -1 } };
@@ -303,7 +303,7 @@ function recolorMap(name, map, T) {
 }
 const BASE = {}, LOAD = {}; // 이름 → 불러온 gltf.scene(원본, 복제해서 씀) / 불러오는 중
 let loader = null;
-function modelName(look) { const m = MODEL_OF[look] || 'remy'; return HAVE.indexOf(m) >= 0 ? m : (FALLBACK[look] || 'remy'); }
+function modelName(look) { const m = MODEL_OF[look] || 'tjun'; return HAVE.indexOf(m) >= 0 ? m : (FALLBACK[look] || 'tjun'); }
 // 모델은 게임 전용 형식(assets/models/<id>.hdm, tools/pack-models.js)으로만 배포한다: 받아서 풀어 GLTF로 읽음
 function seedOf(name) { let h = 2166136261; for (const c of 'hoopduel:' + name) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) || 1; }
 function unmix(u8, name) {

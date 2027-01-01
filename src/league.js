@@ -47,7 +47,9 @@ window.BB = window.BB || {};
   let live = null; // 지금 하는 리그 경기 { seed, side, opp }
   const post = (k, m, more) => call('/' + k, Object.assign({ seed: m.seed, side: m.side, opp: m.opp }, more));
   function matchStart(m) { live = joined() && m.opp ? { seed: m.seed >>> 0, side: m.side, opp: m.opp } : null; const g = live; const go = (n) => { if (live === g) post('start', g).catch(() => { if (n < 4) setTimeout(go, 3000 * n, n + 1); }); }; if (g) go(1); } // 시작을 못 알리면 결과도 안 받으므로 몇 번 더 해 봄
-  function lost() { if (live) post('lost', live).catch(() => {}); } // 끊긴 순간 한 번만(늦게 보내면 뜻이 없음)
+  let told = Promise.resolve();
+  function lost() { if (live) told = post('lost', live).catch(() => {}); } // 끊긴 순간 한 번만(늦게 보내면 뜻이 없음)
+  function back() { const g = live; if (g) told = told.then(() => post('back', g)).catch(() => {}); } // 다시 이어짐: 앞의 끊김 기록을 지운다(순서가 바뀌지 않게 lost가 끝난 뒤에)
   const add = (k, m, score, ot) => { D.q = D.q.filter((x) => x.seed !== m.seed).concat({ k, seed: m.seed, side: m.side, opp: m.opp, score: score.slice(), ot, at: Date.now(), n: 0 }).slice(-20); save(); };
   // 경기가 끝나기 전에 헤어짐. k: 'quit' 내가 나감 / 'left' 상대가 나감
   function gone(k, score) {
@@ -135,5 +137,5 @@ window.BB = window.BB || {};
   }
 
   function init(api) { Object.assign(A, api); if (joined()) { setTimeout(flush, 3000); setTimeout(() => load(), 1500); } }
-  BB.League = { on, init, render, matchStart, matchOver, lost, gone, show, get live() { return !!live; }, get id() { return joined() ? D.id : ''; }, get dot() { return !!claimable(); }, _: { flush, get D() { return D; } } };
+  BB.League = { on, init, render, matchStart, matchOver, lost, back, gone, show, get live() { return !!live; }, get id() { return joined() ? D.id : ''; }, get dot() { return !!claimable(); }, _: { flush, get D() { return D; } } };
 })();
